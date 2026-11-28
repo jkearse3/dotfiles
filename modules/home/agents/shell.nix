@@ -100,26 +100,23 @@ let
   shellEnvironmentRule = builtins.toFile "shell-environment.md" ''
     # Shell Environment
 
-    Shell commands run non-interactively in GNU bash ${pkgs.bashInteractive.version}
-    (`${config.agents.shellPath}`), whatever the user's login or terminal shell
-    is. Write bash, not fish or zsh syntax.
+    Shell commands run non-interactively in GNU bash ${pkgs.bashInteractive.version}, whatever the
+    user's login or terminal shell is: write bash, not fish or zsh syntax.
 
     The Nix home profile puts these GNU tools on PATH:
 
-    ${gnuToolList}
-
-    Use GNU flags such as `sed -i`, `stat -c`, and `date -d`.${lib.optionalString isDarwin "\n\n${''
-      On macOS these shadow the BSD versions in `/usr/bin`, so BSD forms such as
-      `sed -i '''`, `stat -f`, and `date -j` fail. `tar` remains BSD tar.''}"}
+    ${gnuToolList}${lib.optionalString isDarwin "\n\n${''
+      On macOS they shadow the BSD versions in `/usr/bin`: use GNU forms
+      (`sed -i`, `stat -c`, `date -d`), not BSD ones (`sed -i '''`, `stat -f`,
+      `date -j`). `tar` is still BSD tar.''}"}
 
     The profile also puts these tools on PATH:
 
     ${otherToolList}
 
-    Never search `/nix/store` itself with `find`, `grep`, `fd`, `rg`, or a
-    similar tool: a store-wide scan is extremely CPU-intensive. Resolve the
-    package path first, from a known path, Nix metadata, or `nix-locate`, then
-    search or read within it.'';
+    Never search `/nix/store` as a whole with `find`, `grep`, `fd`, `rg`, or the
+    like: a store-wide scan saturates the CPU. Resolve the package path first,
+    from a known path, Nix metadata, or `nix-locate`, and search within it.'';
 in
 {
   imports = [ ./rules.nix ];
