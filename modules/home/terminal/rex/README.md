@@ -1,13 +1,12 @@
 # Known Rex behavior
 
-`rex-agents` (`packages/rex-agents`) and the Rex Terminal and Agent Terminals
-rules rely on the Rex behavior below, observed with `rex 0.1.0-preview.21`. The
-pane variables and default session, `--keep-open`, `rex wait`, and block
-targeting and closing were rechecked with `rex 0.1.0-preview.25`. Some of it
-differs from `rex --help`. Rex updates itself outside Nix, so after an update
-rerun the reproductions and drop or correct each entry that no longer holds,
-along with whatever relies on it. The last section lists the gaps the watcher
-and rules leave open because of that behavior.
+The Rex Terminal and Agent Terminals rules rely on the Rex behavior below,
+observed with `rex 0.1.0-preview.21`. The pane variables and default session,
+`--keep-open`, `rex wait`, and block targeting and closing were rechecked with
+`rex 0.1.0-preview.25`. Some of it differs from `rex --help`. Rex updates itself
+outside Nix, so after an update rerun the reproductions and drop or correct each
+entry that no longer holds, along with whatever relies on it. The last section
+lists the gaps that behavior leaves for agents working in Rex.
 
 The examples run in a Rex pane; `$b` is the block ID the previous command
 printed.
@@ -212,49 +211,36 @@ $ prev=; for i in $(seq 1 60); do
   `updated_at` for over a minute.
 
 Because pi and opencode report `idle` both at startup and, for opencode, at a
-turn's end, `rex-agents watch` ignores the first `idle` it records for a child
-and reports a later one as a turn's end: after `working` or `blocked`, or when
-its `updated_at` is newer than the recorded `idle`'s. A trivial opencode reply
-went from `working` to `idle` in about two seconds, the watcher's check
-interval, so a turn can end before the watcher sees `working`.
+turn's end, a watcher that reads their status has to ignore the first `idle` it
+sees and read a later one as a turn's end: after `working` or `blocked`, or when
+its `updated_at` is newer than the earlier `idle`'s. A trivial opencode reply
+went from `working` to `idle` in about two seconds, so a watcher checking every
+few seconds can miss `working` entirely.
 
 ## Known limitations
 
-The watcher and rules accept these gaps rather than work around them.
+Agents working in Rex live with these gaps.
 
-- **pi and opencode parents poll.** Claude Code's Monitor tool turns each line
-  `rex-agents watch` prints into a notification, so a Claude parent ends its
-  turn and still reads the user's messages at once. pi and opencode have no such
-  tool, so they run `rex-agents watch --until-news` as an ordinary command, at
-  most 60 seconds at a time, and see the user's message only when it returns.
-  Each rerun costs a model turn.
-- **A turn without a result file is inferred for opencode.** The watcher reports
-  `done` when a child's result file is ready, whatever its harness, and falls
-  back to the child's status only for a turn that ends without one. Claude Code
-  reports `done` at a turn's end and pi does too, but opencode reports `idle`,
-  which it also reports at startup and, per the Program Status Protocol, when
-  interrupted. The fallback therefore ignores the first `idle` it records for a
-  child. Such a turn that ended before the watcher first checked that child is
-  not reported, and an opencode `idle` re-sent without a turn, which was not
-  observed, would be reported as `done`.
-- **A second turn in one child is not reported.** `done` followed by `done`
-  reads the same as a re-sent report. `rex-agents resume` runs a second turn in
-  a new pane, so this only arises when someone works in the child's tab.
-- **One registry per pane.** `rex-agents` keys its state by the parent's block
-  ID, so a later agent started in the same pane inherits the earlier one's
-  registered children.
-- **Sandboxed parents cannot use it.** A parent under a `nono` profile that does
-  not grant the Rex socket and `$XDG_STATE_HOME/rex-agents` cannot reach Rex or
-  keep `rex-agents`' state.
+- **Rex cannot wake an agent.** Claude Code's Monitor tool turns the output of a
+  command watching a helper into notifications, so a Claude parent ends its turn
+  and still hears of the helper at once. pi and opencode have no such tool, so
+  they learn of a finished helper only at their next turn.
+- **opencode's turn end looks like its startup.** Claude Code reports `done` at
+  a turn's end and pi does too, but opencode reports `idle`, which it also
+  reports at startup and, per the Program Status Protocol, when interrupted. A
+  helper's result file avoids reading the turn's end from status at all.
+- **Status alone cannot count turns.** `done` followed by `done` reads the same
+  as a re-sent report.
+- **Sandboxed parents cannot use Rex.** A parent under a `nono` profile that
+  does not grant the Rex socket cannot reach Rex.
 - **Rex is a preview.** These entries hold for the versions named at the top and
   need rechecking after each Rex update.
 
 Possible improvements, none built:
 
-- Run `rex-agents watch` as a `rex do` Lua script that handles
-  `terminal.program_status_changed` and `terminal.child_exited` events, so no
-  change falls between two checks while it runs. The fake-Rex tests could no
-  longer test it.
-- Give pi a small extension that runs `rex-agents watch` and steers each line
-  into the session as a new turn, the way Monitor does for Claude Code, so pi
-  parents stop polling.
+- A `rex do` Lua script that handles `terminal.program_status_changed` and
+  `terminal.child_exited` events could wake a parent when a helper's turn ends,
+  with nothing polling.
+- A small pi extension that steers a watching command's output lines into the
+  session as new turns, the way Monitor does for Claude Code, would let pi
+  parents hear of a helper without waiting for their next turn.

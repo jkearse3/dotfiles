@@ -57,11 +57,6 @@ let
 
   spaceNew = import ./space-new.nix { inherit herdrApp pkgs; };
 
-  childWatch = import ./child-watch.nix {
-    herdrCore = dotfilesPackages.herdr-core;
-    inherit pkgs;
-  };
-
   dotfilesPaths = import ./dotfiles-paths.nix {
     inherit dotfilesPackages pkgs spaceNew;
     # The user's interactive jj, so the sidebar reads repositories with it.
@@ -81,7 +76,6 @@ in
       dotfilesPackages.herdr-app
       dotfilesPackages.herdr-core
       dotfilesPackages.herdr-jj-workspaces
-      childWatch
     ];
     file = {
       ".config/herdr-core/config.toml".source = coreConfig;

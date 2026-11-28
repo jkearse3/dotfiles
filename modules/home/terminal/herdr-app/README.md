@@ -121,8 +121,8 @@ $ hc wait evchild2 --timeout 60
 {"ended":true,"reason":"status","status":"idle",...}
 ```
 
-The next wait returned `working`. The herdr-core rule says a status while `turn`
-is still 0 is no finish, and `hc-child-watch` ignores it.
+The next wait returned `working`. The herdr-core rule therefore says a status
+while `turn` is still 0 is no finish.
 
 ## `hc wait --children any` misses turns that end while no wait runs
 
@@ -151,15 +151,14 @@ $ hc wait --children any --timeout 5
 ```
 
 `hc kill` of a done child gave no news either: the next wait returned an empty
-list. `hc-child-watch` therefore reads each child's state with `hc get` and uses
-`hc wait` only to wake early.
+list. The herdr-core rule therefore says to check each agent with `hc get` too.
 
 ## A Claude Code parent with an active Monitor reports `working`
 
 A Claude Code parent that armed a Monitor and ended its turn showed
 `1 monitor still running` on screen, while `hc get` reported its status as
 `working` the whole time it waited for input. The Herdr sidebar, and the
-parent's own parent, see it as busy while `hc-child-watch` runs.
+parent's own parent, see it as busy while its Monitor runs.
 
 ## A child's `HC_TERMINAL_ID` is its own address
 
