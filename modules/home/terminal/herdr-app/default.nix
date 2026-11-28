@@ -136,10 +136,4 @@ in
     herdr-app = appSkill;
     herdr-jj-workspace = dotfilesPackages.herdr-jj-workspaces.skill;
   };
-
-  # Facts `hc --skill` leaves out or gets wrong, for agents carrying out the
-  # Agent Terminals rule (`../agent-terminals.md`) in herdr-core, as a shared
-  # rule in the agent instruction files this repo renders. `README.md` records
-  # the `hc` behavior they come from, with reproductions.
-  agents.sharedRules.herdr-core = ./agent-rule.md;
 }

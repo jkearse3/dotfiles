@@ -1,12 +1,13 @@
 # Known Rex behavior
 
-The Rex Terminal and Agent Terminals rules rely on the Rex behavior below,
-observed with `rex 0.1.0-preview.21`. The pane variables and default session,
-`--keep-open`, `rex wait`, and block targeting and closing were rechecked with
-`rex 0.1.0-preview.25`. Some of it differs from `rex --help`. Rex updates itself
-outside Nix, so after an update rerun the reproductions and drop or correct each
-entry that no longer holds, along with whatever relies on it. The last section
-lists the gaps that behavior leaves for agents working in Rex.
+The Agent Terminals rule, its `agent-terminals` skill, and the skill's Rex
+reference rely on the Rex behavior below, observed with `rex 0.1.0-preview.21`.
+The pane variables and default session, `--keep-open`, `rex wait`, and block
+targeting and closing were rechecked with `rex 0.1.0-preview.25`. Some of it
+differs from `rex --help`. Rex updates itself outside Nix, so after an update
+rerun the reproductions and drop or correct each entry that no longer holds,
+along with whatever relies on it. The last section lists the gaps that behavior
+leaves for agents working in Rex.
 
 The examples run in a Rex pane; `$b` is the block ID the previous command
 printed.

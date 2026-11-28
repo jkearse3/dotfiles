@@ -10,10 +10,12 @@
     ./tmux
   ];
 
-  # How an agent inside a terminal multiplexer runs jobs, servers, and other
-  # agents in terminals the user can watch, as a shared rule in the agent
-  # instruction files this repo renders. It states outcomes, the user's limits,
-  # and facts shared by both multiplexers, and leaves the commands to each
-  # multiplexer's own guide and rule.
+  # When an agent inside a terminal multiplexer runs jobs, servers, and other
+  # agents in terminals the user can watch, and the limits it keeps, as a shared
+  # rule in the agent instruction files this repo renders. The rule has agents
+  # load the agent-terminals skill before starting one; the skill holds the
+  # conventions, shared facts, and a reference per multiplexer for the facts its
+  # own guide leaves out or gets wrong.
   agents.sharedRules.agent-terminals = ./agent-terminals.md;
+  agents.extraSkills.agent-terminals = ./agent-terminals;
 }

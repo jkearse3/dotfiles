@@ -1,9 +1,11 @@
-# Herdr Core Terminals
+# herdr-core
 
-In herdr-core, `hc --skill` gives the commands. Where it differs from the Agent
-Terminals rule or these facts, they hold; for example, never `hc send` or
-`hc keys` to an agent you started.
+`hc --skill` prints herdr-core's command guide; read it before running anything.
+Where it differs from the skill or these facts, they hold; for example, never
+`hc send` or `hc keys` to an agent you started.
 
+- An agent you start sends you a one-line note naming its report file with
+  `hc send` after writing it, which wakes you; tell it to in its task.
 - `hc run` types a note into your input when a terminal exits, blocks, or
   errors, but not when an agent finishes a turn; `--no-notify` stops these
   notes.

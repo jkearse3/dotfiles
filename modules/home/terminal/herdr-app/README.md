@@ -1,11 +1,12 @@
 # Known `hc` behavior
 
-The Agent Terminals rule `modules/home/terminal/agent-terminals.md` and the
-herdr-core rule `modules/home/terminal/herdr-app/agent-rule.md` work around the
+The Agent Terminals rule `modules/home/terminal/agent-terminals.md`, its
+`agent-terminals` skill, and the skill's herdr-core reference
+`modules/home/terminal/agent-terminals/references/herdr-core.md` work around the
 behavior below, observed with `hc 0.1.21` and the agents it starts. Some of it
 contradicts the upstream `hc --skill` guide. After an update, rerun the
-reproductions and drop the rules' matching instruction for anything that no
-longer holds.
+reproductions and drop their matching instruction for anything that no longer
+holds.
 
 ## `--bg --rm` loses a fast job's exit code
 
@@ -22,7 +23,7 @@ $ hc wait demo
 
 A job that runs for a few seconds is waited on normally. A foreground
 `hc run --rm` whose own wait times out has the same race: if the job ends before
-the follow-up `hc wait`, that wait returns `not_found`. The herdr-core rule
+the follow-up `hc wait`, that wait returns `not_found`. The herdr-core reference
 therefore warns that `--rm` loses the exit code.
 
 ## A foreground run notifies its caller unless told not to
@@ -121,8 +122,8 @@ $ hc wait evchild2 --timeout 60
 {"ended":true,"reason":"status","status":"idle",...}
 ```
 
-The next wait returned `working`. The herdr-core rule therefore says a status
-while `turn` is still 0 is no finish.
+The next wait returned `working`. The herdr-core reference therefore says a
+status while `turn` is still 0 is no finish.
 
 ## `hc wait --children any` misses turns that end while no wait runs
 
@@ -151,7 +152,8 @@ $ hc wait --children any --timeout 5
 ```
 
 `hc kill` of a done child gave no news either: the next wait returned an empty
-list. The herdr-core rule therefore says to check each agent with `hc get` too.
+list. The herdr-core reference therefore says to check each agent with `hc get`
+too.
 
 ## A Claude Code parent with an active Monitor reports `working`
 
@@ -179,7 +181,7 @@ that names the sender.
 
 `opencode --help` lists `opencode <subcommand> [flags] [<directory>]` and
 `--prompt string`, so `opencode "<task>"` would try to open a directory named
-after the task. The Agent Terminals rule therefore says to pass opencode's task
+after the task. The agent-terminals skill therefore says to pass opencode's task
 with `--prompt`.
 
 ## pi's subagents keep the parent's `hc` address

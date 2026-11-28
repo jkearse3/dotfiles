@@ -134,10 +134,4 @@ in
     # agents perform app actions, which the theme activation above uses.
     "rex.client.remoteControl" = true;
   };
-
-  # Facts `rex skill show`'s guide leaves out or gets wrong, for agents carrying
-  # out the Agent Terminals rule (`../agent-terminals.md`) in Rex, as a shared
-  # rule in the agent instruction files this repo renders. `README.md` records
-  # the Rex behavior they come from.
-  agents.sharedRules.rex-terminal = ./agent-rule.md;
 }
