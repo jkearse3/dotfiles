@@ -19,8 +19,7 @@ tip.
 
 Finalizing verified task changes locally, after reviewing your own diff for
 defects and fixing what you find, is part of the task, through
-`finalize-changes` unless an invoked skill has its own history procedure;
-publishing is not.
+`finalize-changes` unless an invoked skill has its own history procedure.
 
 The task's stack is every mutable revision from trunk up to the task's branch or
 bookmark, including the user's own change sets beneath it. The user prefers
@@ -62,10 +61,3 @@ authorize pushing to it. jj makes tracking easy to get silently wrong:
 - `jj git push --bookmark` tracks the remote bookmark it creates, so a new
   bookmark needs no tracking before its first push.
 - Quote names with special characters as `"<name>"` and `"<name>"@<remote>`.
-
-## Publication
-
-Push, publish references, or create, merge, or close pull requests and other
-remote artifacts only when explicitly asked, after inspecting exactly what goes
-where and the remote state. Publish dependent stacks parent-first unless the
-host's workflow is atomic. Force-pushing requires explicit approval.
