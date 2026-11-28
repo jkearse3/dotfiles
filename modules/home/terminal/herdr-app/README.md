@@ -22,8 +22,8 @@ $ hc wait demo
 
 A job that runs for a few seconds is waited on normally. A foreground
 `hc run --rm` whose own wait times out has the same race: if the job ends before
-the follow-up `hc wait`, that wait returns `not_found`. The rule therefore never
-uses `--rm` and removes each terminal with `hc rm` once it has ended.
+the follow-up `hc wait`, that wait returns `not_found`. The herdr-core rule
+therefore warns that `--rm` loses the exit code.
 
 ## A foreground run notifies its caller unless told not to
 
@@ -104,7 +104,9 @@ $ hc send drafttest '<hc from="t9 probe">CHILD REPORT</hc>'
 
 The agent received the single prompt
 `half typed draft<hc from="t4b"><hc from="t9 probe">CHILD REPORT</hc></hc>`. The
-rule therefore launches agents with `--no-notify` and never sends to one.
+Agent Terminals rule therefore forbids typing into an agent you started.
+`hc --skill` for `hc` 0.1.22 says sends and parent notes now wait for an
+unfinished draft, up to 60 seconds after the person's last key.
 
 ## An agent started with its task as an argument can report startup `idle`
 
@@ -119,8 +121,8 @@ $ hc wait evchild2 --timeout 60
 {"ended":true,"reason":"status","status":"idle",...}
 ```
 
-The next wait returned `working`. The rule and `hc-child-watch` ignore a status
-while `turn` is still 0.
+The next wait returned `working`. The herdr-core rule says a status while `turn`
+is still 0 is no finish, and `hc-child-watch` ignores it.
 
 ## `hc wait --children any` misses turns that end while no wait runs
 
@@ -178,8 +180,8 @@ that names the sender.
 
 `opencode --help` lists `opencode <subcommand> [flags] [<directory>]` and
 `--prompt string`, so `opencode "<task>"` would try to open a directory named
-after the task. The rule starts an opencode agent with
-`opencode --prompt "<task>"`.
+after the task. The Agent Terminals rule therefore says to pass opencode's task
+with `--prompt`.
 
 ## pi's subagents keep the parent's `hc` address
 

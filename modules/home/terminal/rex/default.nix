@@ -152,12 +152,9 @@ in
   # for the guide at use time, so it follows Rex updates without changes here.
   agents.extraSkills.rex = ./skill;
 
-  # How agents carry out the Agent Terminals rule (`../agent-terminals.md`) in
-  # Rex, as a shared rule in the agent instruction files this repo renders. It
-  # has agents start, watch, resume, and release their helper agents with
-  # `rex-agents`, and leaves jobs and servers to the `rex` skill's guide,
-  # stating only where the workflow departs from it. `README.md` records
-  # the Rex behavior it relies on. The rule keys off the REX_BLOCK variable Rex
-  # sets in each pane, so it needs no per-agent hook.
+  # Facts the `rex` skill's guide leaves out or gets wrong, for agents carrying
+  # out the Agent Terminals rule (`../agent-terminals.md`) in Rex, as a shared
+  # rule in the agent instruction files this repo renders. `README.md` records
+  # the Rex behavior they come from.
   agents.sharedRules.rex-terminal = ./agent-rule.md;
 }

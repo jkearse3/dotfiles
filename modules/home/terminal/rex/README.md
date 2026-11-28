@@ -1,13 +1,13 @@
 # Known Rex behavior
 
-`rex-agents` (`packages/rex-agents`) and the agent rules' Rex steps rely on the
-Rex behavior below, observed with `rex 0.1.0-preview.21`. The pane variables and
-default session, `--keep-open`, `rex wait`, and block targeting and closing were
-rechecked with `rex 0.1.0-preview.25`. Some of it differs from `rex --help`. Rex
-updates itself outside Nix, so after an update rerun the reproductions and drop
-or correct each entry that no longer holds, along with whatever relies on it.
-The last section lists the gaps the watcher and rules leave open because of that
-behavior.
+`rex-agents` (`packages/rex-agents`) and the Rex Terminal and Agent Terminals
+rules rely on the Rex behavior below, observed with `rex 0.1.0-preview.21`. The
+pane variables and default session, `--keep-open`, `rex wait`, and block
+targeting and closing were rechecked with `rex 0.1.0-preview.25`. Some of it
+differs from `rex --help`. Rex updates itself outside Nix, so after an update
+rerun the reproductions and drop or correct each entry that no longer holds,
+along with whatever relies on it. The last section lists the gaps the watcher
+and rules leave open because of that behavior.
 
 The examples run in a Rex pane; `$b` is the block ID the previous command
 printed.
@@ -238,9 +238,8 @@ The watcher and rules accept these gaps rather than work around them.
   not reported, and an opencode `idle` re-sent without a turn, which was not
   observed, would be reported as `done`.
 - **A second turn in one child is not reported.** `done` followed by `done`
-  reads the same as a re-sent report. Parents never give a child a second turn
-  under the rules (they resume it in a new pane instead), so this only arises
-  when the user works in the child's tab.
+  reads the same as a re-sent report. `rex-agents resume` runs a second turn in
+  a new pane, so this only arises when someone works in the child's tab.
 - **One registry per pane.** `rex-agents` keys its state by the parent's block
   ID, so a later agent started in the same pane inherits the earlier one's
   registered children.

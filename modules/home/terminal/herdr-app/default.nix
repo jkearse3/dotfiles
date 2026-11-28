@@ -144,13 +144,9 @@ in
     herdr-jj-workspace = dotfilesPackages.herdr-jj-workspaces.skill;
   };
 
-  # The `hc` commands for each step of the Agent Terminals rule
-  # (`../agent-terminals.md`), as a shared rule in the agent instruction files
-  # this repo renders: starting, waiting on, reading, and removing `hc`
-  # terminals, launching agents in them, and learning of their news through
-  # `hc-child-watch` or `hc wait`, so nothing is typed into an input box. The
-  # upstream skill loads only on demand and misses or contradicts some of the
-  # `hc` behavior this works around, which `README.md` records with
-  # reproductions.
+  # Facts `hc --skill` leaves out or gets wrong, for agents carrying out the
+  # Agent Terminals rule (`../agent-terminals.md`) in herdr-core, as a shared
+  # rule in the agent instruction files this repo renders. `README.md` records
+  # the `hc` behavior they come from, with reproductions.
   agents.sharedRules.herdr-core = ./agent-rule.md;
 }
