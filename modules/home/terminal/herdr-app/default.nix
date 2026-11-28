@@ -134,7 +134,6 @@ in
   };
   agents.extraSkills = {
     herdr-app = appSkill;
-    herdr-core = "${dotfilesPackages.herdr-core}/share/skills/herdr-core/herdr-core";
     herdr-jj-workspace = dotfilesPackages.herdr-jj-workspaces.skill;
   };
 

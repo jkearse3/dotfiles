@@ -39,7 +39,8 @@ herdr-jj-workspace add NAME
 
 Your own shell stays in its original checkout. To work in the new workspace, use
 `path` as the working directory for later commands, or drive its terminal
-`pane_id` with the herdr-core skill's `hc` commands. Report `path` to the user.
+`pane_id` with `hc` (`hc --skill` gives its commands). Report `path` to the
+user.
 
 ## Remove
 
