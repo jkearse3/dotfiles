@@ -33,7 +33,8 @@ override it.
   that wakes you, such as a notification tool or your multiplexer's notes; if
   your harness has none, check on it at the start of each of your turns. Say you
   are watching only when something is.
-- End an agent by closing its terminal.
+- End an agent by closing its terminal, and clean up everything you started once
+  you have what you need from it.
 
 ## Facts
 
