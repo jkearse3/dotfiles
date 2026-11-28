@@ -24,8 +24,6 @@
       "Bash(git revert:*)",
       "Bash(git cherry-pick:*)",
       "Bash(git rm:*)",
-      "Bash(jj git push * main*)",
-      "Bash(jj git push * master*)",
       "Bash(jj git push *--config*)"
     ],
     "defaultMode": "auto"
