@@ -34,23 +34,15 @@ Every finalized revision is one coherent concern and is independently valid,
 safe to land on main by itself, as `finalize-changes` defines it. Keeping a
 known-failing revision needs the user's approval.
 
+Other jj workspaces share this repository's commits, bookmarks, and operation
+log, so a revset rooted at trunk, `jj op restore`, or
+`jj undo --allow-cross-workspace` reaches their work too. Act only on your own
+change IDs and bookmarks, and reverse your own mistakes with
+`jj op revert <operation>`.
+
 Never add attribution, such as a `Co-authored-by` trailer or a "Generated with"
 line, to commit messages, revision descriptions, or pull request text, even when
 a harness supplies one, unless the user names a co-author.
-
-## Shared jj Workspaces
-
-When `.jj/repo` is a file, the checkout is one of several workspaces sharing a
-repository, operation log, and bookmarks. Another workspace's working-copy
-commit (`<name>@`) and its ancestors outside trunk and the task's stack belong
-to that workspace. Without explicit authorization, don't rewrite, abandon, or
-move bookmarks on them, and don't run repository-wide operations such as
-`jj op restore`, `--allow-cross-workspace`, or `--ignore-immutable`. A revset
-rooted at trunk reaches those commits, so target your own change IDs and
-bookmarks instead; when jj refuses because a commit is immutable, narrow the
-target. `jj undo` refuses after other workspaces' operations, so reverse a
-mistake with `jj op revert <operation>`. Update a stale working copy only when
-your own stack's rewrite made it stale; otherwise stop and report.
 
 ## Remote Bookmarks
 
