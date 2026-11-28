@@ -17,7 +17,8 @@ state of `@` itself, not by the bookmarks `jjx bookmark` reports nearby, so no
 redundant revision appears. Finalized jj work leaves `@` an empty child of the
 tip.
 
-Finalizing verified task changes locally is part of the task, through
+Finalizing verified task changes locally, after reviewing your own diff for
+defects and fixing what you find, is part of the task, through
 `finalize-changes` unless an invoked skill has its own history procedure;
 publishing is not.
 

@@ -119,8 +119,10 @@ work. The record holds:
 2. **Plan, build, and verify the next revision.** Establish the authorized
    parent or fold target before editing, and put a fresh working copy where the
    change belongs. Plan only this revision in detail. The same agent plans,
-   edits, runs the applicable checks, and reviews the complete diff. Follow
-   `coding-style` and the Change Review rule. Do not pause between planning and
+   edits, runs the applicable checks, and reviews the complete diff for defects
+   as the Trace section of `diff-review`'s `references/reviewer.md` traces them,
+   judged by `references/findings.md`, fixing what it finds and reporting what
+   it cannot settle. Follow `coding-style`. Do not pause between planning and
    editing unless a user-owned decision the handover, if any, does not cover
    remains, or the work would depart from the agreement in a way the Alignment
    rule does not let you amend. If that happens during editing, stop before
@@ -146,8 +148,9 @@ work. The record holds:
    Record the landed revision and its verification and update any affected
    entries after a fold. Confirm the task bookmark and empty working copy under
    Outcomes. Take the next revision from what is now landed. When no work
-   remains, confirm the agreed criteria and follow the Change Review rule for
-   the aggregate change before the review.
+   remains, confirm the agreed criteria and review the aggregate change the same
+   way before the review, unless delegates built and reviewed every revision,
+   since their reviews then stand in for it.
 
 ## Review
 

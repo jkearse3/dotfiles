@@ -59,6 +59,9 @@ filenames for unrelated collisions. Then:
   after the behavior or domain question they answer.
 - Rename an existing identifier that the change makes misleading when the
   requested scope permits the compatibility impact.
+- Before finalizing, recheck each name the change introduced against its final
+  behavior, and rename any that describes an earlier understanding; such renames
+  are within the change's scope.
 
 ### Treat Durable Names as Decisions
 

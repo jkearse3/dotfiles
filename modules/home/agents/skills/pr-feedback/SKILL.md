@@ -102,8 +102,9 @@ head, on its own evidence, and returns one verdict with decisive evidence:
   owning revision: the earliest PR revision whose diff introduces what the
   comment targets or whose concern the request belongs to.
 - `addressed`: the head already does what the comment asks. Cite where.
-- `decline`: the requested change would leave the repository worse, as Change
-  Review's Responding To Feedback defines it. Cite the evidence.
+- `decline`: the requested change would leave the repository worse. Cite the
+  evidence. Being a nit, a readability nudge, or hardening for a path the code
+  does not reach today, or "not needed today", is never that evidence.
 - `answer`: a question that needs a reply, not a change. Give the answer.
 - `decision`: a design, scope, or tradeoff choice that belongs to the user.
   State the options and their consequences.

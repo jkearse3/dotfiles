@@ -51,7 +51,6 @@ in
         "shared/version-control"
         "shared/running-checks"
         "shared/mutation-safety"
-        "shared/change-review"
       ];
       description = ''
         Fully qualified shared rule IDs in the order used by stitched agent
