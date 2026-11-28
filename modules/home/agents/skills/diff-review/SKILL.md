@@ -63,8 +63,7 @@ verbatim. Give returns without evidence to one fresh verifier, and treat a
 candidate still unresolved as `references/findings.md` treats a suspected
 blocker the evidence cannot settle.
 
-When this session is a delegate without explicit human authorization to
-delegate, or the host cannot start fresh agents, it follows `reviewer.md`
+When the host cannot start fresh agents, this session follows `reviewer.md`
 itself, tries to refute each candidate as `verifier.md` describes, and marks the
 findings it reports `unverified`. A request that requires this session to stay
 independent of the target, such as one from its author or fixer, is `blocked`

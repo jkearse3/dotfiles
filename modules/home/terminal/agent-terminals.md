@@ -20,12 +20,10 @@ user asks.
   one, close its terminal. Never answer its permission, trust, sign-in, or
   update prompts, or launch it in a way that skips them: tell the user what it
   asks, and keep watching for it to finish.
-- Tell an agent you start, in its task, that another agent started it, which
-  file to write its report to, and to start no agents unless the user authorizes
-  it in its own terminal. It reports by writing that file and types into no
+- Tell an agent you start, in its task, that another agent started it and which
+  file to write its report to. It reports by writing that file and types into no
   other terminal, except that in herdr-core it then sends the agent that started
-  it a one-line note naming the file with `hc send`, which wakes that agent. If
-  another agent started you, or `PI_SUBAGENT=1` is set, you start none either.
+  it a one-line note naming the file with `hc send`, which wakes that agent.
 - Clean up what you started once you have what you need from it.
 
 Facts that hold in either multiplexer:

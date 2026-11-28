@@ -187,6 +187,4 @@ with `--prompt`.
 pi's `subagent` tool starts children with the parent's environment minus
 `HERDR_*` and pi's own session variables, plus `PI_SUBAGENT=1`
 (`modules/home/agents/pi/extensions/subagent/tasks.ts`, `childEnvironment`).
-`HC_TERMINAL_ID` therefore names the parent's terminal inside such a child, and
-the rule treats `PI_SUBAGENT=1` as the sign that the agent was started by
-another one.
+`HC_TERMINAL_ID` therefore names the parent's terminal inside such a child.

@@ -11,9 +11,6 @@
 }:
 let
   renderAgentsMarkdown = import ../renderAgentsMarkdown.nix { inherit lib; };
-  piRules = {
-    delegation = ./rules/delegation.md;
-  };
 
   mkAgentLaunchers = import ../mkAgentLaunchers.nix {
     inherit
@@ -104,12 +101,8 @@ in
               name = "shared";
               sources = config.agents.sharedRules;
             }
-            {
-              name = "pi";
-              sources = piRules;
-            }
           ];
-          order = config.agents.sharedRuleOrder ++ [ "pi/delegation" ];
+          order = config.agents.sharedRuleOrder;
         };
 
         # Pi auto-discovers `<dir>/index.ts` under its standard global directory,

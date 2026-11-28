@@ -169,11 +169,9 @@ definitely gone. A malformed or spawn-unconfirmed crash lock remains fail-closed
 rather than risking concurrent writers and may retain storage beyond normal
 expiry; source changes are never rolled back.
 
-The updated delegation instructions require Home Manager activation to reach the
-generated global `AGENTS.md`. The legacy `pi-shepherd` package, skill, launch
-configuration, and sandbox grants have been removed from managed configuration.
-Existing legacy runtime databases and unrelated live teammates are not migrated
-or deleted.
+The legacy `pi-shepherd` package, skill, launch configuration, and sandbox
+grants have been removed from managed configuration. Existing legacy runtime
+databases and unrelated live teammates are not migrated or deleted.
 
 ## Timings
 

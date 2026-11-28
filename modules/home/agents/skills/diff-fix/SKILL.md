@@ -63,11 +63,11 @@ set the finding aside for the user instead.
    `diff-review` on the whole target in this session, with the request's
    granularity, as a session that must stay independent of it: this session
    dispatches its reviewer and verifier and never hands the whole review to one
-   subagent, which could not dispatch them. Give the review the criteria, the
-   context, the check evidence, every user decision and every decision this
-   session took so far, every earlier review's confirmed findings as its earlier
-   findings, the last review's declined candidates with their evidence, and a
-   request to run the repository's checks at the tip. `blocked` stops the run.
+   subagent. Give the review the criteria, the context, the check evidence,
+   every user decision and every decision this session took so far, every
+   earlier review's confirmed findings as its earlier findings, the last
+   review's declined candidates with their evidence, and a request to run the
+   repository's checks at the tip. `blocked` stops the run.
 2. **Finish** when no confirmed finding is left to fix. First set aside for the
    Report every confirmed finding this run lacks authority to fix: one owned
    outside the target, one whose owner has a descendant outside the task's stack
