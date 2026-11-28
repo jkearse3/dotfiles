@@ -35,8 +35,7 @@ ambiguous.
    target is incoherent, stop and ask to narrow it or permit multiple revisions.
    If no split, order, or combination makes every revision independently valid,
    stop without mutation and report the failing requirement; never add or change
-   content to satisfy it. A breaking change the user requested or approved
-   counts as valid when its description declares it.
+   content to satisfy it.
 3. Only when creating or rewriting descriptions, reread
    `references/revision-descriptions.md` immediately before composing each
    description, even when it was read earlier in the session and always after
@@ -55,13 +54,20 @@ ambiguous.
 
 ## Sequencing
 
-These rules specialize the version-control rules on coherent, independently
-valid revisions. Whoever applies them sets the granularity, meaning how finely
-to split or whether to squash into existing revisions; these rules decide
-boundaries and order within it.
+Whoever applies these rules sets the granularity, meaning how finely to split or
+whether to squash into existing revisions; these rules decide boundaries and
+order within it.
 
 - A revision is coherent when one description explains it as one reviewable
   concern without unrelated clauses.
+- A revision is independently valid when, if history stops there, the codebase
+  builds, passes its checks, keeps required behavior, and is safe to deploy,
+  with no reliance on a later revision. Its interfaces stay usable by consumers
+  it cannot update, and persisted state its parent produced stays usable or is
+  migrated within it, unless the user requested or approved the break and its
+  description declares it. Reach validity by ordering rather than new
+  mechanisms: land internals before the change that exposes them, and add a
+  replacement safeguard before removing the original.
 - Give each behavior change that a user, caller, or other system would notice
   its own revision when it can land without the others, so it can be reviewed,
   reverted, and bisected alone.
@@ -71,7 +77,8 @@ boundaries and order within it.
 - Keep mechanical changes such as renames, moves, formatting, and dependency
   bumps apart from logic changes.
 - Never split supporting tests, documentation, configuration, migrations, or
-  revision-local fixes into revisions of their own.
+  revision-local fixes into revisions of their own; put each in the earliest
+  revision that needs it.
 - Order dependencies first. Otherwise put simpler changes before more complex
   ones, with fewer files as the final tie-breaker.
 - Do not split merely because files differ by type or layer.

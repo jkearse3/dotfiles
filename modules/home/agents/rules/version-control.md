@@ -30,18 +30,9 @@ anything else needs explicit authorization: a revision outside the stack,
 including a descendant the rewrite would rebase, or one another person authored
 or of uncertain ownership. Pushing a rewritten revision is a force push.
 
-Every finalized revision is one coherent concern and is safe to land on main by
-itself: if history stops there, the codebase builds, passes its checks, keeps
-required behavior, and is safe to deploy, with no reliance on a later revision.
-Reach that by ordering rather than new mechanisms: land internals before what
-exposes them, and add a replacement safeguard before removing the original. Keep
-interfaces usable by consumers the revision cannot update, and keep persisted
-state from the parent revision usable or migrate it in the same revision, unless
-the user requested or approved the break and the description declares it; when
-compatibility costs more than it is worth, propose the break with that cost
-first. Supporting tests, documentation, configuration, and migrations belong in
-the earliest revision that needs them. Keeping a known-failing revision needs
-the user's approval.
+Every finalized revision is one coherent concern and is independently valid,
+safe to land on main by itself, as `finalize-changes` defines it. Keeping a
+known-failing revision needs the user's approval.
 
 Never add attribution, such as a `Co-authored-by` trailer or a "Generated with"
 line, to commit messages, revision descriptions, or pull request text, even when
