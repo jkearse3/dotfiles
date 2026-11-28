@@ -1,17 +1,19 @@
 # The script behind this repository's flake apps, which `flake/apps.nix`
 # registers: it builds and switches the selected blueprint's Home Manager and
-# nix-darwin configurations through nh, and updates the flake inputs and package
-# pins. `blueprints` is the flake's `blueprints` inventory, compiled into the
-# script's `blueprint_output` function at build time so blueprint selection
-# needs no Nix evaluation. `git` and `commit-message` are pinned here, while
+# nix-darwin configurations through nh, updates the flake inputs and package
+# pins, and counts the tokens of the blueprint's agent rules. `blueprints` is
+# the flake's `blueprints` inventory, compiled into the script's
+# `blueprint_output` function at build time so blueprint selection needs no Nix
+# evaluation. `git`, `commit-message`, and `token-count` are pinned here, while
 # `nix` and `jj` come from the user's PATH: the system `nix` talks to its own
-# daemon, and `flake-update` must commit with the jj version that manages the
-# repository.
+# daemon, and `flake-update` must commit with, and `rules-tokens` resolve
+# revisions through, the jj version that manages the repository.
 {
   pkgs,
   nh,
   nix-output-monitor,
   commit-message,
+  token-count,
   blueprints,
 }:
 let
@@ -69,6 +71,8 @@ pkgs.writeShellApplication {
     pkgs.git
     # flake-update wraps and validates the descriptions it generates.
     commit-message
+    # rules-tokens counts the rendered agent rules.
+    token-count
   ];
   text = ''
     # Prints the flake output that a blueprint's `home` or `system` apps build:
@@ -83,5 +87,6 @@ pkgs.writeShellApplication {
     }
   ''
   + builtins.readFile ./flake-update.sh
+  + builtins.readFile ./rules-tokens.sh
   + builtins.readFile ./dotfiles-apps.sh;
 }

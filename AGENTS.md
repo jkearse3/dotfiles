@@ -12,6 +12,9 @@ Run every command from the repository root.
 - Update dependencies: `nix run .#flake-update`, following the `flake-update`
   skill (`packages/dotfiles-apps/skills/flake-update`), which covers fixing and
   explaining what an update breaks
+- Measure agent rule tokens: `nix run .#rules-tokens -- --base <rev>` (per-rule
+  counts of the rendered rules file, working tree against `<rev>`; omit `--base`
+  for current counts only)
 - Format: `nix fmt` (all file types via treefmt)
 - Check (standalone tests, formatting, and lint): `nix flake check`
 - Lint: `nix build --no-link .#lint` (builds only the lint flake checks and pi

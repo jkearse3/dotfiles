@@ -4,7 +4,8 @@
 # [options]` runs `dotfiles-apps <command> [options]` from the repository root.
 # build-home, switch-home, build-system, and switch-system build or activate the
 # selected blueprint; package-update and flake-update, whose implementation
-# `flake-update.sh` holds, update dependencies.
+# `flake-update.sh` holds, update dependencies; rules-tokens, implemented in
+# `rules-tokens.sh`, counts the tokens of the selected blueprint's agent rules.
 # switch-home and switch-system refuse to run from a linked Git worktree or
 # secondary jj workspace unless given `--allow-worktree`.
 # `package.nix` prepends `blueprint_output`, generated from the flake's
@@ -58,8 +59,25 @@ resumes it, rerunning the checks without updating again.
   --help                      print this usage
 EOF
 		;;
+	rules-tokens)
+		cat <<EOF
+usage: nix run .#rules-tokens -- [--base <revision>] [--blueprint <blueprint-id>] [--json]
+
+Counts the reference tokens (o200k_base, an approximation of Claude's
+tokenizer) of the Claude Code rules file the blueprint renders from the
+working tree, in total and per rule, without building it.
+
+  --base <revision>           also count the file as this jj revision (a Git
+                              revision outside jj) renders it, and print the
+                              change; there is no default
+  --blueprint <blueprint-id>  select a blueprint instead of reading the
+                              dotfiles/blueprint-id marker
+  --json                      print JSON instead of a table
+  --help                      print this usage
+EOF
+		;;
 	*)
-		echo "usage: nix run .#<build-home|switch-home|build-system|switch-system|package-update|flake-update> -- [options]"
+		echo "usage: nix run .#<build-home|switch-home|build-system|switch-system|package-update|flake-update|rules-tokens> -- [options]"
 		;;
 	esac
 }
@@ -79,6 +97,7 @@ accepts_option() {
 	case $1:$2 in
 	*:--help | *-home:--blueprint | *-system:--blueprint | package-update:--dry-run) ;;
 	switch-home:--allow-worktree | switch-system:--allow-worktree) ;;
+	rules-tokens:--blueprint | rules-tokens:--base | rules-tokens:--json) ;;
 	*) return 1 ;;
 	esac
 }
@@ -238,19 +257,20 @@ require_main_checkout() {
 # Runs `command`: build-home, switch-home, build-system, or switch-system on the
 # blueprint selected by `--blueprint` or the marker, or package-update or
 # flake-update, which builds the home and system configurations of the
-# blueprint the marker selects. Argument errors exit 2 before anything else; the
-# working-directory guards (the repository root, and for switch apps the main
-# checkout unless `--allow-worktree` is given), DOTFILES_PRIVATE_LOCAL, and
-# blueprint selection exit 1 before any Nix, nh, or jj call.
+# blueprint the marker selects, or rules-tokens on the selected blueprint.
+# Argument errors exit 2 before anything else; the working-directory guards
+# (the repository root, and for switch apps the main checkout unless
+# `--allow-worktree` is given), DOTFILES_PRIVATE_LOCAL, and blueprint selection
+# exit 1 before any Nix, nh, or jj call.
 main() {
 	local command=${1-}
 	shift || true
 	case $command in
-	build-home | switch-home | build-system | switch-system | package-update | flake-update) ;;
+	build-home | switch-home | build-system | switch-system | package-update | flake-update | rules-tokens) ;;
 	*) fail_usage "$command" "unknown command '$command'" ;;
 	esac
 
-	local blueprint_id="" is_dry_run="" allows_worktree=""
+	local blueprint_id="" is_dry_run="" allows_worktree="" base_rev="" is_json=""
 	while [[ $# -gt 0 ]]; do
 		accepts_option "$command" "$1" || fail_usage "$command" "$command does not accept '$1'"
 		case $1 in
@@ -263,6 +283,12 @@ main() {
 			blueprint_id=$2
 			shift
 			;;
+		--base)
+			[[ $# -ge 2 && -n $2 ]] || fail_usage "$command" "--base requires a revision"
+			base_rev=$2
+			shift
+			;;
+		--json) is_json=1 ;;
 		--dry-run) is_dry_run=1 ;;
 		--allow-worktree) allows_worktree=1 ;;
 		esac
@@ -291,6 +317,13 @@ main() {
 	if [[ $command == flake-update ]]; then
 		select_blueprint home ""
 		flake_update "$selected_blueprint_id" "$output_name" "$(blueprint_output system "$selected_blueprint_id")"
+		return
+	fi
+
+	if [[ $command == rules-tokens ]]; then
+		# Standard output carries only the counts, which --json makes JSON.
+		select_blueprint home "$blueprint_id" >&2
+		rules_tokens "$output_name" "$base_rev" "$is_json"
 		return
 	fi
 

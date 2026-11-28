@@ -1,5 +1,6 @@
-# Registers the flake apps that build and switch the selected blueprint and
-# update dependencies: `nix run .#<app> -- [options]` from the repository root.
+# Registers the flake apps that build and switch the selected blueprint, update
+# dependencies, and count the tokens of its agent rules: `nix run .#<app> --
+# [options]` from the repository root.
 # Each app runs the `dotfiles-apps` script (`packages/dotfiles-apps`) with its
 # own name as the command. The script is a flake check rather than a package,
 # so `nix flake check` runs its shellcheck. `dotfiles-apps-arguments` tests its
@@ -8,7 +9,9 @@
 # updaters, using real Git repositories. `dotfiles-apps-flake-update` tests how
 # flake-update checks, resumes, and describes an update, using stub `nix`
 # commands and a real jj repository. It also checks that the output lines the
-# flake-update skill quotes still appear.
+# flake-update skill quotes still appear. `dotfiles-apps-rules-tokens` tests how
+# rules-tokens resolves a base revision and counts and compares the rules, using
+# a stub `nix` and real jj and Git repositories.
 {
   config,
   lib,
@@ -30,7 +33,7 @@ in
     let
       dotfilesApps = pkgs.callPackage ../packages/dotfiles-apps/package.nix {
         inherit (unstablePkgs) nh nix-output-monitor;
-        inherit (self'.packages) commit-message;
+        inherit (self'.packages) commit-message token-count;
         inherit (config.flake) blueprints;
       };
 
@@ -49,6 +52,7 @@ in
         switch-system = mkDotfilesApp "switch-system" "Build and activate the selected blueprint's nix-darwin configuration";
         package-update = mkDotfilesApp "package-update" "Pin every package with an updater to its latest upstream release";
         flake-update = mkDotfilesApp "flake-update" "Update flake inputs and package pins, check the flake, build the selected blueprint's configurations, and commit with jj";
+        rules-tokens = mkDotfilesApp "rules-tokens" "Count the tokens of the selected blueprint's agent rules, per rule, optionally against a base revision";
       };
 
       checks = {
@@ -75,6 +79,19 @@ in
                   (lib.systems.elaborate testedBlueprintSystem).rust.rustcTarget
                 ]
               } ${../packages/dotfiles-apps/skills/flake-update/SKILL.md}
+              touch "$out"
+            '';
+        dotfiles-apps-rules-tokens =
+          pkgs.runCommand "dotfiles-apps-rules-tokens"
+            {
+              nativeBuildInputs = [
+                pkgs.git
+                pkgs.jq
+                unstablePkgs.jujutsu
+              ];
+            }
+            ''
+              bash ${../packages/dotfiles-apps/rules-tokens-test.sh} ${lib.getExe dotfilesApps} ${lib.escapeShellArg testedBlueprintId} ${lib.getExe self'.packages.token-count}
               touch "$out"
             '';
       };
