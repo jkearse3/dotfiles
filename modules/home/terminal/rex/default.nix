@@ -9,8 +9,8 @@ let
   # `Versions/Current`, so this path stays valid across Rex updates.
   rexCli = "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
 
-  # Puts `rex` on PATH outside Rex terminals too, for the skill below, which
-  # calls bare `rex`.
+  # Puts `rex` on PATH outside Rex terminals too, for agents and scripts that
+  # call bare `rex`.
   #
   # Also ships fish completion for `rex`. Rex lives outside the Nix store,
   # so the build cannot generate the script; instead fish autoloads this
@@ -135,11 +135,7 @@ in
     "rex.client.remoteControl" = true;
   };
 
-  # The skill stub `rex skill setup` would install. It asks the installed CLI
-  # for the guide at use time, so it follows Rex updates without changes here.
-  agents.extraSkills.rex = ./skill;
-
-  # Facts the `rex` skill's guide leaves out or gets wrong, for agents carrying
+  # Facts `rex skill show`'s guide leaves out or gets wrong, for agents carrying
   # out the Agent Terminals rule (`../agent-terminals.md`) in Rex, as a shared
   # rule in the agent instruction files this repo renders. `README.md` records
   # the Rex behavior they come from.
