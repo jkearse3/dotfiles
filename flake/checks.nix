@@ -282,42 +282,6 @@ in
             inherit (config.packages) jjx;
           };
 
-          checkpoint-skill-scripts = mkScriptCheck {
-            name = "checkpoint-skill-scripts";
-            src = lib.fileset.toSource {
-              root = ../modules/home/agents/skills/checkpoint;
-              fileset = lib.fileset.unions [
-                ../modules/home/agents/skills/checkpoint/scripts
-                ../modules/home/agents/skills/checkpoint/tests
-              ];
-            };
-            script = "tests/checkpoint-scripts.sh";
-            tools = [
-              config.packages.agent-store
-              unstablePkgs.git
-              unstablePkgs.jujutsu
-              unstablePkgs.coreutils
-            ];
-          };
-
-          handoff-skill-scripts = mkScriptCheck {
-            name = "handoff-skill-scripts";
-            src = lib.fileset.toSource {
-              root = ../modules/home/agents/skills/handoff;
-              fileset = lib.fileset.unions [
-                ../modules/home/agents/skills/handoff/scripts
-                ../modules/home/agents/skills/handoff/tests
-              ];
-            };
-            script = "tests/handoff-scripts.sh";
-            tools = [
-              config.packages.agent-store
-              unstablePkgs.git
-              unstablePkgs.jujutsu
-              unstablePkgs.coreutils
-            ];
-          };
-
           spec-skill-scripts = mkScriptCheck {
             name = "spec-skill-scripts";
             src = lib.fileset.toSource {

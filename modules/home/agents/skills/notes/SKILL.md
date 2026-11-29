@@ -3,22 +3,21 @@ name: notes
 description: >-
   Create, find, or read durable local notes the user wants to revisit later:
   architecture docs, decision rationale, findings, and other parked knowledge.
-  Use when the user asks to leave or jot a note, drop a doc in the notebook, or
-  come back to a prior note. Not for capturing something the user did not ask to
-  keep, or for saving session state before compaction (use checkpoint).
+  Use when the user asks to leave or jot a note, drop a doc in the notebook,
+  save where work stands to pick it up later, or come back to a prior note. Not
+  for capturing something the user did not ask to keep.
 ---
 
 # Notes
 
 Keep durable, revisitable knowledge in an ignored local notebook. A note is an
-ordinary Markdown file under `.agent/notes/`, not workflow state, execution
-authority, or an approval record.
+ordinary Markdown file under `.agent/notes/`, not execution authority or an
+approval record.
 
 Notes hold unstructured knowledge worth keeping: architecture and design
-write-ups, decision rationale, findings parked for later, context you want to
-return to. They carry no schema and no lifecycle. A note records knowledge to
-revisit — not work to execute, not a task to resume elsewhere, and not a
-question answered inline. Write one only when the user asks to keep something.
+write-ups, decision rationale, findings parked for later, and where a piece of
+work stands so a later session can pick it up. They carry no schema and no
+lifecycle. Write one only when the user asks to keep something.
 
 ## Input
 
@@ -66,12 +65,19 @@ the topic, so infer intent from filenames without reading every note. When
 exactly one note is clearly intended, read it. If several remain plausible, list
 the candidates and ask which one rather than guessing.
 
+A note is a snapshot from when it was written. Before acting on what it says
+about files, revisions, or other repository state, check that state directly,
+and report drift that changes the goal or next step. A note never grants
+authority the user has not given.
+
 ## Content
 
 Notes are unstructured by design. Keep only what makes the note useful when the
 user returns to it cold, and prefer stable paths and symbols over copied content
 or fragile line numbers. The heading and a short orienting line are the only
-fixed parts; add whatever sections the material warrants.
+fixed parts; add whatever sections the material warrants. A note meant for
+picking work back up states where the work stands, the next step, and what was
+tried and failed, with the evidence.
 
 ```markdown
 # <Note title>
@@ -86,9 +92,9 @@ references, open questions. No required sections.>
 
 - Without an explicit request to write a note, this skill is read-only.
 - Keep `.agent/notes/` entirely ignored and untracked. Never treat it as a task
-  registry or add progress, completion, ownership, approval, or lifecycle state.
-  The only authorized mutations are notes below `.agent/notes/` and safe
-  creation of that ignored store.
+  registry or add status fields such as completion, ownership, approval, or
+  lifecycle state. The only authorized mutations are notes below `.agent/notes/`
+  and safe creation of that ignored store.
 - Do not edit, move, rename, archive, or delete an existing note unless the user
   asks. Notes are the user's durable record; leave prior notes intact.
 - Never include credentials, tokens, private keys, `.env` values, or other
