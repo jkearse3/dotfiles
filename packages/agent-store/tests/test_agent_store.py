@@ -21,7 +21,7 @@ from typing import final, override
 
 PROGRAM = Path(
     os.environ.get(
-        "AGENT_STORE_PROGRAM", Path(__file__).parents[1] / "agent-store.sh"
+        "AGENT_STORE_PROGRAM", Path(__file__).parents[1] / "agent-store.py"
     )
 )
 REAL_GIT = shutil.which("git")

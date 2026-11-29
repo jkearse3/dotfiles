@@ -10,6 +10,8 @@ pkgs.stdenvNoCC.mkDerivation {
 
   src = ./.;
 
+  nativeBuildInputs = [ pkgs.python3Minimal ];
+
   dontConfigure = true;
   dontBuild = true;
 
@@ -18,7 +20,7 @@ pkgs.stdenvNoCC.mkDerivation {
   installPhase = ''
     runHook preInstall
 
-    install -Dm755 agent-store.sh "$out/bin/agent-store"
+    install -Dm755 agent-store.py "$out/bin/agent-store"
     patchShebangs "$out/bin/agent-store"
 
     runHook postInstall
