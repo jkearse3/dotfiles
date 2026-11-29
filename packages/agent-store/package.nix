@@ -1,4 +1,8 @@
-{ pkgs }:
+{
+  git,
+  jujutsu,
+  pkgs,
+}:
 
 pkgs.stdenvNoCC.mkDerivation {
   pname = "agent-store";
@@ -18,6 +22,25 @@ pkgs.stdenvNoCC.mkDerivation {
     patchShebangs "$out/bin/agent-store"
 
     runHook postInstall
+  '';
+
+  # The suite builds real Git and jj repositories; jj reads and writes state
+  # under HOME, which the build sandbox leaves unwritable.
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [
+    git
+    jujutsu
+    pkgs.python3Minimal
+  ];
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    export HOME="$TMPDIR/home"
+    mkdir -p "$HOME"
+    AGENT_STORE_PROGRAM="$out/bin/agent-store" \
+      python3 -B -m unittest discover -s tests -p 'test_*.py'
+
+    runHook postInstallCheck
   '';
 
   meta = {

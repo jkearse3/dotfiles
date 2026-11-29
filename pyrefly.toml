@@ -4,6 +4,7 @@ project-includes = [
   "modules/home/agents/skills/**/scripts",
   "modules/home/vcs/jj/migrate-jj-sign-on-push",
   "modules/home/vcs/jj/migrate-jj-signing-key",
+  "packages/agent-store",
   "packages/commit-message",
   "packages/direnv-worktree",
   "packages/herdr-jj-workspaces",

@@ -6,10 +6,9 @@
 # their tests at build time, but the home build does not necessarily build
 # every package, so they are registered here too.
 #
-# A check that only runs a script with some tools is defined here with
-# `mkScriptCheck`, and a linter run over repository files with `mkLintCheck`. A
-# check that needs more lives in its own `check.nix` next to its tests and is
-# registered here with `callPackage`, as `flake/packages.nix` registers
+# A linter run over repository files is defined here with `mkLintCheck`. Any
+# other check lives in its own `check.nix` next to its tests and is registered
+# here with `callPackage`, as `flake/packages.nix` registers
 # `packages/*/package.nix`.
 #
 # This file is a module function over the top-level flake-parts arguments, so
@@ -37,47 +36,6 @@ in
       ...
     }:
     let
-      # Builds a check that runs `script`, a Bash test relative to `src`, in a
-      # writable copy of `src` with `tools` on PATH. HOME and the XDG base
-      # directories point into the build's temporary directory, so the test
-      # cannot read or write user configuration. The check fails when the
-      # script exits non-zero or when its standard output lacks any of
-      # `requiredOutputLines` as an exact line, which catches a test that
-      # silently skips cases whose prerequisites are missing.
-      mkScriptCheck =
-        {
-          name,
-          src,
-          script,
-          tools,
-          requiredOutputLines ? [ ],
-        }:
-        unstablePkgs.runCommand name
-          {
-            nativeBuildInputs = tools;
-          }
-          ''
-            cp -R ${src} "$TMPDIR/src"
-            chmod -R u+w "$TMPDIR/src"
-            patchShebangs "$TMPDIR/src"
-
-            export HOME="$TMPDIR/home"
-            export XDG_CONFIG_HOME="$TMPDIR/xdg/config"
-            export XDG_DATA_HOME="$TMPDIR/xdg/data"
-            export XDG_STATE_HOME="$TMPDIR/xdg/state"
-            export XDG_CACHE_HOME="$TMPDIR/xdg/cache"
-            mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME"
-
-            set -o pipefail
-            bash "$TMPDIR/src/${script}" | tee "$TMPDIR/script-output.log"
-            ${lib.concatMapStrings (line: ''
-              grep -qxF -- ${lib.escapeShellArg line} "$TMPDIR/script-output.log" \
-                || { echo ${lib.escapeShellArg "missing required output line: ${line}"} >&2; exit 1; }
-            '') requiredOutputLines}
-
-            touch "$out"
-          '';
-
       # Builds a check that runs `command`, a linter invocation, from the root
       # of a read-only copy of `fileset`, a subset of the repository, with
       # `tools` on PATH. The check fails when `command` fails. Only files in
@@ -190,20 +148,6 @@ in
         config.packages
         // lintChecks
         // {
-          agent-store-tests = mkScriptCheck {
-            name = "agent-store-tests";
-            src = lib.fileset.toSource {
-              root = ../packages/agent-store;
-              fileset = ../packages/agent-store/test.sh;
-            };
-            script = "test.sh";
-            tools = [
-              config.packages.agent-store
-              unstablePkgs.git
-              unstablePkgs.jujutsu
-              unstablePkgs.coreutils
-            ];
-          };
           # Runs `bootstrap/git_key.py` against stand-ins for macOS's `sc_auth`
           # and `ssh-keygen`.
           git-key-bootstrap = pkgs.callPackage ../bootstrap/check.nix {
