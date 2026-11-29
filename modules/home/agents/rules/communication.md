@@ -12,4 +12,7 @@ and why.
 Commit messages, revision descriptions, pull requests, tickets, code comments,
 and documentation must stand alone with only the repository: never mention the
 session or agent workflow that produced them, claim only what evidence supports,
-and omit template sections with nothing to say.
+and omit template sections with nothing to say. Give them the reason, not the
+path to it: a comment explains what is, and a change's description adds only the
+evidence a reader needs to verify the change or keep from undoing it, never what
+the diff shows.
