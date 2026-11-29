@@ -29,8 +29,9 @@ need not be perfect.
   than needed, or a destructive, surprising, or unapproved side effect,
   including one a user, system, or agent takes by following the target's text.
 - `text`: a false statement in a description, doc, comment, help text, skill, or
-  prompt, in the diff or elsewhere that the diff made false; a description that
-  does not account for its diff or breaks `finalize-changes`'
+  prompt, in the diff or elsewhere that the diff made false, including a list or
+  summary that reads as complete but omits what the diff added; a description
+  that does not account for its diff or breaks `finalize-changes`'
   `references/revision-descriptions.md`; a name whose plain reading misstates
   its meaning, omits a unit its type lacks, leaves a boolean's true case
   unclear, or no longer matches behavior; text that only makes sense with
@@ -40,7 +41,8 @@ need not be perfect.
 Nothing else is a finding: style the repository's tooling does not enforce,
 preferring another accurate name, refactoring and reuse ideas, duplication, dead
 code for its own sake, a path rare across its workload whose harm the user would
-notice and could undo, and advice to "consider".
+notice and could undo (a hang is not: builds, CI, and agents wait on it
+unattended), and advice to "consider".
 
 Judge each artifact the way its consumer uses it: code by what it does when it
 runs, and text by what a reasonable reader does after reading it in context. A
