@@ -296,6 +296,56 @@ class DefaultDestinationTests(unittest.TestCase):
         self.assert_created(second, self.home / ".worktrees" / "app" / "second")
         self.assertEqual(self.workspace_names(primary), ["default", "first", "second"])
 
+    def workspace_path(self, *arguments: str, cwd: Path) -> subprocess.CompletedProcess[bytes]:
+        return run(
+            sys.executable, "-m", "jjx", "workspace", "path", *arguments,
+            check=False, cwd=cwd, env=self.env,
+        )
+
+    def test_path_prints_where_add_creates_the_workspace(self) -> None:
+        primary = self.repository(self.home / "app")
+
+        path = self.workspace_path("feature", cwd=primary)
+        added = self.workspace_add("--name", "feature", cwd=primary)
+
+        self.assertEqual(path.returncode, 0, path.stderr)
+        # add prints the root jj reports, with symlinks resolved; path keeps $HOME's spelling.
+        self.assertEqual(path.stdout, os.fsencode(self.home / ".worktrees" / "app" / "feature") + b"\n")
+        self.assert_created(added, Path(os.fsdecode(path.stdout.removesuffix(b"\n"))))
+
+    def test_path_without_name_prints_the_folder_from_any_workspace(self) -> None:
+        primary = self.repository(self.home / "app")
+        workspace = Path(os.fsdecode(self.workspace_add("--name", "first", cwd=primary).stdout.removesuffix(b"\n")))
+
+        for cwd in (primary, workspace):
+            with self.subTest(cwd=cwd):
+                result = self.workspace_path(cwd=cwd)
+                self.assertEqual(result.stdout, os.fsencode(self.home / ".worktrees" / "app") + b"\n")
+
+    def test_path_outside_home_uses_absolute_path(self) -> None:
+        primary = self.repository(self.root / "srv" / "app")
+
+        result = self.workspace_path("feature", cwd=primary)
+
+        relative = primary.relative_to(primary.anchor)
+        self.assertEqual(result.stdout, os.fsencode(self.home / ".worktrees" / "_" / relative / "feature") + b"\n")
+
+    def test_path_rejects_a_name_that_is_not_one_folder(self) -> None:
+        primary = self.repository(self.home / "app")
+
+        result = self.workspace_path("a/b", cwd=primary)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"cannot name a folder", result.stderr)
+        self.assertNotIn(b"give a destination", result.stderr)
+        self.assertEqual(result.stdout, b"")
+
+    def test_path_outside_a_repository_fails(self) -> None:
+        result = self.workspace_path("feature", cwd=self.root)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+
     def test_repository_outside_home_uses_absolute_path(self) -> None:
         primary = self.repository(self.root / "srv" / "app")
         result = self.workspace_add("--name", "feature", cwd=primary)

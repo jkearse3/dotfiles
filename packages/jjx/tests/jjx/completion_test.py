@@ -120,6 +120,7 @@ class CompletionTests(unittest.TestCase):
             "workspace add": {
                 "--help", "--message", "--name", "--revision", "--sparse-patterns",
             },
+            "workspace path": {"--help"},
             "workspace remove": {"--dry-run", "--help"},
             "worktree select": {"--help"},
         }

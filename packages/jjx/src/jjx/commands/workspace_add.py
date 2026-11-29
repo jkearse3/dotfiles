@@ -9,10 +9,13 @@ rejected, and a new workspace without its own Git worktree is an error.
 
 When the arguments give ``--name`` but no destination, the workspace is created
 at ``~/.worktrees/<repository>/<name>``; see ``default_destination``.
+``jjx workspace path`` prints that destination, or the folder holding it, so
+other tools follow this rule instead of repeating it.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import shlex
 import subprocess
@@ -20,6 +23,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from .process import capture_bytes, checked_bytes
 
@@ -96,6 +100,10 @@ class WorkspaceAddError(Exception):
     """A concise, user-facing creation or preparation failure."""
 
 
+class WorkspaceNameError(WorkspaceAddError):
+    """A workspace name that cannot name one folder for ``default_destination``."""
+
+
 def add(arguments: Sequence[str]) -> Path:
     """Create a colocated workspace from ARGUMENTS and prepare it, returning its root.
 
@@ -115,7 +123,10 @@ def add(arguments: Sequence[str]) -> Path:
 
     destination_arguments = _parse_destination_arguments(arguments)
     if not destination_arguments.has_destination and destination_arguments.name is not None:
-        destination = default_destination(destination_arguments.name)
+        try:
+            destination = default_destination(destination_arguments.name)
+        except WorkspaceNameError as error:
+            raise WorkspaceAddError(f"{error}; give a destination") from error
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:
@@ -218,27 +229,35 @@ def _is_option(argument: str) -> bool:
 def default_destination(name: str) -> Path:
     """Return where a workspace named NAME goes when no destination is given.
 
-    The path is ``~/.worktrees/<repository>/<NAME>``, where ``<repository>``
-    is the primary checkout's path relative to the home directory, or ``_/``
-    followed by its absolute path without the leading ``/`` when it lies
-    outside the home directory. Both paths are compared with symlinks
-    resolved; the result keeps the home directory as ``$HOME`` spells it.
-    Raises WorkspaceAddError when NAME is not a single path component, or when
-    the current directory is not inside a jj workspace.
+    The path is NAME inside ``default_destinations_folder()``. Raises
+    WorkspaceNameError when NAME is not a single path component, and
+    WorkspaceAddError when the current directory is not inside a jj workspace.
     """
     if name in ("", ".", "..") or "/" in name:
-        raise WorkspaceAddError(
-            f"workspace name {name!r} cannot name a folder under ~/{WORKTREES_DIRECTORY}; "
-            "give a destination"
+        raise WorkspaceNameError(
+            f"workspace name {name!r} cannot name a folder under ~/{WORKTREES_DIRECTORY}"
         )
+    return default_destinations_folder() / name
 
+
+def default_destinations_folder() -> Path:
+    """Return the folder holding the current repository's default workspace destinations.
+
+    The folder is ``~/.worktrees/<repository>``, where ``<repository>`` is the
+    primary checkout's path relative to the home directory, or ``_/``
+    followed by its absolute path without the leading ``/`` when it lies
+    outside the home directory. Both paths are compared with symlinks
+    resolved; the result keeps the home directory as ``$HOME`` spells it. It
+    is the same from every workspace of the repository. Raises
+    WorkspaceAddError when the current directory is not inside a jj workspace.
+    """
     home = Path.home()
     primary = _primary_checkout()
     try:
         repository = primary.relative_to(home.resolve())
     except ValueError:
         repository = Path(OUTSIDE_HOME_DIRECTORY, *primary.parts[1:])
-    return home / WORKTREES_DIRECTORY / repository / name
+    return home / WORKTREES_DIRECTORY / repository
 
 
 def _primary_checkout() -> Path:
@@ -330,6 +349,28 @@ def _run_to_stderr(command: Sequence[str]) -> int:
     except OSError as error:
         print(f"error: could not run {command[0]}: {error}", file=sys.stderr)
         return 127
+
+
+def path_main(arguments: Sequence[str], *, prog: str) -> int:
+    """Run ``jjx workspace path``: print a default destination, or the folder holding them."""
+    parser = argparse.ArgumentParser(
+        prog=prog,
+        description=(
+            "Print where 'jjx workspace add --name NAME' creates workspace NAME of "
+            "the current repository, whether or not it exists. Without NAME, print "
+            "the folder holding the repository's default workspace destinations, "
+            "~/.worktrees/<repository>. Run from any workspace of the repository."
+        ),
+    )
+    _ = parser.add_argument("name", nargs="?", metavar="NAME", help="workspace name")
+    parsed = parser.parse_args(arguments)
+    name = cast(str | None, parsed.name)
+    try:
+        print(default_destinations_folder() if name is None else default_destination(name))
+    except WorkspaceAddError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def main(

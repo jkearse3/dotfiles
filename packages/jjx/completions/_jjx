@@ -73,6 +73,7 @@ _jjx() {
       workspace)
         _values 'workspace command' \
           'add[Create a jj workspace and prepare it like a new Git worktree]' \
+          'path[Print where jjx workspace add puts a named workspace]' \
           'remove[Remove a jj workspace created by jj workspace add]'
         ;;
       worktree)
@@ -148,6 +149,11 @@ _jjx() {
         '(-m --message)'{-m,--message}'[change description]:message:' \
         '--sparse-patterns[sparse pattern handling]:mode:(copy full empty)' \
         '1::destination (default ~/.worktrees/<repository>/<name>):_files -/'
+      ;;
+    'workspace path')
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '1::workspace name:'
       ;;
     'workspace remove')
       _arguments \

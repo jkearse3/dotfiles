@@ -10,7 +10,7 @@ dotfiles.
 | `bookmark`    | Query, select, back up, push, rebase, and land bookmarks.    |
 | `change`      | Interactively select a change.                               |
 | `description` | Format a revision description.                               |
-| `workspace`   | Create prepared jj workspaces and remove them.               |
+| `workspace`   | Create, locate, and remove prepared jj workspaces.           |
 | `worktree`    | Interactively select a Git worktree.                         |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 
@@ -55,6 +55,11 @@ by its absolute path without the leading `/`, such as
 `~/.worktrees/_/srv/app/feature`. The location is the same when the command runs
 in one of the repository's other workspaces. A given destination is used as is,
 as `jj workspace add` uses it.
+
+`jjx workspace path NAME` prints that location for `NAME` without creating
+anything, and `jjx workspace path` prints the repository's
+`~/.worktrees/<repository>` folder, so other tools find these workspaces by
+asking jjx instead of repeating the rule.
 
 It runs `worktree-include` to copy the local files the primary checkout's
 `.worktreeinclude` selects, then `direnv-worktree prepare` to authorize the

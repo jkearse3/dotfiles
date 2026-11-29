@@ -100,12 +100,13 @@ complete -c jjx -n '__jjx_needs_subcommand bookmark' -a stacked -d 'List bookmar
 complete -c jjx -n '__jjx_needs_subcommand change' -a select -d 'Interactively select a change'
 complete -c jjx -n '__jjx_needs_subcommand description' -a format -d 'Format a revision description'
 complete -c jjx -n '__jjx_needs_subcommand workspace' -a add -d 'Create a jj workspace and prepare it like a new Git worktree'
+complete -c jjx -n '__jjx_needs_subcommand workspace' -a path -d 'Print where jjx workspace add puts a named workspace'
 complete -c jjx -n '__jjx_needs_subcommand workspace' -a remove -d 'Remove a jj workspace created by jj workspace add'
 complete -c jjx -n '__jjx_needs_subcommand worktree' -a select -d 'Interactively select a Git worktree'
 
 
 # Every leaf accepts help; leaf-specific declarations below add its full argument surface.
-complete -c jjx -n '__jjx_using bookmark backup; or __jjx_using bookmark current; or __jjx_using bookmark default; or __jjx_using bookmark land; or __jjx_using bookmark nearest; or __jjx_using bookmark previous; or __jjx_using bookmark push; or __jjx_using bookmark rebase; or __jjx_using bookmark select; or __jjx_using bookmark stacked; or __jjx_using change select; or __jjx_using description format; or __jjx_using ensure; or __jjx_using workspace add; or __jjx_using workspace remove; or __jjx_using worktree select' -s h -l help -d 'Show help'
+complete -c jjx -n '__jjx_using bookmark backup; or __jjx_using bookmark current; or __jjx_using bookmark default; or __jjx_using bookmark land; or __jjx_using bookmark nearest; or __jjx_using bookmark previous; or __jjx_using bookmark push; or __jjx_using bookmark rebase; or __jjx_using bookmark select; or __jjx_using bookmark stacked; or __jjx_using change select; or __jjx_using description format; or __jjx_using ensure; or __jjx_using workspace add; or __jjx_using workspace path; or __jjx_using workspace remove; or __jjx_using worktree select' -s h -l help -d 'Show help'
 
 complete -c jjx -n '__jjx_using bookmark nearest; and __jjx_needs_third_level_argument' -f -d 'Revset to search' -a '(__jjx_revisions)'
 complete -c jjx -n '__jjx_using bookmark rebase; and __jjx_needs_third_level_argument' -f -d 'Destination revset' -a '(__jjx_revisions)'

@@ -120,6 +120,11 @@ COMMANDS = (
         workspace_add.main,
     ),
     Command.define(
+        "workspace path",
+        "Print where jjx workspace add puts a named workspace",
+        workspace_add.path_main,
+    ),
+    Command.define(
         "workspace remove",
         "Remove a jj workspace created by jj workspace add",
         workspace_remove.main,
