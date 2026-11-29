@@ -48,7 +48,7 @@ assert_lacks() {
 
 # The fixtures exercise real repositories, so a missing tool fails the suite
 # rather than silently skipping the criteria that depend on it.
-for tool in agent-store git jj; do
+for tool in agent-store git jj timeout; do
 	command -v "$tool" >/dev/null 2>&1 || fail "$tool is required on PATH"
 done
 
@@ -75,12 +75,14 @@ git_test() {
 }
 
 # Runs agent-store and records its stdout, stderr, and exit status in
-# store_out, store_err, and store_status.
+# store_out, store_err, and store_status. The time limit turns a hang, such as
+# a reservation retrying forever, into a failed assertion (status 124), since
+# a Nix build would otherwise wait indefinitely.
 run_store() {
 	local err_file="$TMPDIR_ROOT/store.err"
 
 	set +e
-	store_out=$("$AGENT_STORE" "$@" 2>"$err_file")
+	store_out=$(timeout 30 "$AGENT_STORE" "$@" 2>"$err_file")
 	store_status=$?
 	set -e
 	store_err=$(<"$err_file")
@@ -230,6 +232,51 @@ run_store dir --workspace "$partial_ignore/main" tool
 assert_status 1 "$store_status" 'partial store ignore file is rejected'
 assert_contains "must ignore everything with '*'" "$store_err" 'partial store ignore file reports the reason'
 
+# `new` reserves a dated entry in the store the workspace resolves to,
+# normalizing the slug and suffixing a taken name.
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$plain/linked" notes 'Fast Note!'
+assert_status 0 "$store_status" 'new file entry succeeds'
+assert_eq "$plain/main/.agent/notes/2026-01-02-030405-fast-note.md" "$store_out" 'new file entry joins the store, timestamp, and normalized slug'
+[[ -f $store_out && ! -s $store_out ]] || fail 'new file entry is created empty'
+printf '%s\n' 'ok - new file entry is created empty'
+first_note=$store_out
+printf '%s\n' note >"$first_note"
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$plain/linked" notes 'Fast Note!'
+assert_eq "$plain/main/.agent/notes/2026-01-02-030405-fast-note-2.md" "$store_out" 'a taken file name gets a -2 suffix'
+assert_eq note "$(<"$first_note")" 'a taken file name keeps its contents'
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$plain/linked" notes 'Fast Note!'
+assert_eq "$plain/main/.agent/notes/2026-01-02-030405-fast-note-3.md" "$store_out" 'a third file with the same name gets a -3 suffix'
+assert_eq '' "$(git -C "$plain/main" status --porcelain)" 'new entries stay out of Git status'
+
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$non_colocated/second" --dir implement 'Fast Run'
+assert_status 0 "$store_status" 'new directory entry succeeds'
+assert_eq "$non_colocated/default/.agent/implement/2026-01-02-030405-fast-run" "$store_out" 'new directory entry has no .md suffix'
+[[ -d $store_out ]] || fail 'new directory entry is a directory'
+assert_eq '' "$(ls -A "$store_out")" 'new directory entry is created empty'
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$non_colocated/second" --dir implement 'Fast Run'
+assert_eq "$non_colocated/default/.agent/implement/2026-01-02-030405-fast-run-2" "$store_out" 'a taken directory name gets a -2 suffix'
+assert_jj_untracked 'new entries' "$non_colocated/default" "$non_colocated/second"
+
+AGENT_STORE_TIMESTAMP=../escape run_store new --workspace "$plain/main" notes rejected
+assert_status 1 "$store_status" 'an invalid timestamp is rejected'
+assert_eq '' "$store_out" 'an invalid timestamp prints no path'
+assert_eq '' "$(find "$plain" -name '*rejected*' -print)" 'an invalid timestamp creates no entry'
+
+# A failure other than a taken name stops with the error instead of retrying
+# further suffixes, for files and directories alike.
+unwritable="$plain/main/.agent/notes"
+entries_before=$(ls -A "$unwritable")
+chmod a-w "$unwritable"
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$plain/main" notes unwritable
+file_status=$store_status file_err=$store_err
+AGENT_STORE_TIMESTAMP=2026-01-02-030405 run_store new --workspace "$plain/main" --dir notes unwritable
+chmod u+w "$unwritable"
+assert_status 1 "$file_status" 'an unwritable store fails a file entry'
+assert_contains 'could not reserve' "$file_err" 'an unwritable store reports the file error'
+assert_status 1 "$store_status" 'an unwritable store fails a directory entry'
+assert_contains 'could not reserve' "$store_err" 'an unwritable store reports the directory error'
+assert_eq "$entries_before" "$(ls -A "$unwritable")" 'unwritable store gains no entry'
+
 # CLI validation: usage errors exit 2 with empty stdout before any discovery.
 run_store
 assert_status 2 "$store_status" 'a missing command is rejected'
@@ -246,6 +293,16 @@ run_store dir --workspace "$plain/main" Tool
 assert_status 2 "$store_status" 'a name with uppercase letters is rejected'
 run_store root --workspace "$plain/main" extra
 assert_status 2 "$store_status" 'root with extra arguments is rejected'
+run_store new --workspace "$plain/main" notes
+assert_status 2 "$store_status" 'new without a slug is rejected'
+run_store new --workspace "$plain/main" notes '!!!'
+assert_status 2 "$store_status" 'a slug without letters or digits is rejected'
+run_store new --workspace "$plain/main" notes slug extra
+assert_status 2 "$store_status" 'new with extra arguments is rejected'
+run_store new --workspace "$plain/main" ../escape slug
+assert_status 2 "$store_status" 'new with a name with path characters is rejected'
+run_store new --workspace "$plain/main" --bogus notes slug
+assert_status 2 "$store_status" 'new with an unknown option is rejected'
 run_store dir --workspace relative/path tool
 assert_status 2 "$store_status" 'a relative workspace is rejected'
 run_store dir --workspace "$TMPDIR_ROOT/does not exist" tool

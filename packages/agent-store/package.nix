@@ -21,7 +21,7 @@ pkgs.stdenvNoCC.mkDerivation {
   '';
 
   meta = {
-    description = "Locate and prepare a repository's ignored .agent state directories";
+    description = "Locate and prepare a repository's ignored .agent state directories and reserve dated entries in them";
     license = pkgs.lib.licenses.mit;
     mainProgram = "agent-store";
   };

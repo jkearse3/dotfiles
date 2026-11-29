@@ -36,13 +36,12 @@ persist a note as a side effect of other work.
 ## Create
 
 1. Choose a concise lowercase kebab-case slug for the topic. Run
-   `scripts/prepare-path.sh --workspace <target-repo> <slug>`, passing the
-   absolute path of the repository you are working in as `<target-repo>`. Invoke
-   the script by its path; it is independent of the current working directory
-   and never derives the target from where it runs. It resolves canonical
-   storage, safely prepares the ignored store, atomically reserves a new dated
-   note file, and prints its absolute path. If it reports ambiguous storage or a
-   safety failure, stop and report that error rather than bypassing it.
+   `agent-store new --workspace <target-repo> notes <slug>`, passing the
+   absolute path of the repository you are working in as `<target-repo>`; it
+   never derives the target from the current working directory. It prepares the
+   ignored store, reserves a new dated note file, and prints its absolute path.
+   If it reports ambiguous storage or a safety failure, stop and report that
+   error rather than bypassing it.
 2. Write the note to that path using the structure below. Draw on the
    conversation and inspect only a path or claim whose correctness is genuinely
    uncertain; mark other uncertainty explicitly rather than reconstructing the

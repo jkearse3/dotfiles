@@ -204,24 +204,6 @@ in
               unstablePkgs.coreutils
             ];
           };
-          implement-skill-scripts = mkScriptCheck {
-            name = "implement-skill-scripts";
-            src = lib.fileset.toSource {
-              root = ../modules/home/agents/skills/implement;
-              fileset = lib.fileset.unions [
-                ../modules/home/agents/skills/implement/scripts
-                ../modules/home/agents/skills/implement/tests
-              ];
-            };
-            script = "tests/implement-scripts.sh";
-            tools = [
-              config.packages.agent-store
-              unstablePkgs.git
-              unstablePkgs.jujutsu
-              unstablePkgs.coreutils
-            ];
-          };
-
           # Runs `bootstrap/git_key.py` against stand-ins for macOS's `sc_auth`
           # and `ssh-keygen`.
           git-key-bootstrap = pkgs.callPackage ../bootstrap/check.nix {
@@ -280,25 +262,6 @@ in
           # derivations Home Manager installs (`modules/home/neovim/plugins.nix`).
           neovim = unstablePkgs.callPackage ../modules/home/neovim/nvim/tests/check.nix {
             inherit (config.packages) jjx;
-          };
-
-          spec-skill-scripts = mkScriptCheck {
-            name = "spec-skill-scripts";
-            src = lib.fileset.toSource {
-              root = ../modules/home/agents/skills/spec;
-              fileset = lib.fileset.unions [
-                ../modules/home/agents/skills/spec/scripts
-                ../modules/home/agents/skills/spec/tests
-              ];
-            };
-            script = "tests/spec-scripts.sh";
-            tools = [
-              config.packages.agent-store
-              unstablePkgs.git
-              unstablePkgs.jujutsu
-              unstablePkgs.coreutils
-              unstablePkgs.findutils
-            ];
           };
         }
         # Starts Neovim as Home Manager installs it for the blueprint, so the

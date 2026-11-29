@@ -75,8 +75,8 @@ needs the user.
 - **Resumable.** `run.md` holds enough to resume after compaction.
 
 After checking that the run can start, run
-`scripts/prepare-run.sh --workspace <workspace-root> <slug>` by its path, with
-the workspace's absolute root and a short slug for the outcome. It prepares the
+`agent-store new --workspace <workspace-root> --dir implement <slug>`, with the
+workspace's absolute root and a short slug for the outcome. It prepares the
 ignored `.agent/implement/` store and prints a new run directory's absolute
 path. On failure, never fall back to the scratchpad or the workspace. Never
 track, publish, or delete the store or a run directory. Invoking this skill
