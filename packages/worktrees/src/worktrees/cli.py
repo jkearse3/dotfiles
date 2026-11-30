@@ -35,6 +35,7 @@ from worktrees.worktree import (
     delete_checkout,
     discover_worktrees,
     read_status,
+    repository_label,
     resolve_worktree,
     start_on_trunk,
 )
@@ -58,6 +59,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     apps = _chosen_apps(arguments.apps, drivers, default=lambda: [_caller_app(drivers)])
                     open_in_apps(worktree, apps)
                     print(worktree.path)
+            case "list" if arguments.names:
+                list_worktree_references(cwd)
             case "list":
                 list_worktrees(drivers, as_json=arguments.json)
             case "reset":
@@ -157,10 +160,16 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
 
     list_ = commands.add_parser("list", help="list every worktree with its state, where it is open, and its task")
-    _ = list_.add_argument(
+    list_format = list_.add_mutually_exclusive_group()
+    _ = list_format.add_argument(
         "--json",
         action="store_true",
         help='print a JSON array instead of a table; each worktree\'s "open" lists an {"app", "id"} object per session it is open in, [] when none',
+    )
+    _ = list_format.add_argument(
+        "--names",
+        action="store_true",
+        help="print only the WORKTREE arguments open, reset, close, and remove accept, one per line, without reading worktree state or the app",
     )
 
     reset = commands.add_parser(
@@ -220,6 +229,30 @@ def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
                 f"No {driver.app_name} app on this machine to show {driver.surface_noun} {worktree.label} in",
                 file=sys.stderr,
             )
+
+
+def list_worktree_references(cwd: Path) -> None:
+    """Print every WORKTREE argument open, reset, close, and remove accept, one per line, for shell completion.
+
+    Inside a jj repository, the bare NAMEs of its worktrees come first; every
+    worktree's ``REPO/NAME`` follows. Worktrees are found from the directory tree and
+    the repository from ``jjx workspace path``; no worktree's state is read and
+    the app is not asked, so this stays fast enough to run on every
+    completion request.
+    """
+    worktrees = discover_worktrees()
+    try:
+        prefix = f"{repository_label(cwd)}/"
+    except WorktreeError:
+        prefix = None
+
+    if prefix is not None:
+        for worktree in worktrees:
+            name = worktree.label.removeprefix(prefix)
+            if name != worktree.label and "/" not in name:
+                print(name)
+    for worktree in worktrees:
+        print(worktree.label)
 
 
 @dataclass(frozen=True)

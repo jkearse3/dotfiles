@@ -1,0 +1,79 @@
+#compdef worktrees
+
+_worktrees_names() {
+  local -a worktrees
+  worktrees=("${(@f)$(worktrees list --names 2>/dev/null)}")
+  compadd -a worktrees
+}
+
+_worktrees_revisions() {
+  local -a revisions bookmarks
+  revisions=('trunk():Trunk' '@:Current revision' '@-:Parent revision')
+  _describe 'revision' revisions
+  bookmarks=("${(@f)$(jj bookmark list --ignore-working-copy -T 'if(!remote && present, name ++ "\n")' 2>/dev/null)}")
+  compadd -a bookmarks
+}
+
+_worktrees() {
+  local -a commands
+  commands=(
+    'new:Create a worktree in the current repository'
+    "open:Show a worktree's session, creating it if needed"
+    'list:List every worktree with its state, where it is open, and its task'
+    'reset:Move a worktree without unsaved work onto a new change on trunk()'
+    'close:Close every session a worktree is open in'
+    "remove:Delete a worktree's folder"
+  )
+
+  if (( CURRENT == 2 )); then
+    _describe 'command' commands
+    return
+  fi
+
+  # Each subcommand's arguments start at word 3, so _arguments sees them as
+  # its first word.
+  shift words
+  (( CURRENT-- ))
+
+  case $words[1] in
+    new)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '--base[revision to start on]:revision:_worktrees_revisions' \
+        '1:name:'
+      ;;
+    open)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '*--app[show it in this terminal app]:app:(rex)' \
+        '1:worktree:_worktrees_names'
+      ;;
+    list)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '(--names)--json[print a JSON array]' \
+        '(--json)--names[print only WORKTREE arguments]'
+      ;;
+    reset)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '--dry-run[say what reset would do]' \
+        '1:worktree:_worktrees_names'
+      ;;
+    close)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '*--app[close only this terminal app'"'"'s sessions]:app:(rex)' \
+        '--dry-run[say what close would close]' \
+        '1:worktree:_worktrees_names'
+      ;;
+    remove)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '--dry-run[check what remove would delete]' \
+        '1:worktree:_worktrees_names'
+      ;;
+  esac
+}
+
+_worktrees "$@"

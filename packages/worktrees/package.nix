@@ -11,12 +11,23 @@ pkgs.python3Packages.buildPythonApplication {
 
   src = ./.;
   build-system = [ pkgs.python3Packages.setuptools ];
-  nativeBuildInputs = [ pkgs.makeWrapper ];
+  nativeBuildInputs = [
+    pkgs.installShellFiles
+    pkgs.makeWrapper
+  ];
   nativeCheckInputs = [
     jjx
     jujutsu
+    pkgs.fish
     pkgs.git
+    pkgs.zsh
   ];
+
+  postInstall = ''
+    installShellCompletion --cmd worktrees \
+      --fish completions/worktrees.fish \
+      --zsh completions/_worktrees
+  '';
 
   # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.
   # Tests replace fzf through $WORKTREES_FZF_PATH and rex with a fake on PATH.
@@ -35,6 +46,10 @@ pkgs.python3Packages.buildPythonApplication {
   installCheckPhase = ''
     runHook preInstallCheck
     WORKTREES_CLI="$out/bin/worktrees" python3 -B -m unittest discover -s tests -p 'test_*.py'
+    # The completions call worktrees by name, as an interactive shell would.
+    PATH="$out/bin:$PATH" python3 -B -m unittest discover -s tests -p 'completion_test.py'
+    fish -n completions/worktrees.fish
+    zsh -n completions/_worktrees
     for command in new open list reset close remove; do
       "$out/bin/worktrees" "$command" --help > /dev/null
     done

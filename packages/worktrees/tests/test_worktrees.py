@@ -410,6 +410,16 @@ class WorktreesTests(unittest.TestCase):
 
         self.assertEqual(self.ls_json()[0]["task"], "login-fix")
 
+    def test_list_names_lists_worktree_arguments_without_reading_state_or_rex(self) -> None:
+        self.new_worktree()
+
+        inside = self.run_ok("list", "--names").stdout.splitlines()
+        outside = self.run_ok("list", "--names", cwd=self.root).stdout.splitlines()
+
+        self.assertEqual(inside, ["a1", self.label])
+        self.assertEqual(outside, [self.label])
+        self.assertEqual(self.rex_calls(), [])
+
     def test_list_table_lists_worktrees(self) -> None:
         self.new_worktree()
 
