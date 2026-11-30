@@ -120,9 +120,11 @@ in
           # Pyrefly queries the interpreter for the Python version and
           # platform; without one it falls back to defaults that report
           # different diagnostics than an editor or shell with Python does.
+          # The interpreter also carries the packages' third-party imports,
+          # so Pyrefly resolves them.
           tools = [
             unstablePkgs.pyrefly
-            unstablePkgs.python3
+            (unstablePkgs.python3.withPackages (pythonPackages: [ pythonPackages.argcomplete ]))
           ];
           command = ''
             echo "Checking Python types..."
