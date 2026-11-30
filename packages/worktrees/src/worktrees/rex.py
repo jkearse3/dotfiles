@@ -38,6 +38,14 @@ class RexDriver(SurfaceDriver):
     def surface_noun(self) -> str:
         return "session"
 
+    @property
+    @override
+    def max_label_bytes(self) -> int | None:
+        # Rex refuses a longer label for rex new and rex session rename with
+        # "label must be at most 128 characters"; a label within 128 bytes
+        # fits whichever of the two Rex counts.
+        return 128
+
     @override
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
         labels = {worktree.label for worktree in worktrees}

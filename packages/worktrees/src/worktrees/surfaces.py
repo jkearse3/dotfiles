@@ -12,14 +12,16 @@ Each driver decides which of its surfaces belong to a worktree, from the
 worktree's label (``REPO/NAME``) or its path, and touches no surface the
 commands do not name, so surfaces for work outside any worktree are left
 alone. Renaming a worktree renames its surfaces in place through the
-driver, so they keep belonging to it.
+driver, so they keep belonging to it. A driver also declares the longest
+label its app accepts, so the commands refuse a longer one before changing
+anything rather than failing inside the app.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, override
 
 from worktrees.worktree import Worktree
 
@@ -52,6 +54,11 @@ class SurfaceDriver(Protocol):
     @property
     def surface_noun(self) -> str:
         """What the app calls a surface, for messages, such as ``session``."""
+        ...
+
+    @property
+    def max_label_bytes(self) -> int | None:
+        """The longest label the app accepts for a surface, in UTF-8 bytes, or None when it accepts any length."""
         ...
 
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
@@ -89,6 +96,41 @@ class SurfaceDriver(Protocol):
     def rename_command(self, surface: Surface, label: str) -> str:
         """Return the shell command that does what ``rename(SURFACE, LABEL)`` does, for someone to run by hand."""
         ...
+
+
+@dataclass(frozen=True)
+class LabelLimitBreach:
+    """A label longer than a terminal app accepts: the app's driver, the label, and both lengths in UTF-8 bytes."""
+
+    driver: SurfaceDriver
+    label: str
+    label_bytes: int
+    max_label_bytes: int
+
+    @override
+    def __str__(self) -> str:
+        """Say what is too long, such as ``dotfiles/x is 140 bytes; Rex session labels hold at most 128``."""
+        return (
+            f"{self.label} is {self.label_bytes} bytes; "
+            + f"{self.driver.app_name} {self.driver.surface_noun} labels hold at most {self.max_label_bytes}"
+        )
+
+
+def label_limit_breach(label: str, drivers: Sequence[SurfaceDriver]) -> LabelLimitBreach | None:
+    """Return how LABEL breaks the label limit of one of DRIVERS' apps, or None when every one of them accepts it.
+
+    Lengths are UTF-8 bytes, which are never fewer than characters, so a
+    label within an app's limit fits whether the app counts bytes or
+    characters. Where LABEL is too long for several apps, the one with the
+    smallest limit is named.
+    """
+    label_bytes = len(label.encode())
+    breaches = [
+        LabelLimitBreach(driver=driver, label=label, label_bytes=label_bytes, max_label_bytes=limit)
+        for driver in drivers
+        if (limit := driver.max_label_bytes) is not None and label_bytes > limit
+    ]
+    return min(breaches, key=lambda breach: breach.max_label_bytes, default=None)
 
 
 def all_drivers() -> list[SurfaceDriver]:

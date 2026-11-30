@@ -59,6 +59,12 @@ class HerdrDriver(SurfaceDriver):
     def surface_noun(self) -> str:
         return "space"
 
+    @property
+    @override
+    def max_label_bytes(self) -> int | None:
+        # No limit on Herdr space names is known; the app accepts names longer than Rex does.
+        return None
+
     @override
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
         labels = {worktree.label for worktree in worktrees}

@@ -34,7 +34,7 @@ from pathlib import Path
 
 from worktrees.processes import Process, processes_working_in
 from worktrees.registry import register, registered_repositories, unregister
-from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError, all_drivers
+from worktrees.surfaces import LabelLimitBreach, Surface, SurfaceDriver, SurfaceError, all_drivers, label_limit_breach
 from worktrees.worktree import (
     TRUNK,
     Inventory,
@@ -71,7 +71,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         match arguments.command:
             case "new":
-                print(new_worktree(arguments.name, arguments.base, cwd).path)
+                print(new_worktree(arguments.name, arguments.base, cwd, drivers).path)
             case "open":
                 if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
                     apps = _chosen_apps(arguments.apps, drivers, default=lambda: [_caller_app(drivers)])
@@ -315,22 +315,52 @@ def _joined(words: Sequence[str], conjunction: str) -> str:
     return f"{', '.join(words[:-1])}, {conjunction} {words[-1]}"
 
 
-def new_worktree(name: str, base: str, cwd: Path) -> Worktree:
+def new_worktree(name: str, base: str, cwd: Path, drivers: Sequence[SurfaceDriver]) -> Worktree:
     """Create worktree NAME of the repository CWD is in, on BASE, as create_worktree does.
 
     A repository that is not registered is registered first, saying so on
-    stderr, so the new worktree is managed. Raises WorktreeError when CWD is
-    outside a jj repository or create_worktree refuses.
+    stderr, so the new worktree is managed. Raises WorktreeError, before
+    registering or creating anything, when CWD is outside a jj repository or
+    the worktree's label is longer than one of DRIVERS' apps accepts, and
+    when create_worktree refuses.
     """
     check_worktree_name(name)
     try:
         repository = current_repository(cwd)
     except RepositoryNotFoundError as error:
         raise WorktreeError(f"{error}; run worktrees new inside the repository the worktree belongs to") from None
+    check_label_fits(repository.label, name, drivers)
 
     if register(repository.checkout):
         print(f"Registered {display_path(repository.checkout)}, so its worktrees are managed", file=sys.stderr)
     return create_worktree(name, base, cwd, repository)
+
+
+def check_label_fits(repository_label: str, name: str, drivers: Sequence[SurfaceDriver]) -> None:
+    """Raise WorktreeError when label ``REPOSITORY_LABEL/NAME`` is longer than one of DRIVERS' apps accepts.
+
+    The message says how many UTF-8 bytes NAME may have. new and rename run
+    it before changing anything.
+    """
+    breach = label_limit_breach(f"{repository_label}/{name}", drivers)
+    if breach is None:
+        return
+    raise WorktreeError(_label_limit_message(breach, repository_label, renaming=None))
+
+
+def _label_limit_message(breach: LabelLimitBreach, repository_label: str, *, renaming: str | None) -> str:
+    """Say that BREACH's label is too long, and how many UTF-8 bytes a worktree NAME of REPOSITORY_LABEL may have.
+
+    RENAMING is the label of the existing worktree to suggest renaming, or
+    None for a NAME not yet given to one. When REPOSITORY_LABEL alone fills
+    the limit, no NAME fits, and the message says so instead.
+    """
+    room = breach.max_label_bytes - len(f"{repository_label}/".encode())
+    if room < 1:
+        return f"{breach}, and {repository_label}/ alone leaves no room for a name"
+    if renaming is None:
+        return f"{breach}, so give a name of at most {room} bytes"
+    return f"{breach}, so give it a name of at most {room} bytes with: worktrees rename {renaming} NEW"
 
 
 def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
@@ -338,10 +368,17 @@ def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
 
     Where WORKTREE has several surfaces in an app, the first the app lists is
     shown. Showing selects the surface in the app's window on this machine;
-    it never brings the app to the front.
+    it never brings the app to the front. Every app is listed before any
+    surface is created, and WorktreeError is raised, creating nothing, when
+    WORKTREE's label is longer than an app it would create a surface in
+    accepts.
     """
-    for driver in apps:
-        surfaces = driver.surfaces_of([worktree]).get(worktree.label, [])
+    listed = [(driver, driver.surfaces_of([worktree]).get(worktree.label, [])) for driver in apps]
+    breach = label_limit_breach(worktree.label, [driver for driver, surfaces in listed if len(surfaces) == 0])
+    if breach is not None:
+        raise WorktreeError(_label_limit_message(breach, worktree.repository_label, renaming=worktree.label))
+
+    for driver, surfaces in listed:
         if len(surfaces) > 0:
             surface = surfaces[0]
         else:
@@ -613,18 +650,20 @@ def rename_worktree(worktree: Worktree, name: str, drivers: Sequence[SurfaceDriv
     """Rename WORKTREE to ``REPO/NAME``: its jj workspace, then every surface it is open in, in every app in DRIVERS.
 
     NAME has passed check_worktree_name. The folder keeps its path and name.
-    NAME equal to WORKTREE's name changes nothing. Before anything changes,
-    NAME is checked against the workspaces of WORKTREE's repository, as new
-    checks it, and every app's surfaces are listed, so a refusal or an app
-    that cannot be read leaves no surface under a label nothing matches. A
-    surface already labelled ``REPO/NAME`` is left as it is and belongs to
-    the worktree from then on.
+    A new label longer than one app in DRIVERS accepts is refused first, even
+    when NAME is WORKTREE's own name; otherwise NAME equal to WORKTREE's name
+    changes nothing. Before anything changes, NAME is checked against the
+    workspaces of WORKTREE's repository, as new checks it, and every app's
+    surfaces are listed, so a refusal or an app that cannot be read leaves
+    no surface under a label nothing matches. A surface already labelled
+    ``REPO/NAME`` is left as it is and belongs to the worktree from then on.
 
     A surface that fails to rename after jj renamed the workspace does not
     stop the others; the summary is printed, and the WorktreeError raised
     gives each such surface's command to rename it by hand. The jj rename
     stands.
     """
+    check_label_fits(worktree.repository_label, name, drivers)
     if name == worktree.name:
         print(f"{worktree.label} already has that name; nothing to rename")
         return
