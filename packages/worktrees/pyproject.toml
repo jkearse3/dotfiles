@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "worktrees"
+version = "0.0.0"
+description = "Reusable jj worktrees, each opened in terminal app sessions"
+requires-python = ">=3.11"
+
+[project.scripts]
+worktrees = "worktrees.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

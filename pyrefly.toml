@@ -12,12 +12,14 @@ project-includes = [
   "packages/jjx",
   "packages/token-count",
   "packages/worktree-include",
+  "packages/worktrees",
 ]
 search-path = [
   "packages/commit-message/src",
   "packages/herdr-jj-workspaces/src",
   "packages/jjx/src",
   "packages/scratch-sweep",
+  "packages/worktrees/src",
 ]
 
 # A unittest fixture declares its attributes on the class and assigns them in

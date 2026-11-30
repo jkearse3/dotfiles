@@ -89,6 +89,10 @@
         worktree-include = pkgs.callPackage ../packages/worktree-include/package.nix {
           inherit (unstablePkgs) git;
         };
+        worktrees = pkgs.callPackage ../packages/worktrees/package.nix {
+          inherit jjx;
+          inherit (unstablePkgs) jujutsu;
+        };
       };
     };
 }

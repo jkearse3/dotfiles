@@ -1,0 +1,511 @@
+"""worktrees: reusable jj worktrees, each opened in terminal app sessions.
+
+A worktree is a jj workspace at ``~/.worktrees/REPO/NAME`` (see
+``worktrees.worktree``), kept and reused across tasks or removed when done,
+and open in any number of terminal app sessions. ``new`` creates one without
+touching any app; ``open`` shows it in the app it runs in, or the apps
+``--app`` names, creating a session where it has none; and ``list`` lists
+every worktree with its state and where it is open. ``reset`` moves a
+worktree whose work is safe onto a new change on trunk() and ``close``
+closes every session it is open in; each leaves the other alone. ``remove``
+deletes a worktree's folder once it is open nowhere and its work is safe.
+Refusals name the commands that clear them. Given no worktree, open, reset,
+close, and remove pick one in fzf. Sessions are reached through
+``worktrees.surfaces``; Rex is the only terminal app supported so far.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from worktrees.worktree import (
+    TRUNK,
+    Revision,
+    Worktree,
+    WorktreeError,
+    create_worktree,
+    delete_checkout,
+    discover_worktrees,
+    read_status,
+    resolve_worktree,
+    start_on_trunk,
+)
+from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError, all_drivers
+
+PROGRAM = "worktrees"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the worktrees command line; return its exit status."""
+    parser, command_parsers = _parser()
+    arguments = parser.parse_args(argv)
+    drivers = all_drivers()
+    cwd = Path.cwd()
+    try:
+        match arguments.command:
+            case "new":
+                print(create_worktree(arguments.name, arguments.base, cwd).path)
+            case "open":
+                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
+                    apps = _chosen_apps(arguments.apps, drivers, default=lambda: [_caller_app(drivers)])
+                    open_in_apps(worktree, apps)
+                    print(worktree.path)
+            case "list":
+                list_worktrees(drivers, as_json=arguments.json)
+            case "reset":
+                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
+                    reset_worktree(worktree, dry_run=arguments.dry_run)
+            case "close":
+                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
+                    apps = _chosen_apps(arguments.apps, drivers, default=lambda: drivers)
+                    close_worktree(worktree, apps, dry_run=arguments.dry_run)
+            case "remove":
+                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
+                    remove_worktree(worktree, drivers, cwd=cwd, dry_run=arguments.dry_run)
+            case _:
+                raise AssertionError(f"unhandled command {arguments.command}")
+    except PickerUnavailableError as error:
+        # Without fzf the command still works given a WORKTREE, so show how.
+        print(f"{PROGRAM}: {error}; give a WORKTREE instead\n", file=sys.stderr)
+        print(command_parsers[arguments.command].format_help(), end="", file=sys.stderr)
+        return USAGE_ERROR
+    except (WorktreeError, SurfaceError) as error:
+        print(f"{PROGRAM}: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _given_or_picked_worktree(
+    arguments: argparse.Namespace, cwd: Path, drivers: Sequence[SurfaceDriver]
+) -> Worktree | None:
+    """Return the worktree the command's WORKTREE argument names, or, without one, the worktree picked in fzf.
+
+    None means the picker closed without a pick, and the command does nothing.
+    """
+    if arguments.worktree is not None:
+        return resolve_worktree(arguments.worktree, cwd)
+    return pick_worktree(drivers, cwd, command=arguments.command)
+
+
+def _chosen_apps(
+    app_ids: Sequence[str] | None,
+    drivers: Sequence[SurfaceDriver],
+    *,
+    default: Callable[[], Sequence[SurfaceDriver]],
+) -> list[SurfaceDriver]:
+    """Return the drivers for the apps ``--app`` named (APP_IDS), in DRIVERS order, or DEFAULT's when it was not given."""
+    if app_ids is None:
+        return list(default())
+    return [driver for driver in drivers if driver.app_id in app_ids]
+
+
+def _caller_app(drivers: Sequence[SurfaceDriver]) -> SurfaceDriver:
+    """Return the driver for the terminal app this process runs in, which open acts in without ``--app``.
+
+    Raises WorktreeError, naming the ``--app`` values, when it runs in none of
+    them or in more than one.
+    """
+    hosts = [driver for driver in drivers if driver.hosts_caller()]
+    if len(hosts) == 1:
+        return hosts[0]
+    choices = ", ".join(driver.app_id for driver in drivers)
+    if len(hosts) == 0:
+        apps = _joined([driver.app_name for driver in drivers], "or")
+        raise WorktreeError(f"not running in {apps}; choose an app with --app ({choices})")
+    names = " and ".join(driver.app_name for driver in hosts)
+    raise WorktreeError(f"running in both {names}; choose one with --app ({choices})")
+
+
+# The exit status argparse uses for a command line it cannot act on.
+USAGE_ERROR = 2
+
+
+def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParser]]:
+    """Return the command-line parser and each command's own parser, by command name."""
+    drivers = all_drivers()
+    # Help names the apps the commands look in, so it never claims an app they cannot see.
+    apps = _joined([driver.app_name for driver in drivers], "or")
+    app_surfaces = [f"{driver.app_name} {driver.surface_noun}" for driver in drivers]  # such as "Rex session"
+    plural_app_surfaces = _joined([f"{app_surface}s" for app_surface in app_surfaces], "and")
+    parser = argparse.ArgumentParser(prog=PROGRAM, description=f"Reusable jj worktrees, opened in {plural_app_surfaces}.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    app_ids = [driver.app_id for driver in drivers]
+    app_choices = ", ".join(app_ids)
+    worktree_help = "NAME in the current repository, or REPO/NAME as worktrees list shows it; omit to pick with fzf"
+
+    new = commands.add_parser("new", help="create a worktree in the current repository")
+    _ = new.add_argument("name", metavar="NAME", help="the worktree's name, one path component")
+    _ = new.add_argument("--base", default=TRUNK, metavar="REV", help=f"revision to start on (default: {TRUNK})")
+
+    open_ = commands.add_parser("open", help=f"show a worktree in {apps}, creating its session there if needed")
+    _ = open_.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
+    _ = open_.add_argument(
+        "--app",
+        action="append",
+        dest="apps",
+        choices=app_ids,
+        metavar="APP",
+        help=f"show it in APP; repeat for several (default: the app this runs in; {app_choices})",
+    )
+
+    list_ = commands.add_parser("list", help="list every worktree with its state, where it is open, and its task")
+    _ = list_.add_argument(
+        "--json",
+        action="store_true",
+        help='print a JSON array instead of a table; each worktree\'s "open" lists an {"app", "id"} object per session it is open in, [] when none',
+    )
+
+    reset = commands.add_parser(
+        "reset", help="move a worktree without unsaved work onto a new change on trunk(); its sessions stay"
+    )
+    _ = reset.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
+    _ = reset.add_argument("--dry-run", action="store_true", help="say what reset would do, and do nothing")
+
+    close = commands.add_parser(
+        "close", help=f"close every {_joined(app_surfaces, 'and')} a worktree is open in; its work stays"
+    )
+    _ = close.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
+    _ = close.add_argument(
+        "--app",
+        action="append",
+        dest="apps",
+        choices=app_ids,
+        metavar="APP",
+        help=f"close only APP's sessions; repeat for several (default: every app; {app_choices})",
+    )
+    _ = close.add_argument("--dry-run", action="store_true", help="say what close would close, and do nothing")
+
+    remove = commands.add_parser(
+        "remove", help=f"delete a worktree's folder; refuses while it is open in {apps} or has unsaved work"
+    )
+    _ = remove.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
+    _ = remove.add_argument(
+        "--dry-run", action="store_true", help="check that remove would succeed and say what it would delete"
+    )
+    return parser, dict(commands.choices)
+
+
+def _joined(words: Sequence[str], conjunction: str) -> str:
+    """Join WORDS as an English list ending in CONJUNCTION: ``A``, ``A or B``, ``A, B, or C``."""
+    if len(words) <= 2:
+        return f" {conjunction} ".join(words)
+    return f"{', '.join(words[:-1])}, {conjunction} {words[-1]}"
+
+
+def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
+    """Show WORKTREE in each of APPS, creating a surface there where it has none.
+
+    Where WORKTREE has several surfaces in an app, the first the app lists is
+    shown. Showing selects the surface in the app's window on this machine;
+    it never brings the app to the front.
+    """
+    for driver in apps:
+        surfaces = driver.surfaces_of([worktree]).get(worktree.label, [])
+        if len(surfaces) > 0:
+            surface = surfaces[0]
+        else:
+            surface = driver.create(worktree)
+            print(f"Created {driver.app_name} {driver.surface_noun} {worktree.label}", file=sys.stderr)
+
+        if not driver.focus(surface):
+            print(
+                f"No {driver.app_name} app on this machine to show {driver.surface_noun} {worktree.label} in",
+                file=sys.stderr,
+            )
+
+
+@dataclass(frozen=True)
+class OpenSurface:
+    """A surface a worktree is open in, with the driver for its app."""
+
+    driver: SurfaceDriver
+    surface: Surface
+
+
+def open_surfaces(worktree: Worktree, drivers: Sequence[SurfaceDriver]) -> list[OpenSurface]:
+    """Return every surface WORKTREE is open in, app by app in DRIVERS order. Raises SurfaceError when an app fails."""
+    return [
+        OpenSurface(driver=driver, surface=surface)
+        for driver in drivers
+        for surface in driver.surfaces_of([worktree]).get(worktree.label, [])
+    ]
+
+
+@dataclass(frozen=True)
+class WorktreeRow:
+    """One worktree as list shows it."""
+
+    worktree: Worktree
+    # free, busy, or error when jj could not read the worktree.
+    state: str
+    task: str
+    error: str | None
+    surfaces: tuple[OpenSurface, ...]
+
+
+def collect_rows(drivers: Sequence[SurfaceDriver]) -> list[WorktreeRow]:
+    """Return every worktree's row.
+
+    An app that fails leaves its surfaces out, with a warning, rather than
+    failing the listing.
+    """
+    worktrees = discover_worktrees()
+    surfaces: dict[str, list[OpenSurface]] = {}
+    for driver in drivers:
+        try:
+            found = driver.surfaces_of(worktrees)
+        except SurfaceError as error:
+            print(f"{PROGRAM}: warning: {driver.app_name} {driver.surface_noun}s unknown: {error}", file=sys.stderr)
+            continue
+        for label, app_surfaces in found.items():
+            surfaces.setdefault(label, []).extend(
+                OpenSurface(driver=driver, surface=surface) for surface in app_surfaces
+            )
+
+    rows: list[WorktreeRow] = []
+    for worktree in worktrees:
+        try:
+            status = read_status(worktree)
+        except WorktreeError as error:
+            state, task, message = "error", "", str(error)
+        else:
+            state, task, message = ("free" if status.is_free else "busy"), status.task, None
+        rows.append(
+            WorktreeRow(
+                worktree=worktree,
+                state=state,
+                task=task,
+                error=message,
+                surfaces=tuple(surfaces.get(worktree.label, [])),
+            )
+        )
+    return rows
+
+
+def list_worktrees(drivers: Sequence[SurfaceDriver], *, as_json: bool) -> None:
+    """Print every worktree as a table, or as a JSON array of objects with AS_JSON.
+
+    Each object's ``open`` lists where the worktree is open, as the app's key
+    and its ID for the surface; an empty list means it is open nowhere.
+    """
+    rows = collect_rows(drivers)
+    if as_json:
+        records = [
+            {
+                "label": row.worktree.label,
+                "path": str(row.worktree.path),
+                "state": row.state,
+                "task": row.task,
+                "error": row.error,
+                "open": [{"app": entry.driver.app_id, "id": entry.surface.id} for entry in row.surfaces],
+            }
+            for row in rows
+        ]
+        print(json.dumps(records, indent=2))
+        return
+
+    if len(rows) == 0:
+        print("No worktrees; create one with: worktrees new NAME", file=sys.stderr)
+        return
+    for line in _table(rows):
+        print(line)
+
+
+def _table(rows: Sequence[WorktreeRow]) -> list[str]:
+    """Format ROWS as aligned lines under a header line."""
+    cells = [("WORKTREE", "STATE", "OPEN", "TASK")]
+    for row in rows:
+        apps = [driver.app_name if count == 1 else f"{driver.app_name} ({count})" for driver, count in _per_app(row.surfaces)]
+        task = row.error if row.error is not None else row.task
+        cells.append((row.worktree.label, row.state, ", ".join(apps) if len(apps) > 0 else "-", task))
+    widths = [max(len(cell[column]) for cell in cells) for column in range(3)]
+    return [
+        ("  ".join(cell.ljust(width) for cell, width in zip(cell_row[:3], widths)) + "  " + cell_row[3]).rstrip()
+        for cell_row in cells
+    ]
+
+
+class PickerUnavailableError(WorktreeError):
+    """fzf, which picks a worktree when none is given, could not be started."""
+
+
+# fzf's exit statuses when the user closes it without choosing: no line matched
+# the query, or the user pressed Esc or ctrl-c.
+FZF_NO_MATCH = 1
+FZF_INTERRUPTED = 130
+
+
+def pick_worktree(drivers: Sequence[SurfaceDriver], cwd: Path, *, command: str) -> Worktree | None:
+    """Ask in fzf which worktree COMMAND, such as open, should act on; return None when the user picks none.
+
+    Every worktree is offered, including ones COMMAND would refuse, so picking
+    one shows why rather than leaving it missing from the list. The worktree
+    CWD is in, if any, is listed first, where fzf's cursor starts, so Enter
+    picks it; the rest follow by label.
+
+    fzf is $WORKTREES_FZF_PATH, else fzf on PATH. Raises
+    PickerUnavailableError when fzf cannot be started, and WorktreeError when
+    there are no worktrees or fzf fails.
+    """
+    rows = collect_rows(drivers)
+    if len(rows) == 0:
+        raise WorktreeError("no worktrees; create one with: worktrees new NAME")
+    rows.sort(key=lambda row: not cwd.is_relative_to(row.worktree.path.resolve()))
+
+    # Each line carries its label, hidden by --with-nth, ahead of the table line shown.
+    header, *lines = _table(rows)
+    choices = "".join(f"{row.worktree.label}\t{line}\n" for row, line in zip(rows, lines))
+    fzf = os.environ.get("WORKTREES_FZF_PATH", "fzf")
+    fzf_command = [
+        fzf,
+        "--delimiter=\t",
+        "--with-nth=2..",
+        f"--header={header}",
+        f"--prompt={command.capitalize()} worktree> ",
+    ]
+    try:
+        result = subprocess.run(fzf_command, input=choices, stdout=subprocess.PIPE, text=True, check=False)
+    except OSError as error:
+        raise PickerUnavailableError(f"no WORKTREE given, and fzf could not run to pick one: {error}") from error
+    if result.returncode in (FZF_NO_MATCH, FZF_INTERRUPTED):
+        return None
+    if result.returncode != 0:
+        raise WorktreeError(f"fzf exited with {result.returncode}")
+
+    label = result.stdout.split("\t", 1)[0]
+    return next(row.worktree for row in rows if row.worktree.label == label)
+
+
+def reset_worktree(worktree: Worktree, *, dry_run: bool) -> None:
+    """Move WORKTREE's working copy to a new empty change on trunk(), refusing while the worktree has unsaved work.
+
+    Unsaved work is any revision between trunk() and the working copy that no
+    bookmark keeps, other than an empty, undescribed working copy; uncommitted
+    edits count, since reading the worktree snapshots them. Bookmarked revisions
+    stay in the repository. The worktree's surface is left alone.
+    """
+    unsaved = read_status(worktree).unsaved
+    if len(unsaved) > 0:
+        raise _refusal("reset", worktree, [_unsaved_work_blocker(worktree, unsaved)])
+
+    print(f"Reset {worktree.label}: move its working copy to a new change on {TRUNK}")
+    if dry_run:
+        print("Dry run; nothing changed.")
+        return
+    start_on_trunk(worktree)
+
+
+def close_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None:
+    """Close every surface WORKTREE is open in, in every app, ending the programs in them; its folder is left alone.
+
+    A worktree open nowhere is already closed: that is reported, and is no
+    failure. Every surface is listed before any closes, and one holding this
+    process closes last, so the list is seen and the other surfaces close
+    even when close runs inside one of them.
+    """
+    surfaces = open_surfaces(worktree, drivers)
+    if len(surfaces) == 0:
+        apps = " or ".join(driver.app_name for driver in drivers)
+        print(f"{worktree.label} is not open in {apps}; nothing to close", file=sys.stderr)
+        return
+
+    surfaces.sort(key=lambda entry: entry.driver.holds_caller(entry.surface))
+    for entry in surfaces:
+        print(f"Close {entry.driver.describe(entry.surface)}")
+    if dry_run:
+        print("Dry run; nothing changed.")
+        return
+    _ = sys.stdout.flush()
+    for entry in surfaces:
+        entry.driver.close(entry.surface)
+
+
+def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd: Path, dry_run: bool) -> None:
+    """Delete WORKTREE's checkout, refusing while it is open in any app's surface or has unsaved work.
+
+    Unsaved work is as reset_worktree defines it. Every reason to refuse is
+    reported at once, each with the commands that clear it. The worktree's
+    revisions stay in the repository; ignored files in its checkout, such as
+    build output, are deleted with it. When CWD is inside the checkout, the
+    caller is told to leave the deleted directory.
+    """
+    blockers: list[str] = []
+    surfaces = open_surfaces(worktree, drivers)
+    if len(surfaces) > 0:
+        places = " and ".join(
+            _count(count, f"{driver.app_name} {driver.surface_noun}") for driver, count in _per_app(surfaces)
+        )
+        them = "it" if len(surfaces) == 1 else "them"
+        blockers.append(f"it is open in {places}; close {them} with: worktrees close {worktree.label}")
+    unsaved = read_status(worktree).unsaved
+    if len(unsaved) > 0:
+        blockers.append(_unsaved_work_blocker(worktree, unsaved))
+    if len(blockers) > 0:
+        raise _refusal("remove", worktree, blockers)
+
+    plan = f"Remove {worktree.label}: delete its folder {worktree.path}; its revisions stay in the repository"
+    if dry_run:
+        delete_checkout(worktree, dry_run=True)
+        print(plan)
+        print("Dry run; nothing changed.")
+        return
+
+    print(plan)
+    _ = sys.stdout.flush()
+    checkout = worktree.path.resolve()
+    delete_checkout(worktree, dry_run=False)
+    if cwd == checkout or checkout in cwd.parents:
+        print(f"This shell's directory was inside {worktree.path}, which is gone; cd elsewhere", file=sys.stderr)
+
+
+def _per_app(surfaces: Sequence[OpenSurface]) -> list[tuple[SurfaceDriver, int]]:
+    """Count SURFACES per app, in the order the apps first appear."""
+    counts: dict[str, tuple[SurfaceDriver, int]] = {}
+    for entry in surfaces:
+        driver, count = counts.get(entry.driver.app_id, (entry.driver, 0))
+        counts[entry.driver.app_id] = (driver, count + 1)
+    return list(counts.values())
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
+def _refusal(command: str, worktree: Worktree, blockers: Sequence[str]) -> WorktreeError:
+    """The error for COMMAND refusing WORKTREE for BLOCKERS, each a reason with how to clear it."""
+    reasons = "\n".join(f"- {blocker}" for blocker in blockers)
+    return WorktreeError(
+        f"refusing to {command} {worktree.label}:\n{reasons}\nthen run again: worktrees {command} {worktree.label}"
+    )
+
+
+def _unsaved_work_blocker(worktree: Worktree, unsaved: Sequence[Revision]) -> str:
+    """Describe WORKTREE's UNSAVED revisions, newest first, with the jj commands that keep or drop them.
+
+    A bookmark on the newest revision keeps every unsaved revision, since
+    each one beneath it is then under a bookmark too. The commands run jj in
+    WORKTREE's own workspace, so they work from any directory, and so a jj
+    configuration that makes other workspaces' working copies immutable does
+    not refuse abandoning the worktree's.
+    """
+    revisions = "\n".join(f"    {_describe_revision(revision)}" for revision in unsaved)
+    jj = f"jj -R {shlex.quote(str(worktree.path))}"
+    change_ids = " ".join(revision.change_id for revision in unsaved)
+    return (
+        f"it has work that is not in {TRUNK} and not under a bookmark:\n{revisions}\n"
+        + f"  keep it:  {jj} bookmark create NAME -r {unsaved[0].change_id}\n"
+        + f"  drop it:  {jj} abandon {change_ids}"
+    )
+
+
+def _describe_revision(revision: Revision) -> str:
+    summary = revision.summary if revision.summary != "" else "(no description)"
+    return f"{revision.change_id} {summary}{' (empty)' if revision.is_empty else ''}"

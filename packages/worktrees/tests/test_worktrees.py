@@ -1,0 +1,701 @@
+"""worktrees against real jj repositories, with fake rex and fzf executables."""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import cast, final, override
+
+CLI = os.environ["WORKTREES_CLI"]
+
+# A fake rex keeping sessions and clients in the JSON file $REX_STUB_STATE and
+# logging each call's arguments as a JSON array line in $STUB_LOG. Every
+# session's view is one tab holding two panes, whose block IDs are the
+# session's ID followed by /1 and /2. With $REX_STUB_DOWN set, every call
+# fails as when the Rex server is not running.
+FAKE_REX = """\
+import json, os, sys
+
+arguments = sys.argv[1:]
+with open(os.environ["STUB_LOG"], "a") as log:
+    log.write(json.dumps(arguments) + "\\n")
+if os.environ.get("REX_STUB_DOWN"):
+    print("error: could not connect to the Rex server", file=sys.stderr)
+    sys.exit(1)
+state_path = os.environ["REX_STUB_STATE"]
+with open(state_path) as file:
+    state = json.load(file)
+
+def reply(value):
+    print(json.dumps(value))
+
+match arguments:
+    case ["ls", "--json"]:
+        reply({"sessions": state["sessions"]})
+    case ["new", label, "--cwd", _, "--json"]:
+        session_id = f"session:new{len(state['sessions'])}"
+        state["sessions"].append({"session_id": session_id, "label": label})
+        reply({"session_id": session_id, "initial_windows": []})
+    case ["kill", session_id]:
+        state["sessions"] = [s for s in state["sessions"] if s["session_id"] != session_id]
+    case ["api", "call", "client.list", _]:
+        reply({"clients": state["clients"]})
+    case ["api", "call", "client.perform", request]:
+        reply({"performed_by": json.loads(request)["client_id"]})
+    case ["api", "call", "session.view", request]:
+        session_id = json.loads(request)["session_id"]
+        blocks = [{"block_id": f"{session_id}/1"}, {"block_id": f"{session_id}/2"}]
+        reply({"windows": [{"label": "Window 1", "layers": [{"blocks": blocks}]}]})
+    case _:
+        print(f"fake rex: unexpected {arguments}", file=sys.stderr)
+        sys.exit(2)
+
+with open(state_path, "w") as file:
+    json.dump(state, file)
+"""
+
+# A fake fzf printing the first input line containing $FAKE_FZF_PICK, or
+# exiting 1 as fzf does when nothing matches.
+FAKE_FZF = """\
+import os, sys
+
+for line in sys.stdin:
+    if os.environ["FAKE_FZF_PICK"] in line:
+        sys.stdout.write(line)
+        sys.exit(0)
+sys.exit(1)
+"""
+
+LOCAL_APP: dict[str, object] = {
+    "client_id": "client:local",
+    "info": {"kind": "app", "platform": "macos"},
+    "principal": {"transport": "unix"},
+    "connected_at": "2026-01-01T00:00:00Z",
+}
+REMOTE_APP: dict[str, object] = {
+    "client_id": "client:remote",
+    "info": {"kind": "app", "platform": "macos"},
+    "principal": {"transport": "tailscale"},
+    "connected_at": "2026-02-01T00:00:00Z",
+}
+CLI_CLIENT: dict[str, object] = {
+    "client_id": "client:cli",
+    "info": {"kind": "cli"},
+    "principal": {"transport": "unix"},
+    "connected_at": "2026-03-01T00:00:00Z",
+}
+UNRELATED_SESSION = {"session_id": "session:mine", "label": "dotfiles"}
+
+
+@final
+class WorktreesTests(unittest.TestCase):
+    @override
+    def setUp(self) -> None:
+        # Resolved, so paths the CLI resolves compare equal on macOS's /var -> /private/var.
+        self.root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.root)
+        home = self.root / "home"
+        home.mkdir()
+        stubs = self.root / "stubs"
+        stubs.mkdir()
+        for name, script in (("rex", FAKE_REX), ("fzf", FAKE_FZF)):
+            stub = stubs / name
+            _ = stub.write_text(f"#!{sys.executable}\n{script}")
+            stub.chmod(0o755)
+        self.log = self.root / "stub.log"
+        self.state = self.root / "rex-state.json"
+        self.repo = self.root / "repo"
+        # jjx puts a repository outside the home directory under ~/.worktrees/_.
+        self.repo_key = "_/" + self.repo.as_posix().lstrip("/")
+        self.label = f"{self.repo_key}/a1"
+        self.worktree = home / ".worktrees" / self.repo_key / "a1"
+        gitconfig = self.root / "gitconfig"
+        gitconfig.touch()
+
+        self.env = {
+            **{name: value for name, value in os.environ.items() if not name.startswith(("REX_", "WORKTREES_"))},
+            "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(self.root / "config"),
+            "GIT_CONFIG_GLOBAL": str(gitconfig),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "JJ_USER": "Test User",
+            "JJ_EMAIL": "test@example.com",
+            "STUB_LOG": str(self.log),
+            "REX_STUB_STATE": str(self.state),
+            "WORKTREES_FZF_PATH": str(stubs / "fzf"),
+            # As in a Rex terminal, so open acts in Rex without --app.
+            "REX_BLOCK": "block:caller",
+        }
+        self.set_rex(sessions=[UNRELATED_SESSION], clients=[LOCAL_APP, REMOTE_APP, CLI_CLIENT])
+
+        _ = subprocess.run(
+            ["git", "init", "--initial-branch=main", str(self.repo)], env=self.env, check=True, capture_output=True
+        )
+        (self.repo / "tracked").touch()
+        for command in (["jj", "git", "init", "--colocate"], ["jj", "commit", "-m", "initial"]):
+            _ = subprocess.run(command, cwd=self.repo, env=self.env, check=True, capture_output=True)
+        # Push main so trunk() is main@origin rather than root().
+        remote = self.root / "remote.git"
+        _ = subprocess.run(["git", "init", "--bare", str(remote)], env=self.env, check=True, capture_output=True)
+        _ = self.jj(self.repo, "git", "remote", "add", "origin", str(remote))
+        _ = self.jj(self.repo, "bookmark", "create", "main", "-r", "@-")
+        _ = self.jj(self.repo, "git", "push", "--bookmark", "main")
+
+    def set_rex(self, *, sessions: list[dict[str, str]], clients: list[dict[str, object]]) -> None:
+        _ = self.state.write_text(json.dumps({"sessions": sessions, "clients": clients}))
+
+    def sessions(self) -> list[dict[str, str]]:
+        return cast(list[dict[str, str]], json.loads(self.state.read_text())["sessions"])
+
+    def rex_calls(self) -> list[list[str]]:
+        if not self.log.exists():
+            return []
+        return [cast(list[str], json.loads(line)) for line in self.log.read_text().splitlines()]
+
+    def performed(self) -> list[dict[str, object]]:
+        return [
+            cast(dict[str, object], json.loads(call[3]))
+            for call in self.rex_calls()
+            if call[:3] == ["api", "call", "client.perform"]
+        ]
+
+    def run_cli(self, *arguments: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess[str]:
+        _ = self.log.write_text("")
+        return subprocess.run(
+            [CLI, *arguments],
+            cwd=cwd if cwd is not None else self.repo,
+            env={**self.env, **env},
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=120,
+        )
+
+    def run_ok(self, *arguments: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess[str]:
+        result = self.run_cli(*arguments, cwd=cwd, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def jj(self, cwd: Path, *arguments: str) -> str:
+        return subprocess.run(
+            ["jj", *arguments], cwd=cwd, env=self.env, check=True, capture_output=True, text=True
+        ).stdout
+
+    def commit(self, cwd: Path, revision: str) -> str:
+        return self.jj(cwd, "log", "--no-graph", "-r", revision, "-T", "commit_id")
+
+    def workspace_names(self) -> list[str]:
+        return self.jj(self.repo, "workspace", "list", "-T", 'name ++ "\n"').splitlines()
+
+    def new_worktree(self, name: str = "a1") -> None:
+        """Create worktree NAME open in one Rex session, then forget the Rex calls that took."""
+        _ = self.run_ok("new", name)
+        _ = self.run_ok("open", name, "--app", "rex")
+        _ = self.log.write_text("")
+
+    def ls_json(self) -> list[dict[str, object]]:
+        return cast(list[dict[str, object]], json.loads(self.run_ok("list", "--json").stdout))
+
+    # help
+
+    def test_help_names_the_apps_it_looks_in(self) -> None:
+        # argparse wraps help to the terminal width.
+        help_text = " ".join(self.run_ok("--help").stdout.split())
+
+        self.assertIn("Reusable jj worktrees, opened in Rex sessions.", help_text)
+        self.assertIn("show a worktree in Rex, creating its session there if needed", help_text)
+        self.assertIn("close every Rex session a worktree is open in;", help_text)
+        self.assertIn("refuses while it is open in Rex or has unsaved work", help_text)
+
+    # new
+
+    def test_new_creates_only_the_worktree_on_trunk_without_asking_rex(self) -> None:
+        result = self.run_ok("new", "a1", REX_STUB_DOWN="1")
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+        self.assertEqual(self.commit(self.worktree, "@-"), self.commit(self.repo, "trunk()"))
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_new_refuses_an_existing_worktree_naming_open(self) -> None:
+        self.new_worktree()
+
+        result = self.run_cli("new", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{self.label} already exists; open it with: worktrees open {self.label}", result.stderr)
+        self.assertNotIn("Workspace named", result.stderr)
+
+    def test_new_takes_no_app(self) -> None:
+        result = self.run_cli("new", "a1", "--app", "rex")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments: --app", result.stderr)
+        self.assertFalse(self.worktree.exists())
+
+    def test_new_starts_on_the_base_given(self) -> None:
+        _ = self.jj(self.repo, "describe", "-m", "work")
+        _ = self.jj(self.repo, "bookmark", "create", "work", "-r", "@")
+
+        _ = self.run_ok("new", "a1", "--base", "work")
+
+        self.assertEqual(self.commit(self.worktree, "@-"), self.commit(self.repo, "work"))
+
+    def test_new_from_a_worktree_resolves_the_base_in_that_worktree(self) -> None:
+        self.new_worktree()
+        _ = self.jj(self.worktree, "describe", "-m", "worktree work")
+
+        _ = self.run_ok("new", "a2", "--base", "@", cwd=self.worktree)
+
+        self.assertEqual(self.commit(self.worktree.parent / "a2", "@-"), self.commit(self.worktree, "@"))
+
+    def test_new_rejects_a_name_with_a_slash(self) -> None:
+        result = self.run_cli("new", "a/b")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("one path component", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    # open
+
+    def test_open_shows_the_existing_session_without_creating_one(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("open", "a1")
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+        self.assertNotIn("new", [call[0] for call in self.rex_calls()])
+        self.assertEqual(len(self.sessions()), 2)
+        # The local app, not the newer one on another machine over Tailscale.
+        self.assertEqual(
+            self.performed(),
+            [
+                {
+                    "client_id": "client:local",
+                    "action": "session.select",
+                    "args": {"session_id": "session:new1"},
+                    "origin": "cli",
+                }
+            ],
+        )
+
+    def test_open_outside_any_app_asks_for_one(self) -> None:
+        self.new_worktree()
+
+        result = self.run_cli("open", "a1", REX_BLOCK="")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not running in Rex; choose an app with --app (rex)", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_open_with_app_works_outside_any_app(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("open", "a1", "--app", "rex", REX_BLOCK="")
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new1"})
+
+    def test_open_rejects_an_unknown_app(self) -> None:
+        self.new_worktree()
+
+        result = self.run_cli("open", "a1", "--app", "nope")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("invalid choice", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_open_recreates_a_closed_session(self) -> None:
+        self.new_worktree()
+        self.set_rex(sessions=[UNRELATED_SESSION], clients=[LOCAL_APP])
+
+        _ = self.run_ok("open", "a1")
+
+        self.assertEqual([session["label"] for session in self.sessions()], ["dotfiles", self.label])
+
+    def test_open_by_label_works_outside_the_repository(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("open", self.label, cwd=self.root)
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+
+    def test_open_without_a_local_app_still_creates_the_session(self) -> None:
+        self.new_worktree()
+        self.set_rex(sessions=[], clients=[REMOTE_APP, CLI_CLIENT])
+
+        result = self.run_ok("open", "a1")
+
+        self.assertIn("No Rex app on this machine", result.stderr)
+        self.assertEqual(self.performed(), [])
+        self.assertEqual([session["label"] for session in self.sessions()], [self.label])
+
+    def test_open_rejects_an_unknown_worktree(self) -> None:
+        result = self.run_cli("open", "missing")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"no worktree {self.repo_key}/missing", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_open_bare_name_outside_a_repository_asks_for_repo_name(self) -> None:
+        result = self.run_cli("open", "a1", cwd=self.root)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("give REPO/NAME", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_new_outside_a_repository_asks_to_run_it_inside_one(self) -> None:
+        result = self.run_cli("new", "a1", cwd=self.root)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("run worktrees new inside the repository the worktree belongs to", result.stderr)
+        self.assertNotIn("REPO/NAME", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_open_shows_the_first_of_several_sessions_without_creating_one(self) -> None:
+        self.new_worktree()
+        duplicate = {"session_id": "session:dup", "label": self.label}
+        self.set_rex(sessions=[*self.sessions(), duplicate], clients=[LOCAL_APP])
+
+        _ = self.run_ok("open", "a1")
+
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new1"})
+        self.assertEqual(len(self.sessions()), 3)
+
+    def test_open_without_a_worktree_picks_one_with_fzf(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("open", FAKE_FZF_PICK=self.label)
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new1"})
+
+    def test_open_picker_closed_without_a_pick_does_nothing(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("open", FAKE_FZF_PICK="no such worktree")
+
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(self.performed(), [])
+
+    # list
+
+    def test_list_reports_free_and_busy_worktrees_and_leaves_other_sessions_out(self) -> None:
+        self.new_worktree()
+        self.new_worktree("a2")
+        _ = (self.worktree.parent / "a2" / "edited").write_text("change\n")
+        _ = self.jj(self.worktree.parent / "a2", "describe", "-m", "fix the login")
+
+        rows = self.ls_json()
+
+        self.assertEqual(
+            [(row["label"], row["state"], row["task"], row["open"]) for row in rows],
+            [
+                (self.label, "free", "", [{"app": "rex", "id": "session:new1"}]),
+                (f"{self.repo_key}/a2", "busy", "fix the login", [{"app": "rex", "id": "session:new2"}]),
+            ],
+        )
+
+    def test_list_names_a_worktrees_bookmark_as_its_task(self) -> None:
+        self.new_worktree()
+        _ = self.jj(self.worktree, "describe", "-m", "fix the login")
+        _ = self.jj(self.worktree, "bookmark", "create", "login-fix", "-r", "@")
+
+        self.assertEqual(self.ls_json()[0]["task"], "login-fix")
+
+    def test_list_table_lists_worktrees(self) -> None:
+        self.new_worktree()
+
+        lines = self.run_ok("list").stdout.splitlines()
+
+        self.assertEqual(lines[0].split(), ["WORKTREE", "STATE", "OPEN", "TASK"])
+        self.assertEqual(lines[1].split(), [self.label, "free", "Rex"])
+
+    def test_list_counts_every_session_of_a_worktree(self) -> None:
+        self.new_worktree()
+        duplicate = {"session_id": "session:dup", "label": self.label}
+        self.set_rex(sessions=[*self.sessions(), duplicate], clients=[LOCAL_APP])
+        self.worktree.parent.joinpath("never-opened", ".jj").mkdir(parents=True)
+
+        lines = self.run_ok("list").stdout.splitlines()
+        rows = self.ls_json()
+
+        self.assertEqual(lines[1].split(), [self.label, "free", "Rex", "(2)"])
+        self.assertEqual(lines[2].split()[2], "-")
+        self.assertEqual(len(cast(list[object], rows[0]["open"])), 2)
+        self.assertEqual(rows[1]["open"], [])
+
+    # reset
+
+    def test_reset_refuses_uncommitted_edits_and_changes_nothing(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+
+        result = self.run_cli("reset", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not under a bookmark", result.stderr)
+        self.assertIn("(no description)", result.stderr)
+        self.assertIn(f"then run again: worktrees reset {self.label}", result.stderr)
+        self.assertTrue((self.worktree / "edited").exists())
+
+    def test_reset_refuses_a_described_empty_change(self) -> None:
+        self.new_worktree()
+        _ = self.jj(self.worktree, "describe", "-m", "plan the fix")
+
+        result = self.run_cli("reset", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("plan the fix (empty)", result.stderr)
+
+    def test_reset_refuses_committed_work_without_a_bookmark(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+        _ = self.jj(self.worktree, "commit", "-m", "fix the login")
+        committed = self.commit(self.worktree, "@-")
+
+        result = self.run_cli("reset", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not under a bookmark", result.stderr)
+        self.assertIn("fix the login", result.stderr)
+        self.assertEqual(self.commit(self.worktree, "@-"), committed)
+        self.assertEqual(self.ls_json()[0]["state"], "busy")
+
+    def test_reset_moves_bookmarked_work_off_the_worktree_and_keeps_the_session(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+        _ = self.jj(self.worktree, "commit", "-m", "fix the login")
+        _ = self.jj(self.worktree, "bookmark", "create", "login-fix", "-r", "@-")
+        kept = self.commit(self.worktree, "login-fix")
+
+        _ = self.run_ok("reset", "a1")
+
+        self.assertEqual(self.commit(self.worktree, "@-"), self.commit(self.repo, "trunk()"))
+        self.assertEqual(self.commit(self.repo, "login-fix"), kept)
+        self.assertFalse((self.worktree / "edited").exists())
+        self.assertEqual(self.ls_json()[0]["state"], "free")
+        self.assertEqual(len(self.sessions()), 2)
+        self.assertNotIn("kill", [call[0] for call in self.rex_calls()])
+
+    def test_reset_dry_run_changes_nothing(self) -> None:
+        self.new_worktree()
+        working_copy = self.commit(self.worktree, "@")
+
+        result = self.run_ok("reset", "a1", "--dry-run")
+
+        self.assertIn("Dry run; nothing changed.", result.stdout)
+        self.assertEqual(self.commit(self.worktree, "@"), working_copy)
+
+    # close
+
+    def test_close_closes_only_the_worktrees_session_and_keeps_its_work(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+
+        result = self.run_ok("close", "a1")
+
+        self.assertIn(f"Close Rex session {self.label}: 1 tab (Window 1), 2 panes", result.stdout)
+        self.assertEqual(self.sessions(), [UNRELATED_SESSION])
+        self.assertTrue((self.worktree / "edited").exists())
+
+    def test_close_dry_run_changes_nothing(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("close", "a1", "--dry-run")
+
+        self.assertIn("Dry run; nothing changed.", result.stdout)
+        self.assertEqual(len(self.sessions()), 2)
+
+    def test_close_without_a_session_reports_it_and_succeeds(self) -> None:
+        self.new_worktree()
+        self.set_rex(sessions=[UNRELATED_SESSION], clients=[LOCAL_APP])
+
+        result = self.run_ok("close", "a1")
+
+        self.assertIn("nothing to close", result.stderr)
+        self.assertEqual(self.sessions(), [UNRELATED_SESSION])
+
+    def test_close_closes_every_session_of_the_worktree(self) -> None:
+        self.new_worktree()
+        duplicate = {"session_id": "session:dup", "label": self.label}
+        self.set_rex(sessions=[*self.sessions(), duplicate], clients=[LOCAL_APP])
+
+        result = self.run_ok("close", "a1")
+
+        self.assertEqual(result.stdout.count(f"Close Rex session {self.label}"), 2)
+        self.assertEqual(self.sessions(), [UNRELATED_SESSION])
+
+    def test_close_closes_the_session_it_runs_in_last(self) -> None:
+        self.new_worktree()
+        duplicate = {"session_id": "session:dup", "label": self.label}
+        self.set_rex(sessions=[*self.sessions(), duplicate], clients=[LOCAL_APP])
+
+        _ = self.run_ok("close", "a1", REX_BLOCK="session:new1/2")
+
+        kills = [call[1] for call in self.rex_calls() if call[0] == "kill"]
+        self.assertEqual(kills, ["session:dup", "session:new1"])
+
+    def test_reset_close_and_remove_without_a_worktree_pick_one_with_fzf(self) -> None:
+        self.new_worktree()
+
+        _ = self.run_ok("reset", "--dry-run", FAKE_FZF_PICK=self.label)
+        closed = self.run_ok("close", FAKE_FZF_PICK=self.label)
+        removed = self.run_ok("remove", FAKE_FZF_PICK=self.label)
+
+        self.assertIn(f"Close Rex session {self.label}", closed.stdout)
+        self.assertIn(f"Remove {self.label}", removed.stdout)
+        self.assertFalse(self.worktree.exists())
+
+    def test_picker_lists_the_worktree_it_runs_in_first(self) -> None:
+        self.new_worktree()
+        self.new_worktree("a2")
+        inside_a2 = self.worktree.parent / "a2" / "sub"
+        inside_a2.mkdir()
+
+        # An empty pick takes fzf's first line, where its cursor starts.
+        result = self.run_ok("close", "--dry-run", cwd=inside_a2, FAKE_FZF_PICK="")
+
+        self.assertIn(f"Close Rex session {self.repo_key}/a2", result.stdout)
+        self.assertNotIn(self.label, result.stdout)
+
+    def test_reset_close_and_remove_picker_closed_without_a_pick_does_nothing(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+
+        for command in ("reset", "close", "remove"):
+            with self.subTest(command=command):
+                result = self.run_ok(command, FAKE_FZF_PICK="no such worktree")
+                self.assertEqual((result.stdout, result.stderr), ("", ""))
+        self.assertEqual(len(self.sessions()), 2)
+        self.assertTrue((self.worktree / "edited").exists())
+
+    def test_commands_without_a_worktree_or_fzf_show_their_help(self) -> None:
+        self.new_worktree()
+
+        for command in ("open", "reset", "close", "remove"):
+            with self.subTest(command=command):
+                result = self.run_cli(command, WORKTREES_FZF_PATH=str(self.root / "missing-fzf"))
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("give a WORKTREE instead", result.stderr)
+                self.assertIn(f"usage: worktrees {command}", result.stderr)
+        self.assertEqual(len(self.sessions()), 2)
+        self.assertTrue(self.worktree.exists())
+
+    # remove
+
+    def close_session(self) -> None:
+        _ = self.run_ok("close", "a1")
+
+    def test_remove_deletes_a_closed_worktree_and_keeps_its_bookmarked_work(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+        _ = self.jj(self.worktree, "commit", "-m", "fix the login")
+        _ = self.jj(self.worktree, "bookmark", "create", "login-fix", "-r", "@-")
+        kept = self.commit(self.worktree, "login-fix")
+        self.close_session()
+
+        result = self.run_ok("remove", "a1")
+
+        self.assertIn(f"Remove {self.label}: delete its folder", result.stdout)
+        self.assertFalse(self.worktree.exists())
+        self.assertEqual(self.commit(self.repo, "login-fix"), kept)
+        self.assertEqual(self.workspace_names(), ["default"])
+        self.assertEqual(self.ls_json(), [])
+
+    def test_remove_refuses_an_open_session_naming_close(self) -> None:
+        self.new_worktree()
+
+        result = self.run_cli("remove", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"refusing to remove {self.label}", result.stderr)
+        self.assertIn(f"it is open in 1 Rex session; close it with: worktrees close {self.label}", result.stderr)
+        self.assertNotIn("not under a bookmark", result.stderr)
+        self.assertTrue(self.worktree.exists())
+
+    def test_remove_counts_every_open_session(self) -> None:
+        self.new_worktree()
+        duplicate = {"session_id": "session:dup", "label": self.label}
+        self.set_rex(sessions=[*self.sessions(), duplicate], clients=[LOCAL_APP])
+
+        result = self.run_cli("remove", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"it is open in 2 Rex sessions; close them with: worktrees close {self.label}", result.stderr)
+        self.assertTrue(self.worktree.exists())
+
+    def test_remove_refuses_unsaved_work_naming_the_commands_that_save_or_drop_it(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+        _ = self.jj(self.worktree, "commit", "-m", "fix the login")
+        committed = self.jj(self.worktree, "log", "--no-graph", "-r", "@-", "-T", "change_id.shortest(8)")
+        self.close_session()
+
+        result = self.run_cli("remove", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("fix the login", result.stderr)
+        self.assertIn(f"jj -R {self.worktree} bookmark create NAME -r {committed}", result.stderr)
+        self.assertIn(f"jj -R {self.worktree} abandon {committed}", result.stderr)
+        self.assertNotIn("close it with", result.stderr)
+        self.assertTrue((self.worktree / "edited").exists())
+
+    def test_remove_advice_works_when_other_workspaces_working_copies_are_immutable(self) -> None:
+        config = self.root / "config" / "jj" / "config.toml"
+        config.parent.mkdir(parents=True)
+        _ = config.write_text(
+            "[revset-aliases]\n"
+            + '"immutable_heads()" = "builtin_immutable_heads() | (working_copies() ~ @ ~ (builtin_immutable_heads()..@)::)"\n'
+        )
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+        self.close_session()
+
+        refusal = self.run_cli("remove", "a1").stderr
+        drop = next(line for line in refusal.splitlines() if "drop it:" in line).split("drop it:", 1)[1]
+        _ = subprocess.run(shlex.split(drop), cwd=self.repo, env=self.env, check=True, capture_output=True)
+
+        _ = self.run_ok("remove", "a1")
+        self.assertFalse(self.worktree.exists())
+
+    def test_remove_reports_every_reason_at_once(self) -> None:
+        self.new_worktree()
+        _ = (self.worktree / "edited").write_text("change\n")
+
+        result = self.run_cli("remove", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("close it with", result.stderr)
+        self.assertIn("not under a bookmark", result.stderr)
+        self.assertIn(f"then run again: worktrees remove {self.label}", result.stderr)
+
+    def test_remove_dry_run_changes_nothing(self) -> None:
+        self.new_worktree()
+        self.close_session()
+
+        result = self.run_ok("remove", "a1", "--dry-run")
+
+        self.assertIn("Dry run; nothing changed.", result.stdout)
+        self.assertTrue(self.worktree.exists())
+        self.assertIn("a1", self.workspace_names())
+
+    def test_remove_from_inside_the_worktree_says_to_leave_it(self) -> None:
+        self.new_worktree()
+        self.close_session()
+
+        result = self.run_ok("remove", "a1", cwd=self.worktree)
+
+        self.assertFalse(self.worktree.exists())
+        self.assertIn("cd elsewhere", result.stderr)
+
+
+if __name__ == "__main__":
+    _ = unittest.main()

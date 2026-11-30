@@ -1,0 +1,94 @@
+"""Surfaces: the terminal app containers worktrees open in, behind one driver interface.
+
+A surface is the top-level container a terminal app shows a worktree's terminals
+in, such as a Rex session. A worktree can be open in any number of surfaces,
+across apps and within one. The commands reach a terminal app only through
+SurfaceDriver, so supporting another app, such as the Herdr desktop app, means
+writing another driver and adding it to ``all_drivers``; ``--app`` then accepts
+its ``app_id``. "Surface" is this code's word only: what users see is each
+app's own noun, such as ``session``.
+
+Each driver decides which of its surfaces belong to a worktree, from the
+worktree's label (``REPO/NAME``) or its path, and touches no surface the
+commands do not name, so surfaces for work outside any worktree are left
+alone.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from worktrees.worktree import Worktree
+
+
+class SurfaceError(Exception):
+    """A concise, user-facing failure from a terminal app."""
+
+
+@dataclass(frozen=True)
+class Surface:
+    """A terminal app container: the app's ID for it and its label."""
+
+    id: str
+    label: str
+
+
+class SurfaceDriver(Protocol):
+    """What the commands need from a terminal app. Each method raises SurfaceError when the app fails."""
+
+    @property
+    def app_id(self) -> str:
+        """The terminal app's stable key for scripts, such as ``rex``, as ``list --json`` reports it."""
+        ...
+
+    @property
+    def app_name(self) -> str:
+        """The terminal app's name for messages, such as ``Rex``."""
+        ...
+
+    @property
+    def surface_noun(self) -> str:
+        """What the app calls a surface, for messages, such as ``session``."""
+        ...
+
+    def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+        """Return the surfaces belonging to each of WORKTREES, keyed by label; a worktree with none is absent."""
+        ...
+
+    def create(self, worktree: Worktree) -> Surface:
+        """Create a surface for WORKTREE whose first terminal starts in its path, without necessarily showing it."""
+        ...
+
+    def focus(self, surface: Surface) -> bool:
+        """Show SURFACE in the app on this machine; return False when no app window here can show it."""
+        ...
+
+    def describe(self, surface: Surface) -> str:
+        """Return one line saying what closing SURFACE closes, such as its tabs and panes."""
+        ...
+
+    def hosts_caller(self) -> bool:
+        """Whether this process runs in one of the app's terminals, making it the app open acts in by default."""
+        ...
+
+    def holds_caller(self, surface: Surface) -> bool:
+        """Whether this process runs in a terminal of SURFACE, so closing SURFACE ends it."""
+        ...
+
+    def close(self, surface: Surface) -> None:
+        """Close SURFACE and end every program running in it."""
+        ...
+
+
+def all_drivers() -> list[SurfaceDriver]:
+    """Return a driver for every supported terminal app, in a fixed order.
+
+    list and remove look in all of them; open and close act in the ones
+    ``--app`` names, and close in all of them without it. Rex is the only app
+    supported so far. Creating a driver contacts no app.
+    """
+    from worktrees.rex import RexDriver
+
+    return [RexDriver()]
