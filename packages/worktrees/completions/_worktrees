@@ -58,10 +58,10 @@ _worktrees() {
   local -a commands
   commands=(
     'new:Create a worktree in the current repository'
-    "open:Show a worktree's session, creating it if needed"
+    "open:Show a worktree's session or space, creating it if needed"
     "list:List the registered repositories' worktrees"
     'reset:Move a worktree without unsaved work onto a new change on trunk()'
-    'close:Close every session a worktree is open in'
+    'close:Close every session or space a worktree is open in'
     "remove:Delete a worktree's folder"
     'repo:Register, unregister, or list repositories'
   )
@@ -86,7 +86,7 @@ _worktrees() {
     open)
       _arguments \
         '(-h --help)'{-h,--help}'[show help]' \
-        '*--app[show it in this terminal app]:app:(rex)' \
+        '*--app[show it in this terminal app]:app:(rex herdr)' \
         '1:worktree:_worktrees_names'
       ;;
     list)
@@ -104,7 +104,7 @@ _worktrees() {
     close)
       _arguments \
         '(-h --help)'{-h,--help}'[show help]' \
-        '*--app[close only this terminal app'"'"'s sessions]:app:(rex)' \
+        '*--app[close only this terminal app'"'"'s sessions or spaces]:app:(rex herdr)' \
         '--dry-run[say what close would close]' \
         '1:worktree:_worktrees_names'
       ;;

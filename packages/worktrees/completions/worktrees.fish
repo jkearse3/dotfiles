@@ -58,17 +58,17 @@ end
 complete -c worktrees -f
 complete -c worktrees -s h -l help -d 'Show help'
 complete -c worktrees -n __fish_use_subcommand -a new -d 'Create a worktree in the current repository'
-complete -c worktrees -n __fish_use_subcommand -a open -d "Show a worktree's session, creating it if needed"
+complete -c worktrees -n __fish_use_subcommand -a open -d "Show a worktree's session or space, creating it if needed"
 complete -c worktrees -n __fish_use_subcommand -a list -d "List the registered repositories' worktrees"
 complete -c worktrees -n __fish_use_subcommand -a reset -d 'Move a worktree without unsaved work onto a new change on trunk()'
-complete -c worktrees -n __fish_use_subcommand -a close -d 'Close every session a worktree is open in'
+complete -c worktrees -n __fish_use_subcommand -a close -d 'Close every session or space a worktree is open in'
 complete -c worktrees -n __fish_use_subcommand -a remove -d "Delete a worktree's folder"
 complete -c worktrees -n __fish_use_subcommand -a repo -d 'Register, unregister, or list repositories'
 
 complete -c worktrees -n '__worktrees_command new' -l base -x -a '(__worktrees_revisions)' -d 'Revision to start on'
 
 # Terminal apps worktrees supports, the values --app accepts.
-complete -c worktrees -n '__worktrees_command open close' -l app -x -a rex -d 'Terminal app to act in'
+complete -c worktrees -n '__worktrees_command open close' -l app -x -a 'rex herdr' -d 'Terminal app to act in'
 
 complete -c worktrees -n '__worktrees_needs_worktree open' -a '(__worktrees_names)' -d Worktree
 

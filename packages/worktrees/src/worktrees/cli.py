@@ -1,21 +1,20 @@
-"""worktrees: reusable jj worktrees, each opened in terminal app sessions.
+"""worktrees: reusable jj worktrees, each opened in terminal app sessions and spaces.
 
 A worktree is a jj workspace of a registered repository, labelled
 ``REPO/NAME`` (see ``worktrees.worktree``), kept and reused across tasks or
-removed when done, and open in any number of terminal app sessions. Only
+removed when done, and open in any number of terminal app surfaces. Only
 repositories in the registry (see ``worktrees.registry``) are managed:
 ``new`` registers its repository, and ``repo add`` and ``repo remove`` edit
 the registry. ``new`` creates a worktree under ``~/.worktrees`` without
 touching any app; ``open`` shows it in the app it runs in, or the apps
-``--app`` names, creating a session where it has none; and ``list`` lists
+``--app`` names, creating a surface where it has none; and ``list`` lists
 every worktree with its state and where it is open. ``reset`` moves a
 worktree whose work is safe onto a new change on trunk() and ``close``
-closes every session it is open in; each leaves the other alone. ``remove``
+closes every surface it is open in; each leaves the other alone. ``remove``
 deletes a worktree's folder once it is open nowhere, no program runs in it,
 and its work is safe. Refusals name the commands that clear them. Given no
-worktree, open, reset, close, and remove pick one in fzf. Sessions are
-reached through ``worktrees.surfaces``; Rex is the only terminal app
-supported so far.
+worktree, open, reset, close, and remove pick one in fzf. Surfaces, Rex
+sessions and Herdr app spaces, are reached through ``worktrees.surfaces``.
 """
 
 from __future__ import annotations
@@ -186,6 +185,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     apps = _joined([driver.app_name for driver in drivers], "or")
     app_surfaces = [f"{driver.app_name} {driver.surface_noun}" for driver in drivers]  # such as "Rex session"
     plural_app_surfaces = _joined([f"{app_surface}s" for app_surface in app_surfaces], "and")
+    plural_surface_nouns = _joined([f"{driver.surface_noun}s" for driver in drivers], "or")  # such as "sessions"
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
         description=(
@@ -206,7 +206,9 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     _ = new.add_argument("name", metavar="NAME", help="the worktree's name, one path component")
     _ = new.add_argument("--base", default=TRUNK, metavar="REV", help=f"revision to start on (default: {TRUNK})")
 
-    open_ = commands.add_parser("open", help=f"show a worktree in {apps}, creating its session there if needed")
+    open_ = commands.add_parser(
+        "open", help=f"show a worktree in {apps}, creating its {_joined(app_surfaces, 'or')} there if needed"
+    )
     _ = open_.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
     _ = open_.add_argument(
         "--app",
@@ -224,7 +226,8 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     _ = list_format.add_argument(
         "--json",
         action="store_true",
-        help='print a JSON array instead of a table; each worktree\'s "open" lists an {"app", "id"} object per session it is open in, [] when none',
+        help='print a JSON array instead of a table; each worktree\'s "open" lists an {"app", "id"} object per '
+        + f"{_joined(app_surfaces, 'or')} it is open in, [] when none",
     )
     _ = list_format.add_argument(
         "--names",
@@ -233,7 +236,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
 
     reset = commands.add_parser(
-        "reset", help="move a worktree without unsaved work onto a new change on trunk(); its sessions stay"
+        "reset", help=f"move a worktree without unsaved work onto a new change on trunk(); its {plural_app_surfaces} stay"
     )
     _ = reset.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
     _ = reset.add_argument("--dry-run", action="store_true", help="say what reset would do, and do nothing")
@@ -248,7 +251,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         dest="apps",
         choices=app_ids,
         metavar="APP",
-        help=f"close only APP's sessions; repeat for several (default: every app; {app_choices})",
+        help=f"close only APP's {plural_surface_nouns}; repeat for several (default: every app; {app_choices})",
     )
     _ = close.add_argument("--dry-run", action="store_true", help="say what close would close, and do nothing")
 
@@ -271,7 +274,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
     repo_remove = repo_commands.add_parser(
         "remove",
-        help=f"unregister a repository; its worktrees and their {_joined(app_surfaces, 'and')}s stay, unmanaged",
+        help=f"unregister a repository; its worktrees and their {plural_app_surfaces} stay, unmanaged",
     )
     _ = repo_remove.add_argument(
         "path",

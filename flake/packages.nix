@@ -90,7 +90,7 @@
           inherit (unstablePkgs) git;
         };
         worktrees = pkgs.callPackage ../packages/worktrees/package.nix {
-          inherit jjx;
+          inherit herdr-app herdr-core jjx;
           inherit (unstablePkgs) jujutsu;
         };
       };

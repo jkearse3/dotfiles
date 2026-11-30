@@ -1,12 +1,12 @@
 """Surfaces: the terminal app containers worktrees open in, behind one driver interface.
 
 A surface is the top-level container a terminal app shows a worktree's terminals
-in, such as a Rex session. A worktree can be open in any number of surfaces,
-across apps and within one. The commands reach a terminal app only through
-SurfaceDriver, so supporting another app, such as the Herdr desktop app, means
-writing another driver and adding it to ``all_drivers``; ``--app`` then accepts
-its ``app_id``. "Surface" is this code's word only: what users see is each
-app's own noun, such as ``session``.
+in, such as a Rex session or a Herdr app space. A worktree can be open in any
+number of surfaces, across apps and within one. The commands reach a terminal
+app only through SurfaceDriver, so supporting another app means writing
+another driver and adding it to ``all_drivers``; ``--app`` then accepts its
+``app_id``. "Surface" is this code's word only: what users see is each app's
+own noun, such as ``session`` or ``space``.
 
 Each driver decides which of its surfaces belong to a worktree, from the
 worktree's label (``REPO/NAME``) or its path, and touches no surface the
@@ -86,9 +86,10 @@ def all_drivers() -> list[SurfaceDriver]:
     """Return a driver for every supported terminal app, in a fixed order.
 
     list and remove look in all of them; open and close act in the ones
-    ``--app`` names, and close in all of them without it. Rex is the only app
-    supported so far. Creating a driver contacts no app.
+    ``--app`` names, and close in all of them without it. Rex comes first, so
+    listings name it before Herdr. Creating a driver contacts no app.
     """
+    from worktrees.herdr import HerdrDriver
     from worktrees.rex import RexDriver
 
-    return [RexDriver()]
+    return [RexDriver(), HerdrDriver()]

@@ -1,4 +1,4 @@
-"""worktrees against real jj repositories, with fake rex, fzf, and lsof executables."""
+"""worktrees against real jj repositories, with fake rex, herdr-app, hc, fzf, and lsof executables."""
 
 from __future__ import annotations
 
@@ -61,6 +61,86 @@ with open(state_path, "w") as file:
     json.dump(state, file)
 """
 
+# A fake herdr-app keeping the Herdr window's spaces in the JSON file
+# $HERDR_STUB_STATE and logging each call's arguments as a JSON array line in
+# $HERDR_STUB_LOG. A new space gets one tab named 1 holding one terminal; like
+# the running window, space.new accepts only name and folder. With
+# $HERDR_STUB_NO_WINDOW set, every call fails as when no Herdr window is open;
+# with $HERDR_STUB_BROKEN set, every call fails otherwise.
+FAKE_HERDR_APP = """\
+import json, os, sys
+
+arguments = sys.argv[1:]
+with open(os.environ["HERDR_STUB_LOG"], "a") as log:
+    log.write(json.dumps(arguments) + "\\n")
+if os.environ.get("HERDR_STUB_NO_WINDOW"):
+    print("herdr-app: no Herdr window at /app/herdr-app.sock: No such file or directory (os error 2)", file=sys.stderr)
+    sys.exit(2)
+if os.environ.get("HERDR_STUB_BROKEN"):
+    print(json.dumps({"error": "the window did not answer"}))
+    sys.exit(1)
+state_path = os.environ["HERDR_STUB_STATE"]
+with open(state_path) as file:
+    state = json.load(file)
+
+def reply(value):
+    print(json.dumps(value))
+
+def fail(message):
+    print(json.dumps({"error": message}))
+    sys.exit(1)
+
+match arguments:
+    case ["ls"]:
+        reply({"spaces": state["spaces"]})
+    case ["do", "space.new", request]:
+        request = json.loads(request)
+        if set(request) - {"name", "folder"}:
+            fail(f"space.new: unknown argument(s): {sorted(set(request) - {'name', 'folder'})}")
+        number = len(state["spaces"])
+        space_id = f"spcnew{number}"
+        terminal = {"terminal": f"tnew{number}", "pane": f"pnew{number}"}
+        tab = {"id": f"tbnew{number}", "name": "1", "terminals": [terminal]}
+        state["spaces"].append(
+            {"id": space_id, "name": request["name"], "folder": request["folder"], "machine": None, "tabs": [tab]}
+        )
+        reply({"space": space_id, "tab": tab["id"], "terminal": terminal["terminal"]})
+    case ["do", "space.select", request]:
+        reply({"ok": True})
+    case ["do", "space.close", request]:
+        request = json.loads(request)
+        if request.get("confirmed") is not True:
+            fail("space.close asks first unless confirmed")
+        state["spaces"] = [space for space in state["spaces"] if space["id"] != request["id"]]
+        reply({"ok": True})
+    case _:
+        print(f"fake herdr-app: unexpected {arguments}", file=sys.stderr)
+        sys.exit(2)
+
+with open(state_path, "w") as file:
+    json.dump(state, file)
+"""
+
+# A fake hc whose get reports the Herdr space of each terminal $HERDR_STUB_STATE
+# maps under "terminals", as its herdr.space label, or no labels for a terminal
+# mapped to null; it fails, as hc does, for any other terminal.
+FAKE_HC = """\
+import json, os, sys
+
+with open(os.environ["HERDR_STUB_STATE"]) as file:
+    terminals = json.load(file)["terminals"]
+match sys.argv[1:]:
+    case ["get", address, "--json"] if address in terminals:
+        space_id = terminals[address]
+        print(json.dumps({"address": address, "labels": {} if space_id is None else {"herdr.space": space_id}}))
+    case ["get", address, "--json"]:
+        print(json.dumps({"error": {"kind": "not_found", "message": f"no terminal {address}"}}), file=sys.stderr)
+        sys.exit(1)
+    case arguments:
+        print(f"fake hc: unexpected {arguments}", file=sys.stderr)
+        sys.exit(2)
+"""
+
 # A fake lsof printing $FAKE_LSOF_OUTPUT, lsof -F pcRn fields with {caller}
 # standing for the process that ran it, or nothing; with $FAKE_LSOF_FAIL it
 # fails as lsof does when it cannot list processes.
@@ -106,6 +186,27 @@ CLI_CLIENT: dict[str, object] = {
 UNRELATED_SESSION = {"session_id": "session:mine", "label": "dotfiles"}
 
 
+def herdr_space(space_id: str, name: str, folder: str, *, machine: str | None = None) -> dict[str, object]:
+    """A Herdr space as herdr-app ls reports it, with two tabs holding three terminals."""
+    return {
+        "id": space_id,
+        "name": name,
+        "folder": folder,
+        "machine": machine,
+        "tabs": [
+            {"id": f"{space_id}-tab1", "name": "1", "terminals": [{"terminal": f"{space_id}-t1"}]},
+            {
+                "id": f"{space_id}-tab2",
+                "name": "fix login",
+                "terminals": [{"terminal": f"{space_id}-t2"}, {"terminal": f"{space_id}-t3"}],
+            },
+        ],
+    }
+
+
+UNRELATED_SPACE = herdr_space("spcmine", "dotfiles", "/dotfiles")
+
+
 @final
 class WorktreesTests(unittest.TestCase):
     @override
@@ -117,12 +218,20 @@ class WorktreesTests(unittest.TestCase):
         home.mkdir()
         stubs = self.root / "stubs"
         stubs.mkdir()
-        for name, script in (("rex", FAKE_REX), ("fzf", FAKE_FZF), ("lsof", FAKE_LSOF)):
+        for name, script in (
+            ("rex", FAKE_REX),
+            ("herdr-app", FAKE_HERDR_APP),
+            ("hc", FAKE_HC),
+            ("fzf", FAKE_FZF),
+            ("lsof", FAKE_LSOF),
+        ):
             stub = stubs / name
             _ = stub.write_text(f"#!{sys.executable}\n{script}")
             stub.chmod(0o755)
         self.log = self.root / "stub.log"
         self.state = self.root / "rex-state.json"
+        self.herdr_log = self.root / "herdr-stub.log"
+        self.herdr_state = self.root / "herdr-state.json"
         self.repo = self.root / "repo"
         # jjx puts a repository outside the home directory under ~/.worktrees/_.
         self.repo_key = "_/" + self.repo.as_posix().lstrip("/")
@@ -132,7 +241,11 @@ class WorktreesTests(unittest.TestCase):
         gitconfig.touch()
 
         self.env = {
-            **{name: value for name, value in os.environ.items() if not name.startswith(("REX_", "WORKTREES_"))},
+            **{
+                name: value
+                for name, value in os.environ.items()
+                if not name.startswith(("REX_", "HC_", "HERDR_", "WORKTREES_"))
+            },
             "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(home),
             "XDG_CONFIG_HOME": str(self.root / "config"),
@@ -142,12 +255,15 @@ class WorktreesTests(unittest.TestCase):
             "JJ_EMAIL": "test@example.com",
             "STUB_LOG": str(self.log),
             "REX_STUB_STATE": str(self.state),
+            "HERDR_STUB_LOG": str(self.herdr_log),
+            "HERDR_STUB_STATE": str(self.herdr_state),
             "WORKTREES_FZF_PATH": str(stubs / "fzf"),
             "WORKTREES_LSOF_PATH": str(stubs / "lsof"),
             # As in a Rex terminal, so open acts in Rex without --app.
             "REX_BLOCK": "block:caller",
         }
         self.set_rex(sessions=[UNRELATED_SESSION], clients=[LOCAL_APP, REMOTE_APP, CLI_CLIENT])
+        self.set_herdr(spaces=[UNRELATED_SPACE])
 
         _ = subprocess.run(
             ["git", "init", "--initial-branch=main", str(self.repo)], env=self.env, check=True, capture_output=True
@@ -164,6 +280,22 @@ class WorktreesTests(unittest.TestCase):
 
     def set_rex(self, *, sessions: list[dict[str, str]], clients: list[dict[str, object]]) -> None:
         _ = self.state.write_text(json.dumps({"sessions": sessions, "clients": clients}))
+
+    def set_herdr(self, *, spaces: list[dict[str, object]], terminals: dict[str, str | None] | None = None) -> None:
+        """Set the Herdr window's spaces, and the space hc reports for each terminal (None: no space label)."""
+        _ = self.herdr_state.write_text(json.dumps({"spaces": spaces, "terminals": terminals if terminals is not None else {}}))
+
+    def herdr_spaces(self) -> list[dict[str, object]]:
+        return cast(list[dict[str, object]], json.loads(self.herdr_state.read_text())["spaces"])
+
+    def herdr_calls(self) -> list[list[str]]:
+        if not self.herdr_log.exists():
+            return []
+        return [cast(list[str], json.loads(line)) for line in self.herdr_log.read_text().splitlines()]
+
+    def herdr_actions(self) -> list[tuple[str, dict[str, object]]]:
+        """Return each herdr-app do call as its command and arguments."""
+        return [(call[1], cast(dict[str, object], json.loads(call[2]))) for call in self.herdr_calls() if call[0] == "do"]
 
     def sessions(self) -> list[dict[str, str]]:
         return cast(list[dict[str, str]], json.loads(self.state.read_text())["sessions"])
@@ -182,6 +314,7 @@ class WorktreesTests(unittest.TestCase):
 
     def run_cli(self, *arguments: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess[str]:
         _ = self.log.write_text("")
+        _ = self.herdr_log.write_text("")
         return subprocess.run(
             [CLI, *arguments],
             cwd=cwd if cwd is not None else self.repo,
@@ -223,12 +356,25 @@ class WorktreesTests(unittest.TestCase):
         # argparse wraps help to the terminal width.
         help_text = " ".join(self.run_ok("--help").stdout.split())
 
-        self.assertIn("Reusable jj worktrees, opened in Rex sessions.", help_text)
-        self.assertIn("show a worktree in Rex, creating its session there if needed", help_text)
-        self.assertIn("close every Rex session a worktree is open in;", help_text)
-        self.assertIn("refuses while it is open in Rex, programs run in it, or it has unsaved work", help_text)
+        self.assertIn("Reusable jj worktrees, opened in Rex sessions and Herdr spaces.", help_text)
+        self.assertIn("show a worktree in Rex or Herdr, creating its Rex session or Herdr space there if needed", help_text)
+        self.assertIn("its Rex sessions and Herdr spaces stay", help_text)
+        self.assertIn("close every Rex session and Herdr space a worktree is open in;", help_text)
+        self.assertIn("refuses while it is open in Rex or Herdr, programs run in it, or it has unsaved work", help_text)
         self.assertIn("Only the worktrees of registered repositories are managed", help_text)
         self.assertIn("$XDG_CONFIG_HOME/worktrees/repositories", help_text)
+
+    def test_command_help_names_each_apps_own_noun(self) -> None:
+        def help_of(*command: str) -> str:
+            return " ".join(self.run_ok(*command, "--help").stdout.split())
+
+        self.assertIn(
+            "close only APP's sessions or spaces; repeat for several (default: every app; rex, herdr)",
+            help_of("close"),
+        )
+        self.assertIn("(default: the app this runs in; rex, herdr)", help_of("open"))
+        self.assertIn('lists an {"app", "id"} object per Rex session or Herdr space it is open in', help_of("list"))
+        self.assertIn("its worktrees and their Rex sessions and Herdr spaces stay, unmanaged", help_of("repo"))
 
     # new
 
@@ -322,7 +468,7 @@ class WorktreesTests(unittest.TestCase):
         result = self.run_cli("open", "a1", REX_BLOCK="")
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn("not running in Rex; choose an app with --app (rex)", result.stderr)
+        self.assertIn("not running in Rex or Herdr; choose an app with --app (rex, herdr)", result.stderr)
         self.assertEqual(self.rex_calls(), [])
 
     def test_open_with_app_works_outside_any_app(self) -> None:
@@ -943,6 +1089,205 @@ class WorktreesTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{self.repo} is not registered; see the registered repositories with: worktrees repo list", result.stderr)
+
+    # Herdr
+
+    def new_herdr_worktree(self, name: str = "a1") -> str:
+        """Create worktree NAME open in one Herdr space and no Rex session; return the space's ID."""
+        _ = self.run_ok("new", name)
+        _ = self.run_ok("open", name, "--app", "herdr", REX_BLOCK="")
+        return str(self.herdr_spaces()[-1]["id"])
+
+    def test_open_in_herdr_creates_a_space_named_after_the_worktree_then_shows_it(self) -> None:
+        _ = self.run_ok("new", "a1")
+
+        created = self.run_ok("open", "a1", "--app", "herdr")
+        created_actions = self.herdr_actions()
+        shown = self.run_ok("open", "a1", "--app", "herdr")
+
+        self.assertEqual(created.stdout, f"{self.worktree}\n")
+        self.assertIn(f"Created Herdr space {self.label}", created.stderr)
+        self.assertEqual(
+            created_actions,
+            [
+                ("space.new", {"name": self.label, "folder": str(self.worktree)}),
+                ("space.select", {"id": "spcnew1"}),
+            ],
+        )
+        self.assertNotIn("Created", shown.stderr)
+        self.assertEqual(self.herdr_actions(), [("space.select", {"id": "spcnew1"})])
+        self.assertEqual([space["name"] for space in self.herdr_spaces()], ["dotfiles", self.label])
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_open_in_rex_and_herdr_shows_both(self) -> None:
+        _ = self.run_ok("new", "a1")
+
+        _ = self.run_ok("open", "a1", "--app", "rex", "--app", "herdr")
+
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new1"})
+        self.assertEqual([action for action, _ in self.herdr_actions()], ["space.new", "space.select"])
+
+    def test_only_local_spaces_named_with_the_label_belong_to_a_worktree(self) -> None:
+        space_id = self.new_herdr_worktree()
+        _ = self.run_ok("open", "a1", "--app", "rex")
+        self.set_herdr(
+            spaces=[
+                *self.herdr_spaces(),
+                # Opened by hand in the worktree's folder, renamed, or on another machine.
+                herdr_space("spcbyhand", "a1", str(self.worktree)),
+                herdr_space("spcrenamed", "login work", str(self.worktree)),
+                herdr_space("spcremote", self.label, str(self.worktree), machine="vps"),
+            ]
+        )
+
+        rows = self.ls_json()
+        lines = self.run_ok("list").stdout.splitlines()
+
+        self.assertEqual(rows[0]["open"], [{"app": "rex", "id": "session:new1"}, {"app": "herdr", "id": space_id}])
+        self.assertEqual(lines[1].split(), [self.label, "free", "Rex,", "Herdr"])
+
+    def test_list_counts_every_space_of_a_worktree(self) -> None:
+        space_id = self.new_herdr_worktree()
+        self.set_herdr(spaces=[*self.herdr_spaces(), herdr_space("spcdup", self.label, "/elsewhere")])
+
+        lines = self.run_ok("list").stdout.splitlines()
+
+        self.assertEqual(lines[1].split(), [self.label, "free", "Herdr", "(2)"])
+        self.assertEqual(
+            self.ls_json()[0]["open"], [{"app": "herdr", "id": space_id}, {"app": "herdr", "id": "spcdup"}]
+        )
+
+    def test_open_in_a_herdr_terminal_acts_in_herdr(self) -> None:
+        _ = self.run_ok("new", "a1")
+        self.set_herdr(spaces=[UNRELATED_SPACE], terminals={"t1": "spcmine"})
+
+        result = self.run_ok("open", "a1", REX_BLOCK="", HC_TERMINAL_ID="t1")
+
+        self.assertIn(f"Created Herdr space {self.label}", result.stderr)
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_a_terminal_hc_cannot_place_in_a_space_is_not_in_herdr(self) -> None:
+        _ = self.run_ok("new", "a1")
+        self.set_herdr(spaces=[UNRELATED_SPACE], terminals={"tcore": None})
+
+        for terminal in ("tcore", "tgone"):
+            with self.subTest(terminal=terminal):
+                in_rex = self.run_ok("open", "a1", HC_TERMINAL_ID=terminal)
+                outside = self.run_cli("open", "a1", REX_BLOCK="", HC_TERMINAL_ID=terminal)
+
+                self.assertEqual(in_rex.stdout, f"{self.worktree}\n")
+                self.assertIn("not running in Rex or Herdr", outside.stderr)
+                self.assertEqual(self.herdr_actions(), [])
+
+    def test_open_in_both_apps_terminals_asks_for_one(self) -> None:
+        _ = self.run_ok("new", "a1")
+        self.set_herdr(spaces=[UNRELATED_SPACE], terminals={"t1": "spcmine"})
+
+        result = self.run_cli("open", "a1", HC_TERMINAL_ID="t1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("running in both Rex and Herdr; choose one with --app (rex, herdr)", result.stderr)
+
+    def test_without_a_herdr_window_herdr_has_no_spaces(self) -> None:
+        self.new_worktree()
+
+        listed = self.run_ok("list", HERDR_STUB_NO_WINDOW="1")
+        closed = self.run_ok("close", "a1", "--dry-run", HERDR_STUB_NO_WINDOW="1")
+        refused = self.run_cli("remove", "a1", HERDR_STUB_NO_WINDOW="1")
+        _ = self.run_ok("close", "a1", HERDR_STUB_NO_WINDOW="1")
+        removed = self.run_ok("remove", "a1", HERDR_STUB_NO_WINDOW="1")
+
+        self.assertEqual(listed.stdout.splitlines()[1].split(), [self.label, "free", "Rex"])
+        self.assertEqual(listed.stderr, "")
+        self.assertIn(f"Close Rex session {self.label}", closed.stdout)
+        self.assertIn("it is open in 1 Rex session;", refused.stderr)
+        self.assertNotIn("Herdr", refused.stderr)
+        self.assertIn(f"Remove {self.label}", removed.stdout)
+        self.assertFalse(self.worktree.exists())
+
+    def test_open_in_herdr_without_a_window_fails_and_creates_nothing(self) -> None:
+        _ = self.run_ok("new", "a1")
+
+        result = self.run_cli("open", "a1", "--app", "herdr", HERDR_STUB_NO_WINDOW="1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no Herdr window is open; open the Herdr app and run again", result.stderr)
+        self.assertNotIn("Created", result.stderr)
+
+    def test_a_failing_herdr_window_fails_close_and_remove_but_not_list(self) -> None:
+        self.new_worktree()
+
+        listed = self.run_ok("list", HERDR_STUB_BROKEN="1")
+        closed = self.run_cli("close", "a1", HERDR_STUB_BROKEN="1")
+        removed = self.run_cli("remove", "a1", HERDR_STUB_BROKEN="1")
+
+        self.assertIn("warning: Herdr spaces unknown: herdr-app ls failed: the window did not answer", listed.stderr)
+        self.assertEqual(listed.stdout.splitlines()[1].split(), [self.label, "free", "Rex"])
+        for result in (closed, removed):
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("herdr-app ls failed: the window did not answer", result.stderr)
+        self.assertEqual(len(self.sessions()), 2)
+        self.assertTrue(self.worktree.exists())
+
+    def test_close_closes_the_worktrees_spaces_and_sessions(self) -> None:
+        space_id = self.new_herdr_worktree()
+        _ = self.run_ok("open", "a1", "--app", "rex")
+        self.set_herdr(spaces=[*self.herdr_spaces(), herdr_space("spcdup", self.label, str(self.worktree))])
+
+        result = self.run_ok("close", "a1")
+
+        self.assertIn(f"Close Herdr space {self.label}: 1 tab (1), 1 terminal", result.stdout)
+        self.assertIn(f"Close Herdr space {self.label}: 2 tabs (1, fix login), 3 terminals", result.stdout)
+        self.assertIn(f"Close Rex session {self.label}", result.stdout)
+        self.assertEqual(
+            self.herdr_actions(),
+            [
+                ("space.close", {"id": space_id, "confirmed": True}),
+                ("space.close", {"id": "spcdup", "confirmed": True}),
+            ],
+        )
+        self.assertEqual(self.herdr_spaces(), [UNRELATED_SPACE])
+        self.assertEqual(self.sessions(), [UNRELATED_SESSION])
+
+    def test_close_with_app_herdr_leaves_rex_sessions_and_dry_run_closes_nothing(self) -> None:
+        _ = self.new_herdr_worktree()
+        _ = self.run_ok("open", "a1", "--app", "rex")
+
+        dry = self.run_ok("close", "a1", "--app", "herdr", "--dry-run")
+        dry_actions = self.herdr_actions()
+        result = self.run_ok("close", "a1", "--app", "herdr")
+
+        self.assertIn("Dry run; nothing changed.", dry.stdout)
+        self.assertEqual(dry_actions, [])
+        self.assertNotIn("Rex", result.stdout)
+        self.assertEqual(self.herdr_spaces(), [UNRELATED_SPACE])
+        self.assertEqual(len(self.sessions()), 2)
+
+    def test_close_closes_the_space_it_runs_in_last(self) -> None:
+        space_id = self.new_herdr_worktree()
+        self.set_herdr(
+            spaces=[*self.herdr_spaces(), herdr_space("spcdup", self.label, str(self.worktree))],
+            terminals={"tcaller": space_id},
+        )
+
+        _ = self.run_ok("close", "a1", REX_BLOCK="", HC_TERMINAL_ID="tcaller")
+
+        self.assertEqual([arguments["id"] for _, arguments in self.herdr_actions()], ["spcdup", space_id])
+
+    def test_remove_refuses_an_open_space_naming_close(self) -> None:
+        _ = self.new_herdr_worktree()
+
+        only_herdr = self.run_cli("remove", "a1")
+        _ = self.run_ok("open", "a1", "--app", "rex")
+        both = self.run_cli("remove", "a1")
+
+        self.assertEqual(only_herdr.returncode, 1)
+        self.assertIn(f"it is open in 1 Herdr space; close it with: worktrees close {self.label}", only_herdr.stderr)
+        self.assertIn(
+            f"it is open in 1 Rex session and 1 Herdr space; close them with: worktrees close {self.label}",
+            both.stderr,
+        )
+        self.assertTrue(self.worktree.exists())
 
 
 if __name__ == "__main__":

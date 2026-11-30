@@ -132,7 +132,7 @@ class CompletionTests(unittest.TestCase):
         for command in ("open", "close"):
             with self.subTest(command=command):
                 self.assertIn("--app", self.fish_candidates(f"worktrees {command} --"))
-                self.assertEqual(self.fish_candidates(f"worktrees {command} --app "), {"rex"})
+                self.assertEqual(self.fish_candidates(f"worktrees {command} --app "), {"rex", "herdr"})
         self.assertTrue({"--json", "--names"} <= self.fish_candidates("worktrees list --"))
         self.assertNotIn("--names", self.fish_candidates("worktrees list --json --"))
         self.assertIn("--dry-run", self.fish_candidates("worktrees reset --"))
@@ -170,8 +170,8 @@ class CompletionTests(unittest.TestCase):
     def test_zsh_declares_each_subcommands_arguments(self) -> None:
         for words, expected in (
             (("new", ""), ["--base[revision to start on]:revision:_worktrees_revisions"]),
-            (("open", ""), ["*--app[show it in this terminal app]:app:(rex)"]),
-            (("close", ""), ["*--app[close only this terminal app's sessions]:app:(rex)"]),
+            (("open", ""), ["*--app[show it in this terminal app]:app:(rex herdr)"]),
+            (("close", ""), ["*--app[close only this terminal app's sessions or spaces]:app:(rex herdr)"]),
             (("open", ""), ["1:worktree:_worktrees_names"]),
             (("list", ""), ["(--names)--json[print a JSON array]", "(--json)--names[print only WORKTREE arguments]"]),
             (("reset", ""), ["--dry-run[say what reset would do]", "1:worktree:_worktrees_names"]),

@@ -20,7 +20,7 @@
   agents.sharedRules.agent-terminals = ./agent-terminals.md;
   agents.extraSkills.agent-terminals = ./agent-terminals;
 
-  # Opens reusable jj worktrees as Rex sessions.
+  # Opens reusable jj worktrees as Rex sessions and Herdr app spaces.
   home.packages = [ dotfilesPackages.worktrees ];
 
   # A short name for typing worktrees by hand. Scripts call worktrees itself,
