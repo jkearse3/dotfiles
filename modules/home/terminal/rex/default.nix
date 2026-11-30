@@ -1,6 +1,5 @@
 {
   config,
-  dotfilesPackages,
   lib,
   pkgs,
   ...
@@ -47,11 +46,7 @@ let
 in
 {
   home = {
-    packages = [
-      rexWrapper
-      # Opens reusable jj worktrees as Rex sessions.
-      dotfilesPackages.worktrees
-    ];
+    packages = [ rexWrapper ];
 
     file = {
       # Rex reads its keybindings from this file. Rex itself is installed as a
@@ -113,11 +108,6 @@ in
     # SetEnv keeps the first value ssh parses, so the guard comes before every
     # other block.
     ssh.includes = [ "${config.home.homeDirectory}/.config/rex/ssh_config" ];
-
-    # A short name for typing worktrees by hand. Scripts call worktrees
-    # itself, since aliases exist only in interactive shells.
-    fish.shellAliases.wts = "worktrees";
-    zsh.shellAliases.wts = "worktrees";
   };
 
   # Rex starts new terminals with the macOS login shell, which stays zsh until
