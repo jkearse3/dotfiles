@@ -62,7 +62,7 @@ pkgs.python3Packages.buildPythonApplication {
     PATH="$out/bin:$PATH" python3 -B -m unittest discover -s tests -p 'completion_test.py'
     fish -n completions/worktrees.fish
     zsh -n completions/_worktrees
-    for command in new open rename list reset close remove repo "repo add" "repo remove" "repo list"; do
+    for command in new open rename list reset close remove repo "repo add" "repo remove" "repo list" "repo migrate"; do
       # Unquoted, so "repo add" splits into the command and its subcommand.
       "$out/bin/worktrees" $command --help > /dev/null
     done

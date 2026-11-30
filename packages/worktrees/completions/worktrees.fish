@@ -32,12 +32,26 @@ function __worktrees_needs_repo_command
     test (count $tokens) -eq 2; and test $tokens[2] = repo
 end
 
+function __worktrees_repo_command
+    # Whether the command being completed is `repo` followed by one of $argv.
+    set -l tokens (commandline -opc)
+    test (count $tokens) -ge 3; and test $tokens[2] = repo; and contains -- $tokens[3] $argv
+end
+
 function __worktrees_needs_repo_path
-    # Whether `repo $argv[1]` is waiting for its PATH.
+    # Whether `repo $argv[1]` is waiting for its PATH or REPOSITORY.
     set -l tokens (commandline -opc)
     test (count $tokens) -ge 3; and test $tokens[2] = repo; and test $tokens[3] = $argv[1]; or return 1
+    # The token after a bare --name is its value, not the PATH.
+    set -l is_name_value false
     for token in $tokens[4..-1]
+        if test $is_name_value = true
+            set is_name_value false
+            continue
+        end
         switch $token
+            case --name
+                set is_name_value true
             case '-*'
             case '*'
                 return 1
@@ -64,7 +78,7 @@ complete -c worktrees -n __fish_use_subcommand -a list -d "List the registered r
 complete -c worktrees -n __fish_use_subcommand -a reset -d 'Move a worktree without unsaved work onto a new change on trunk()'
 complete -c worktrees -n __fish_use_subcommand -a close -d 'Close every session or space a worktree is open in'
 complete -c worktrees -n __fish_use_subcommand -a remove -d "Delete a worktree's folder"
-complete -c worktrees -n __fish_use_subcommand -a repo -d 'Register, unregister, or list repositories'
+complete -c worktrees -n __fish_use_subcommand -a repo -d 'Register, unregister, list, or migrate repositories'
 
 complete -c worktrees -n '__worktrees_command new' -l base -x -a '(__worktrees_revisions)' -d 'Revision to start on'
 
@@ -91,5 +105,10 @@ complete -c worktrees -n '__worktrees_command remove' -l dry-run -d 'Check what 
 complete -c worktrees -n __worktrees_needs_repo_command -a add -d 'Register a repository'
 complete -c worktrees -n __worktrees_needs_repo_command -a remove -d 'Unregister a repository'
 complete -c worktrees -n __worktrees_needs_repo_command -a list -d 'Print the registered repositories'
+complete -c worktrees -n __worktrees_needs_repo_command -a migrate -d 'Convert the old registry and relabel sessions and spaces'
 complete -c worktrees -n '__worktrees_needs_repo_path add' -x -a '(__fish_complete_directories)'
-complete -c worktrees -n '__worktrees_needs_repo_path remove' -x -a '(worktrees repo list 2>/dev/null)' -d Repository
+# NAME is a name of the user's choosing.
+complete -c worktrees -n '__worktrees_repo_command add' -l name -x -d 'Name to register it under'
+complete -c worktrees -n '__worktrees_needs_repo_path remove' -x -a '(worktrees repo list --names 2>/dev/null)' -d Repository
+complete -c worktrees -n '__worktrees_repo_command list' -l names -d 'Print only the names'
+complete -c worktrees -n '__worktrees_repo_command migrate' -l dry-run -d 'Say what migrate would do'

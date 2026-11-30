@@ -1,14 +1,21 @@
 """Worktrees: a repository's reusable jj workspaces, and their state as jj reports it.
 
 A worktree is any jj workspace of a repository other than its main checkout,
-wherever its folder is. ``new`` creates one with ``jjx workspace add --name
-NAME``, which puts it at ``~/.worktrees/REPO/NAME``. jjx owns how REPO
-derives from the repository's main checkout, and ``jjx workspace path``
-reports it, so this module never repeats that rule. ``REPO/NAME``, NAME being
-the jj workspace name, is the worktree's label. The folder is named once, at
-creation: ``rename`` changes only the jj workspace name, so a renamed
-worktree's folder keeps its old name. Nothing is stored about a worktree
-beyond the checkout itself: its state is read from jj each time.
+wherever its folder is. Its label is ``REPO/NAME``: REPO is the name its
+repository is registered under (see ``worktrees.registry``), and NAME is the
+jj workspace name. Both follow the NAME rule: one path component that does
+not start with ``-``.
+
+Folders keep jjx's path-based layout: ``new`` creates a worktree with ``jjx
+workspace add --name NAME``, which puts it at ``~/.worktrees/<path>/NAME``,
+where jjx derives ``<path>`` from the main checkout's path and ``jjx
+workspace path`` reports it, so this module never repeats that rule. Before
+labels used registry names, that ``<path>`` was REPO; ``repo migrate`` still
+reads it to find sessions and spaces under those path-based labels. The
+folder is named once, at creation: ``rename`` changes only the jj workspace
+name, so a renamed worktree's folder keeps its old name. Nothing is stored
+about a worktree beyond the checkout itself: its state is read from jj each
+time.
 """
 
 from __future__ import annotations
@@ -42,12 +49,12 @@ class Worktree:
 
     @property
     def name(self) -> str:
-        """NAME, the jj workspace name; REPO may itself hold slashes, NAME never does."""
+        """NAME, the jj workspace name."""
         return self.label.rsplit("/", 1)[1]
 
     @property
-    def repository_label(self) -> str:
-        """REPO, as ``jjx workspace path`` reports it for the worktree's repository."""
+    def repository_name(self) -> str:
+        """REPO, the name the worktree's repository is registered under."""
         return self.label.rsplit("/", 1)[0]
 
 
@@ -58,19 +65,24 @@ def worktrees_root() -> Path:
 
 @dataclass(frozen=True)
 class Repository:
-    """A jj repository: its REPO label, as ``jjx workspace path`` reports it, and its main checkout's root."""
+    """A registered jj repository: its name, REPO in its worktrees' labels, and its main checkout's path.
 
-    label: str
+    CHECKOUT is the path the registry gives, with ``~`` expanded; its folder
+    may no longer exist.
+    """
+
+    name: str
     checkout: Path
 
 
-def current_repository(cwd: Path) -> Repository:
-    """Return the jj repository CWD is in, from its main checkout or any of its workspaces.
+def registered_repository_at(checkout: Path, registered: Sequence[Repository]) -> Repository | None:
+    """Return the repository in REGISTERED whose main checkout is the folder CHECKOUT, or None when none is."""
+    return next((repository for repository in registered if is_same_folder(repository.checkout, checkout)), None)
 
-    Raises RepositoryNotFoundError when CWD is outside a jj repository, and
-    WorktreeError when jj or jjx fails otherwise.
-    """
-    return Repository(label=repository_label(cwd), checkout=main_checkout(cwd))
+
+def follows_name_rule(name: str) -> bool:
+    """Whether NAME can name a worktree or a registered repository: one path component that does not start with -."""
+    return name not in ("", ".", "..") and not name.startswith("-") and "/" not in name
 
 
 def main_checkout(cwd: Path) -> Path:
@@ -97,12 +109,15 @@ def main_checkout(cwd: Path) -> Path:
     return store.resolve().parent.parent
 
 
-def repository_label(cwd: Path) -> str:
-    """Return REPO for the jj repository CWD is in, as ``jjx workspace path`` reports it.
+def path_based_repository_label(cwd: Path) -> str:
+    """Return the path-based REPO that labelled worktrees before registry names, for the jj repository CWD is in.
 
-    Raises RepositoryNotFoundError, with jjx's message, when CWD is outside a
-    jj repository, and WorktreeError when jjx cannot run or puts the
-    repository's workspaces outside ``~/.worktrees``.
+    It is the folder ``jjx workspace path`` reports, relative to
+    ``~/.worktrees``, such as ``projects/x`` for ``~/projects/x``; jjx puts
+    the repository's worktrees there. Raises RepositoryNotFoundError, with
+    jjx's message, when CWD is outside a jj repository, and WorktreeError when
+    jjx cannot run or puts the repository's workspaces outside
+    ``~/.worktrees``.
     """
     result = _run(["jjx", "workspace", "path"], cwd=cwd)
     if result.returncode != 0:
@@ -118,9 +133,9 @@ def repository_label(cwd: Path) -> str:
 
 @dataclass(frozen=True)
 class UnreadableRepository:
-    """A repository whose worktrees could not be found, and why."""
+    """A registered repository whose worktrees could not be found, and why."""
 
-    checkout: Path
+    repository: Repository
     reason: str
 
 
@@ -132,20 +147,19 @@ class Inventory:
     unreadable: tuple[UnreadableRepository, ...]
 
 
-def discover_worktrees(checkouts: Sequence[Path]) -> Inventory:
-    """Return the worktrees of the repositories whose main checkouts are CHECKOUTS.
+def discover_worktrees(repositories: Sequence[Repository]) -> Inventory:
+    """Return the worktrees of REPOSITORIES.
 
     A repository that cannot be read, such as a checkout that no longer
-    exists, is reported in ``unreadable`` and the others are still read. A
-    worktree two checkouts lead to is listed once.
+    exists, is reported in ``unreadable`` and the others are still read.
     """
     worktrees: dict[str, Worktree] = {}
     unreadable: list[UnreadableRepository] = []
-    for checkout in checkouts:
+    for repository in repositories:
         try:
-            found = repository_worktrees(checkout)
+            found = repository_worktrees(repository)
         except WorktreeError as error:
-            unreadable.append(UnreadableRepository(checkout=checkout, reason=str(error)))
+            unreadable.append(UnreadableRepository(repository=repository, reason=str(error)))
             continue
         for worktree in found:
             _ = worktrees.setdefault(worktree.label, worktree)
@@ -155,24 +169,23 @@ def discover_worktrees(checkouts: Sequence[Path]) -> Inventory:
     )
 
 
-def repository_worktrees(checkout: Path) -> list[Worktree]:
-    """Return the worktrees of the repository whose main checkout is CHECKOUT, in jj's order.
+def repository_worktrees(repository: Repository) -> list[Worktree]:
+    """Return REPOSITORY's worktrees, labelled with its name, in jj's order.
 
     A worktree is a workspace other than the main checkout whose folder still
     holds it; a workspace jj records no folder for, or whose folder is gone,
     is left out, since it cannot be opened. No working copy is snapshotted.
-    Raises WorktreeError when CHECKOUT is missing or outside a jj repository,
-    or when jj or jjx fails.
+    Raises WorktreeError when the checkout is missing or holds no jj
+    workspace, or when jj fails.
     """
+    checkout = repository.checkout
     if not checkout.is_dir():
         raise WorktreeError("it does not exist")
-    try:
-        label = repository_label(checkout)
-    except RepositoryNotFoundError:
-        raise WorktreeError("it is not a jj repository") from None
+    if not (checkout / ".jj").is_dir():
+        raise WorktreeError("it is not a jj repository")
 
     return [
-        Worktree(label=f"{label}/{name}", path=root)
+        Worktree(label=f"{repository.name}/{name}", path=root)
         for name, root in _workspaces(checkout)
         if root is not None and _holds_added_workspace(root)
     ]
@@ -218,11 +231,11 @@ class UnregisteredRepositoryError(WorktreeError):
         )
 
 
-def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered: Sequence[Path]) -> Worktree:
+def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered: Sequence[Repository]) -> Worktree:
     """Return the worktree in INVENTORY that REFERENCE names.
 
     REFERENCE is ``REPO/NAME``, or a bare NAME in the repository CWD is in.
-    REGISTERED holds the registered main checkouts, which INVENTORY was read
+    REGISTERED holds the registered repositories, which INVENTORY was read
     from. Raises UnregisteredRepositoryError for a bare NAME in a repository
     not in REGISTERED, and WorktreeError when REFERENCE names no worktree in
     INVENTORY or, for a bare NAME, when CWD is outside a jj repository.
@@ -233,12 +246,13 @@ def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered
 
     if len(parts) == 1:
         try:
-            repository = current_repository(cwd)
+            checkout = main_checkout(cwd)
         except RepositoryNotFoundError as error:
             raise WorktreeError(f"{error}; outside a repository, give REPO/NAME") from None
-        if not any(is_same_folder(repository.checkout, checkout) for checkout in registered):
-            raise UnregisteredRepositoryError(repository.checkout)
-        label = f"{repository.label}/{reference}"
+        repository = registered_repository_at(checkout, registered)
+        if repository is None:
+            raise UnregisteredRepositoryError(checkout)
+        label = f"{repository.name}/{reference}"
     else:
         label = reference
     for worktree in inventory.worktrees:
@@ -249,33 +263,34 @@ def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered
 
 def check_worktree_name(name: str) -> None:
     """Raise WorktreeError unless NAME can name a new worktree: one path component that does not start with -."""
-    if name in ("", ".", "..") or name.startswith("-") or "/" in name:
+    if not follows_name_rule(name):
         raise WorktreeError("the name must be one path component that does not start with -")
 
 
 def create_worktree(name: str, base: str, cwd: Path, repository: Repository) -> Worktree:
     """Create worktree NAME of REPOSITORY, which CWD is in, its working copy a new change on BASE.
 
-    jjx makes the checkout at ``~/.worktrees/REPO/NAME`` and prepares it as
-    it prepares a new Git worktree. Its progress goes to stderr. Raises
+    jjx makes the checkout in its path-based folder, ``~/.worktrees/<path>/NAME``,
+    and prepares it as it prepares a new Git worktree; the worktree returned
+    has the root jjx reports, with symlinks resolved. Its progress goes to stderr. Raises
     WorktreeError for an invalid NAME, a workspace NAME the repository already
     has, wherever its folder is, or a jjx failure such as a BASE that is not
     one revision. When jj still records workspace NAME but no folder holds it,
     the error gives the commands that clear it.
     """
     check_worktree_name(name)
-    label = f"{repository.label}/{name}"
     check_name_unused(name, cwd, repository)
 
     # The = form keeps a BASE that starts with - from parsing as an option. jjx
     # runs in CWD so a BASE such as @ means the caller's workspace's revision.
-    # Its stdout, the new root with symlinks resolved, is not needed: the label
-    # already names where it goes.
     command = ["jjx", "workspace", "add", "--name", name, f"--revision={base}"]
     result = _run(command, cwd=cwd, stderr=None)
     if result.returncode != 0:
         raise WorktreeError("jjx workspace add failed; see its output above")
-    return Worktree(label=label, path=worktrees_root() / label)
+    root = result.stdout.removesuffix("\n")
+    if root == "":
+        raise WorktreeError("jjx workspace add did not report the worktree's folder")
+    return Worktree(label=f"{repository.name}/{name}", path=Path(root))
 
 
 def check_name_unused(name: str, cwd: Path, repository: Repository) -> None:
@@ -285,7 +300,7 @@ def check_name_unused(name: str, cwd: Path, repository: Repository) -> None:
     workspace jj still records whose folder is gone, for which the error
     gives the commands that clear it.
     """
-    label = f"{repository.label}/{name}"
+    label = f"{repository.name}/{name}"
     for workspace, root in _workspaces(cwd):
         if workspace != name:
             continue
@@ -308,7 +323,7 @@ def rename_workspace(worktree: Worktree, name: str) -> Worktree:
     jj's message when jj refuses, such as for a name another workspace has.
     """
     _ = _jj(worktree, "workspace", "rename", name)
-    return Worktree(label=f"{worktree.repository_label}/{name}", path=worktree.path)
+    return Worktree(label=f"{worktree.repository_name}/{name}", path=worktree.path)
 
 
 def _forget_workspace_command(name: str, checkout: Path) -> str:

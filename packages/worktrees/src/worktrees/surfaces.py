@@ -30,6 +30,10 @@ class SurfaceError(Exception):
     """A concise, user-facing failure from a terminal app."""
 
 
+class NoWindowError(SurfaceError):
+    """The app has no window open on this machine to ask or act in; the message also says how to open one."""
+
+
 @dataclass(frozen=True)
 class Surface:
     """A terminal app container: the app's ID for it and its label."""
@@ -62,7 +66,20 @@ class SurfaceDriver(Protocol):
         ...
 
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
-        """Return the surfaces belonging to each of WORKTREES, keyed by label; a worktree with none is absent."""
+        """Return the surfaces belonging to each of WORKTREES, keyed by label; a worktree with none is absent.
+
+        An app with nowhere to show surfaces, such as Herdr with no window
+        open, has none.
+        """
+        ...
+
+    def strict_surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+        """Return what surfaces_of does, but raise SurfaceError where it reports none because the app has nowhere to show surfaces.
+
+        repo migrate uses it to tell an app it could not check, such as Herdr
+        with no window open, which raises NoWindowError, from one with no
+        surfaces to relabel.
+        """
         ...
 
     def create(self, worktree: Worktree) -> Surface:

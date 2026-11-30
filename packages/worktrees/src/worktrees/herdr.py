@@ -10,7 +10,8 @@ this machine's worktrees. Renaming a worktree renames its spaces with the
 app's ``space.rename`` command.
 
 With no Herdr window open, the app shows no spaces, so the driver reports
-none; creating a space then fails. The terminals of a closed window keep
+none, except to ``strict_surfaces_of``, which says no window is open; creating
+a space then fails. The terminals of a closed window keep
 running in herdr-core, where the commands' check for programs running in a
 worktree still finds them.
 """
@@ -26,7 +27,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast, override
 
-from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError
+from worktrees.surfaces import NoWindowError, Surface, SurfaceDriver, SurfaceError
 from worktrees.worktree import Worktree
 
 # What herdr-app prints on stderr, after its own name, when no Herdr window
@@ -37,7 +38,7 @@ NO_WINDOW_MESSAGE = "no Herdr window"
 SPACE_LABEL = "herdr.space"
 
 
-class NoHerdrWindowError(SurfaceError):
+class NoHerdrWindowError(NoWindowError):
     """No Herdr window is open on this machine to ask or act in."""
 
 
@@ -67,13 +68,16 @@ class HerdrDriver(SurfaceDriver):
 
     @override
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
-        labels = {worktree.label for worktree in worktrees}
         try:
-            spaces = _local_spaces()
+            return self.strict_surfaces_of(worktrees)
         except NoHerdrWindowError:
             return {}
+
+    @override
+    def strict_surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+        labels = {worktree.label for worktree in worktrees}
         found: dict[str, list[Surface]] = {}
-        for space in spaces:
+        for space in _local_spaces():
             if space.name in labels:
                 found.setdefault(space.name, []).append(Surface(id=space.space_id, label=space.name))
         return found

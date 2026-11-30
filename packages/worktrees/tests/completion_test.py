@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -30,7 +31,7 @@ class CompletionTests(unittest.TestCase):
             "JJ_USER": "Test User",
             "JJ_EMAIL": "test@example.com",
         }
-        # The current repository, whose worktrees jjx workspace path labels proj, and another one.
+        # The current repository, registered as proj, and another one.
         self.repo = home / "proj"
         self.other = home / "other"
         for repository, worktrees in ((self.repo, ("a1", "a2")), (self.other, ("b1",))):
@@ -46,9 +47,9 @@ class CompletionTests(unittest.TestCase):
                     check=True,
                     capture_output=True,
                 )
-        registry = self.root / "config" / "worktrees" / "repositories"
+        registry = self.root / "config" / "worktrees" / "repositories.json"
         registry.parent.mkdir(parents=True)
-        _ = registry.write_text("~/proj\n~/other\n")
+        _ = registry.write_text(json.dumps({"repositories": {"proj": {"path": "~/proj"}, "other": {"path": "~/other"}}}))
 
     def fish_candidates(self, commandline: str, *, cwd: Path | None = None) -> set[str]:
         result = subprocess.run(
@@ -142,13 +143,23 @@ class CompletionTests(unittest.TestCase):
         self.assertIn("--dry-run", self.fish_candidates("worktrees close --"))
         self.assertIn("--dry-run", self.fish_candidates("worktrees remove --"))
         self.assertNotIn("--json", self.fish_candidates("worktrees repo list --"))
+        self.assertIn("--names", self.fish_candidates("worktrees repo list --"))
         self.assertNotIn("--dry-run", self.fish_candidates("worktrees repo remove --"))
+        self.assertIn("--name", self.fish_candidates("worktrees repo add --"))
+        self.assertNotIn("--name", self.fish_candidates("worktrees repo remove --"))
+        self.assertIn("--dry-run", self.fish_candidates("worktrees repo migrate --"))
+        self.assertNotIn("--names", self.fish_candidates("worktrees list --json --"))
 
     def test_fish_completes_repo_commands_and_registered_repositories(self) -> None:
-        self.assertEqual(self.fish_candidates("worktrees repo "), {"add", "remove", "list"})
-        self.assertEqual(self.fish_candidates("worktrees repo remove "), {str(self.repo), str(self.other)})
-        self.assertEqual(self.fish_candidates(f"worktrees repo remove {self.repo} "), set())
+        self.assertEqual(self.fish_candidates("worktrees repo "), {"add", "remove", "list", "migrate"})
+        self.assertEqual(self.fish_candidates("worktrees repo remove "), {"proj", "other"})
+        self.assertEqual(self.fish_candidates("worktrees repo remove proj "), set())
         self.assertNotIn("a1", self.fish_candidates("worktrees repo add "))
+        # NAME is the user's own; the folder completes after it.
+        self.assertEqual(self.fish_candidates("worktrees repo add --name "), set())
+        subfolder = self.root / "folder"
+        subfolder.mkdir()
+        self.assertIn("folder/", self.fish_candidates("worktrees repo add --name x ", cwd=self.root))
 
     def test_fish_completes_base_revisions_and_bookmarks(self) -> None:
         for command in (["jj", "git", "init", "."], ["jj", "bookmark", "create", "stack-me", "-r", "@"]):
@@ -168,7 +179,8 @@ class CompletionTests(unittest.TestCase):
             ["new", "open", "rename", "list", "reset", "close", "remove", "repo"],
         )
         self.assertEqual(
-            [line.partition(":")[0] for line in self.zsh_lines("worktrees", "repo", "")], ["add", "remove", "list"]
+            [line.partition(":")[0] for line in self.zsh_lines("worktrees", "repo", "")],
+            ["add", "remove", "list", "migrate"],
         )
 
     def test_zsh_declares_each_subcommands_arguments(self) -> None:
@@ -182,8 +194,10 @@ class CompletionTests(unittest.TestCase):
             (("reset", ""), ["--dry-run[say what reset would do]", "1:worktree:_worktrees_names"]),
             (("close", ""), ["--dry-run[say what close would close]", "1:worktree:_worktrees_names"]),
             (("remove", ""), ["--dry-run[check what remove would delete]", "1:worktree:_worktrees_names"]),
-            (("repo", "add", ""), ["1:repository:_directories"]),
+            (("repo", "add", ""), ["--name[name to register it under]:name:", "1:repository:_directories"]),
             (("repo", "remove", ""), ["1:repository:_worktrees_repositories"]),
+            (("repo", "list", ""), ["--names[print only the names]"]),
+            (("repo", "migrate", ""), ["--dry-run[say what migrate would do]"]),
         ):
             with self.subTest(command=" ".join(words[:-1])):
                 lines = self.zsh_lines("worktrees", *words)
@@ -206,6 +220,23 @@ class CompletionTests(unittest.TestCase):
         )
 
         self.assertEqual(result.stdout.splitlines(), ["a1", "a2", "other/b1", "proj/a1", "proj/a2"])
+
+    def test_zsh_repository_candidates_are_registered_names(self) -> None:
+        script = (
+            "function _arguments { :; }; function _describe { :; }; "
+            "function compadd { shift; print -rl -- ${(P)1}; }; "
+            "typeset -a words; words=(worktrees ''); CURRENT=2; source $1; _worktrees_repositories"
+        )
+        result = subprocess.run(
+            ["zsh", "-f", "-c", script, "completion-test", str(ZSH_COMPLETION)],
+            cwd=self.repo,
+            env=self.env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.stdout.splitlines(), ["proj", "other"])
 
 
 if __name__ == "__main__":

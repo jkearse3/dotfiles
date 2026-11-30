@@ -8,7 +8,7 @@ _worktrees_names() {
 
 _worktrees_repositories() {
   local -a repositories
-  repositories=("${(@f)$(worktrees repo list 2>/dev/null)}")
+  repositories=("${(@f)$(worktrees repo list --names 2>/dev/null)}")
   compadd -a repositories
 }
 
@@ -18,6 +18,7 @@ _worktrees_repo() {
     'add:Register a repository'
     'remove:Unregister a repository'
     'list:Print the registered repositories'
+    'migrate:Convert the old registry and relabel sessions and spaces'
   )
 
   if (( CURRENT == 2 )); then
@@ -32,6 +33,7 @@ _worktrees_repo() {
     add)
       _arguments \
         '(-h --help)'{-h,--help}'[show help]' \
+        '--name[name to register it under]:name:' \
         '1:repository:_directories'
       ;;
     remove)
@@ -41,7 +43,13 @@ _worktrees_repo() {
       ;;
     list)
       _arguments \
-        '(-h --help)'{-h,--help}'[show help]'
+        '(-h --help)'{-h,--help}'[show help]' \
+        '--names[print only the names]'
+      ;;
+    migrate)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '--dry-run[say what migrate would do]'
       ;;
   esac
 }
@@ -64,7 +72,7 @@ _worktrees() {
     'reset:Move a worktree without unsaved work onto a new change on trunk()'
     'close:Close every session or space a worktree is open in'
     "remove:Delete a worktree's folder"
-    'repo:Register, unregister, or list repositories'
+    'repo:Register, unregister, list, or migrate repositories'
   )
 
   if (( CURRENT == 2 )); then

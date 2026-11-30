@@ -48,6 +48,10 @@ class RexDriver(SurfaceDriver):
 
     @override
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+        return self.strict_surfaces_of(worktrees)
+
+    @override
+    def strict_surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
         labels = {worktree.label for worktree in worktrees}
         found: dict[str, list[Surface]] = {}
         for session in _list_of(_rex_json("ls", "--json").get("sessions")):
