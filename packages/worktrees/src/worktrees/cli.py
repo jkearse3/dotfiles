@@ -8,7 +8,8 @@ Its folder keeps jjx's path-based layout under ``~/.worktrees``, is named
 once, at creation, and keeps that name after a rename. Only repositories in
 the registry, ``repositories.json`` (see ``worktrees.registry``), are
 managed: ``new`` registers its repository under its folder name, ``repo add``
-registers one under any name, ``repo remove`` unregisters one, and ``repo
+registers one under any name, ``repo rename`` renames one and relabels its
+worktrees' sessions and spaces, ``repo remove`` unregisters one, and ``repo
 list`` lists them. While only the old plain registry exists, every command
 but ``repo migrate`` refuses; ``repo migrate`` converts it and relabels the
 sessions and spaces still under path-based labels. ``new`` creates a
@@ -126,6 +127,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 match arguments.repo_command:
                     case "add":
                         add_repository(arguments.path, arguments.name, cwd, drivers)
+                    case "rename":
+                        rename_repository(arguments.repository, arguments.new_name, drivers, registered)
                     case "remove":
                         remove_repository(arguments.repository, cwd, drivers, registered)
                     case "list":
@@ -320,7 +323,8 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
 
     repo = commands.add_parser(
-        "repo", help="register, unregister, or list the repositories whose worktrees are managed, or convert the old registry"
+        "repo",
+        help="register, rename, unregister, or list the repositories whose worktrees are managed, or convert the old registry",
     )
     repo_commands = repo.add_subparsers(dest="repo_command", required=True, metavar="COMMAND")
     repo_add_help = "register a repository under a name, so its worktrees are managed"
@@ -344,6 +348,21 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         metavar="NAME",
         help="the name to register it under, one path component that does not start with - "
         + "(default: its main checkout's folder name); a NAME whose folder no longer exists moves to it",
+    )
+    repo_rename_help = f"rename a registered repository and relabel its worktrees' {plural_app_surfaces}"
+    repo_rename = repo_commands.add_parser(
+        "rename",
+        help=repo_rename_help,
+        description=(
+            f"{repo_rename_help[0].upper()}{repo_rename_help[1:]} from OLD/<worktree name> to NEW/<worktree name>, "
+            + "in place. The registry entry keeps its place, its path, and its other fields; no folder moves."
+        ),
+    )
+    _ = repo_rename.add_argument(
+        "repository", metavar="OLD", help="the repository's registered name, as worktrees repo list --names prints it"
+    )
+    _ = repo_rename.add_argument(
+        "new_name", metavar="NEW", help="its new name, one path component that does not start with -"
     )
     repo_remove = repo_commands.add_parser(
         "remove",
@@ -1037,6 +1056,124 @@ def register_repository(
             return moved, f"Moved {name} from {display_path(taken.checkout)} to {display_path(checkout)}"
         added = registry.add(name, checkout)
         return added, f"Registered {display_path(checkout)} as {name}, so its worktrees are managed"
+
+
+def rename_repository(old: str, new: str, drivers: Sequence[SurfaceDriver], registered: Sequence[Repository]) -> None:
+    """Rename REGISTERED repository OLD to NEW, then relabel every surface of its worktrees, in every app in DRIVERS.
+
+    The registry entry keeps its position, path, and other fields; no folder
+    moves. A surface labelled ``OLD/<worktree name>`` is relabelled
+    ``NEW/<worktree name>`` in place, and one already labelled so is left as
+    it is and counted with them. NEW equal to OLD changes nothing.
+
+    Raises WorktreeError, changing nothing, when OLD is not registered, NEW
+    breaks the NAME rule or names another repository, a worktree's new label
+    is longer than one app in DRIVERS accepts, or the worktrees of OLD's
+    existing folder cannot be listed; and SurfaceError, changing nothing,
+    when an app cannot be listed or lists a surface without an ID. Herdr
+    with no window open has no spaces. A repository whose folder is gone has
+    no worktrees, so no app is asked.
+
+    A surface that fails to relabel after the registry changed does not stop
+    the others; the summary is printed, and the WorktreeError raised gives
+    each such surface's command to relabel it by hand. The registry rename
+    stands.
+    """
+    repository = next((repository for repository in registered if repository.name == old), None)
+    if repository is None:
+        raise WorktreeError(f"no repository is registered as {old}; see the registered repositories with: worktrees repo list")
+    if not follows_name_rule(new):
+        raise WorktreeError(f"repository name {new!r} must be one path component that does not start with -")
+    if new == old:
+        print(f"Repository {old} already has that name; nothing to rename")
+        return
+    taken = next((repository for repository in registered if repository.name == new), None)
+    if taken is not None:
+        raise WorktreeError(f"{new} already names the repository {display_path(taken.checkout)}; choose another name")
+
+    worktrees = _repository_worktrees_to_relabel(repository)
+    if len(worktrees) > 0:
+        # A label grows with its worktree's name, so the longest name breaks a limit whenever any does.
+        longest = max(worktrees, key=lambda worktree: len(worktree.name.encode()))
+        breach = label_limit_breach(f"{new}/{longest.name}", drivers)
+        if breach is not None:
+            raise WorktreeError(_repository_name_limit_message(breach, longest))
+
+    # Every app is listed, and its surfaces checked for IDs, before the registry changes, so a refusal changes nothing.
+    relabels, kept = _surfaces_to_relabel(drivers, worktrees, new)
+
+    with editing_registry() as registry:
+        _ = registry.rename(old, new)
+    done, failures = relabel_surfaces(relabels)
+
+    # Listed app by app, so the summary names the apps in DRIVERS order.
+    counted = sorted([*(relabel.entry for relabel in done), *kept], key=lambda entry: list(drivers).index(entry.driver))
+    summary = f"Renamed repository {old} to {new}"
+    if len(counted) > 0:
+        summary += ", with " + _joined(_surface_counts(counted), "and")
+    else:
+        summary += "; no session or space was renamed"
+    print(summary)
+    if len(failures) > 0:
+        _ = sys.stdout.flush()
+        them = "it" if len(failures) == 1 else "them"
+        unrenamed = _joined(_surface_counts([relabel.entry for relabel, _ in failures]), "and")
+        raise WorktreeError(
+            f"{unrenamed} kept a label under {old}/, which no worktree has now; rename {them} by hand:\n"
+            + _hand_relabel_lines(failures)
+        )
+
+
+def _repository_worktrees_to_relabel(repository: Repository) -> list[Worktree]:
+    """Return REPOSITORY's worktrees, none when its folder is gone; raise WorktreeError when its existing folder's cannot be listed."""
+    try:
+        return repository_worktrees(repository)
+    except WorktreeError as error:
+        if not repository.checkout.is_dir():
+            return []
+        raise WorktreeError(
+            f"could not list the worktrees of {repository.name} at {display_path(repository.checkout)}: {error}; nothing changed"
+        ) from None
+
+
+def _surfaces_to_relabel(
+    drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree], new: str
+) -> tuple[list[Relabel], list[OpenSurface]]:
+    """List each of WORKTREES' surfaces to relabel for repository name NEW, and those already labelled for it, app by app in DRIVERS order.
+
+    Raises SurfaceError when an app cannot be listed or lists a surface
+    without an ID. With no worktrees, no app is asked.
+    """
+    relabels: list[Relabel] = []
+    kept: list[OpenSurface] = []
+    if len(worktrees) == 0:
+        return relabels, kept
+    renamed = {worktree.label: Worktree(label=f"{new}/{worktree.name}", path=worktree.path) for worktree in worktrees}
+    for driver in drivers:
+        found = driver.surfaces_of([*worktrees, *renamed.values()])
+        _check_surface_ids(driver, [surface for surfaces in found.values() for surface in surfaces])
+        for label, worktree in renamed.items():
+            relabels.extend(
+                Relabel(entry=OpenSurface(driver=driver, surface=surface), label=worktree.label)
+                for surface in found.get(label, [])
+            )
+            kept.extend(OpenSurface(driver=driver, surface=surface) for surface in found.get(worktree.label, []))
+    return relabels, kept
+
+
+def _repository_name_limit_message(breach: LabelLimitBreach, worktree: Worktree) -> str:
+    """Say that BREACH's label, WORKTREE's under a new repository name, is too long, and how many UTF-8 bytes the name may have.
+
+    When WORKTREE's own name fills the limit, no repository name fits, and
+    the message says to rename the worktree first instead.
+    """
+    room = breach.max_label_bytes - len(f"/{worktree.name}".encode())
+    if room < 1:
+        return (
+            f"{breach}, and /{worktree.name} alone leaves no room for a repository name; "
+            + f"rename the worktree first with: worktrees rename {worktree.label} NEW"
+        )
+    return f"{breach}, so give the repository a name of at most {room} bytes"
 
 
 def remove_repository(

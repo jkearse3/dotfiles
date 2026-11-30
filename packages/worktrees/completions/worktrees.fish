@@ -39,7 +39,7 @@ function __worktrees_repo_command
 end
 
 function __worktrees_needs_repo_path
-    # Whether `repo $argv[1]` is waiting for its PATH or REPOSITORY.
+    # Whether `repo $argv[1]` is waiting for its PATH, REPOSITORY, or OLD.
     set -l tokens (commandline -opc)
     test (count $tokens) -ge 3; and test $tokens[2] = repo; and test $tokens[3] = $argv[1]; or return 1
     # The token after a bare --name is its value, not the PATH.
@@ -78,7 +78,7 @@ complete -c worktrees -n __fish_use_subcommand -a list -d "List the registered r
 complete -c worktrees -n __fish_use_subcommand -a reset -d 'Move a worktree without unsaved work onto a new change on trunk()'
 complete -c worktrees -n __fish_use_subcommand -a close -d 'Close every session or space a worktree is open in'
 complete -c worktrees -n __fish_use_subcommand -a remove -d "Delete a worktree's folder"
-complete -c worktrees -n __fish_use_subcommand -a repo -d 'Register, unregister, list, or migrate repositories'
+complete -c worktrees -n __fish_use_subcommand -a repo -d 'Register, rename, unregister, list, or migrate repositories'
 
 complete -c worktrees -n '__worktrees_command new' -l base -x -a '(__worktrees_revisions)' -d 'Revision to start on'
 
@@ -103,12 +103,15 @@ complete -c worktrees -n '__worktrees_needs_worktree remove' -a '(__worktrees_na
 complete -c worktrees -n '__worktrees_command remove' -l dry-run -d 'Check what remove would delete'
 
 complete -c worktrees -n __worktrees_needs_repo_command -a add -d 'Register a repository'
+complete -c worktrees -n __worktrees_needs_repo_command -a rename -d "Rename a repository and relabel its worktrees' sessions and spaces"
 complete -c worktrees -n __worktrees_needs_repo_command -a remove -d 'Unregister a repository'
 complete -c worktrees -n __worktrees_needs_repo_command -a list -d 'Print the registered repositories'
 complete -c worktrees -n __worktrees_needs_repo_command -a migrate -d 'Convert the old registry and relabel sessions and spaces'
 complete -c worktrees -n '__worktrees_needs_repo_path add' -x -a '(__fish_complete_directories)'
 # NAME is a name of the user's choosing.
 complete -c worktrees -n '__worktrees_repo_command add' -l name -x -d 'Name to register it under'
+# Only OLD completes; NEW is a name of the user's choosing.
+complete -c worktrees -n '__worktrees_needs_repo_path rename' -x -a '(worktrees repo list --names 2>/dev/null)' -d Repository
 complete -c worktrees -n '__worktrees_needs_repo_path remove' -x -a '(worktrees repo list --names 2>/dev/null)' -d Repository
 complete -c worktrees -n '__worktrees_repo_command list' -l names -d 'Print only the names'
 complete -c worktrees -n '__worktrees_repo_command migrate' -l dry-run -d 'Say what migrate would do'

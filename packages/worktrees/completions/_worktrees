@@ -16,6 +16,7 @@ _worktrees_repo() {
   local -a commands
   commands=(
     'add:Register a repository'
+    "rename:Rename a repository and relabel its worktrees' sessions and spaces"
     'remove:Unregister a repository'
     'list:Print the registered repositories'
     'migrate:Convert the old registry and relabel sessions and spaces'
@@ -35,6 +36,12 @@ _worktrees_repo() {
         '(-h --help)'{-h,--help}'[show help]' \
         '--name[name to register it under]:name:' \
         '1:repository:_directories'
+      ;;
+    rename)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '1:repository:_worktrees_repositories' \
+        '2:new name:'
       ;;
     remove)
       _arguments \
@@ -72,7 +79,7 @@ _worktrees() {
     'reset:Move a worktree without unsaved work onto a new change on trunk()'
     'close:Close every session or space a worktree is open in'
     "remove:Delete a worktree's folder"
-    'repo:Register, unregister, list, or migrate repositories'
+    'repo:Register, rename, unregister, list, or migrate repositories'
   )
 
   if (( CURRENT == 2 )); then

@@ -19,10 +19,10 @@ repeated in any object, a malformed entry, a name breaking the rule, or two
 entries naming the same folder once ``~`` is expanded and symlinks resolve.
 An entry whose folder no longer exists still loads.
 
-``worktrees repo add`` and ``worktrees repo remove`` edit it, holding an
-exclusive lock on a sidecar file beside it, keeping entry order, unknown
-top-level keys, and unknown entry fields, and replacing it at once through any
-symlink. It can be edited by hand.
+``worktrees repo add``, ``worktrees repo rename``, and ``worktrees repo
+remove`` edit it, holding an exclusive lock on a sidecar file beside it,
+keeping entry order, unknown top-level keys, and unknown entry fields, and
+replacing it at once through any symlink. It can be edited by hand.
 
 Before names, the registry was the plain file
 ``$XDG_CONFIG_HOME/worktrees/repositories``, one main checkout per line. It is
@@ -129,6 +129,26 @@ class RegistryEdit:
         self._repositories = [moved if repository.name == name else repository for repository in self._repositories]
         self.is_changed = True
         return moved
+
+    def rename(self, name: str, new_name: str) -> Repository:
+        """Register repository NAME as NEW_NAME instead, keeping its position, path, and other fields, and return it."""
+        if not follows_name_rule(new_name):
+            raise RegistryError(f"repository name {new_name!r} must be one path component that does not start with -")
+        if any(repository.name == new_name for repository in self._repositories):
+            raise RegistryError(f"a repository is already registered as {new_name}")
+        existing = next((repository for repository in self._repositories if repository.name == name), None)
+        if existing is None:
+            raise RegistryError(f"no repository is registered as {name}")
+
+        # The entries are rebuilt in order, since a dict cannot rename a key in place.
+        entries = self._entries()
+        renamed_entries = {new_name if key == name else key: entry for key, entry in entries.items()}
+        entries.clear()
+        entries.update(renamed_entries)
+        renamed = Repository(name=new_name, checkout=existing.checkout)
+        self._repositories = [renamed if repository.name == name else repository for repository in self._repositories]
+        self.is_changed = True
+        return renamed
 
     def remove(self, name: str) -> None:
         """Unregister repository NAME."""

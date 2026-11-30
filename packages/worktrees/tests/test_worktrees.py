@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast, final, override
 
@@ -2114,6 +2115,240 @@ class WorktreesTests(unittest.TestCase):
         self.assertEqual(result.stdout, "Nothing to migrate\n")
         self.assertFalse(self.registry().exists())
         self.assertEqual(self.rex_calls(), [])
+
+    # repo rename
+
+    def relabel_calls(self) -> list[object]:
+        """Return the last command's calls that relabel a Rex session or a Herdr space."""
+        rex = [call for call in self.rex_calls() if call[:2] == ["session", "rename"]]
+        herdr = [action for action in self.herdr_actions() if action[0] == "space.rename"]
+        return [*rex, *herdr]
+
+    def test_repo_rename_relabels_every_session_and_space_and_keeps_the_entry(self) -> None:
+        _ = self.run_ok("new", "a1")
+        _ = self.run_ok("open", "a1", "--app", "rex", "--app", "herdr")
+        _ = self.run_ok("new", "a2")
+        _ = self.run_ok("open", "a2", "--app", "rex")
+        self.set_rex(
+            sessions=[
+                *self.sessions(),
+                {"session_id": "session:dup", "label": "repo/a1"},
+                {"session_id": "session:kept", "label": "m/a2"},
+                {"session_id": "session:noworktree", "label": "repo/other"},
+            ],
+            clients=[LOCAL_APP],
+        )
+        remote = herdr_space("spcremote", "repo/a1", str(self.worktree), machine="vps")
+        self.set_herdr(spaces=[*self.herdr_spaces(), remote])
+        space_id = str(self.herdr_spaces()[1]["id"])
+        self.write_registry(
+            json.dumps(
+                {
+                    "top": 1,
+                    "repositories": {
+                        "first": {"path": "~/first"},
+                        "repo": {"path": str(self.repo), "color": "red"},
+                        "last": {"path": "~/last"},
+                    },
+                }
+            )
+        )
+        git_worktrees = self.git_worktrees()
+        paths = [row["path"] for row in self.ls_json()]
+
+        result = self.run_ok("repo", "rename", "repo", "m")
+
+        self.assertEqual(result.stdout, "Renamed repository repo to m, with 4 Rex sessions and 1 Herdr space\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            json.loads(self.registry().read_text()),
+            {
+                "top": 1,
+                "repositories": {
+                    "first": {"path": "~/first"},
+                    "m": {"path": str(self.repo), "color": "red"},
+                    "last": {"path": "~/last"},
+                },
+            },
+        )
+        self.assertEqual(list(self.registry_entries()), ["first", "m", "last"])
+        self.assertEqual(
+            [session["label"] for session in self.sessions()],
+            ["dotfiles", "m/a1", "m/a2", "m/a1", "m/a2", "repo/other"],
+        )
+        self.assertNotIn(["session", "rename", "session:kept", "m/a2"], self.rex_calls())
+        self.assertEqual(
+            [(space["id"], space["name"]) for space in self.herdr_spaces()],
+            [("spcmine", "dotfiles"), (space_id, "m/a1"), ("spcremote", "repo/a1")],
+        )
+        self.assertEqual([(row["label"], row["path"]) for row in self.ls_json()], [("m/a1", paths[0]), ("m/a2", paths[1])])
+        self.assertEqual(self.git_worktrees(), git_worktrees)
+
+    def test_repo_rename_without_a_herdr_window_relabels_rex_alone(self) -> None:
+        self.new_worktree()
+
+        result = self.run_ok("repo", "rename", "repo", "m", HERDR_STUB_NO_WINDOW="1")
+
+        self.assertEqual(result.stdout, "Renamed repository repo to m, with 1 Rex session\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual([session["label"] for session in self.sessions()], ["dotfiles", "m/a1"])
+
+    def test_repo_rename_refuses_and_changes_nothing(self) -> None:
+        self.new_worktree()
+        _ = self.run_ok("open", "a1", "--app", "herdr")
+        other = self.init_repository(self.root / "other")
+        _ = self.run_ok("repo", "add", cwd=other)
+        registry = self.registry().read_text()
+        sessions = self.sessions()
+        spaces = self.herdr_spaces()
+        long_name = "n" * 126  # n.../a1 is 129 bytes
+
+        cases: list[tuple[str, Callable[[], subprocess.CompletedProcess[str]], str]] = [
+            (
+                "OLD not registered",
+                lambda: self.run_cli("repo", "rename", "nope", "m"),
+                "no repository is registered as nope; see the registered repositories with: worktrees repo list",
+            ),
+            (
+                "NEW with a slash",
+                lambda: self.run_cli("repo", "rename", "repo", "a/b"),
+                "repository name 'a/b' must be one path component that does not start with -",
+            ),
+            (
+                "NEW starting with -",
+                lambda: self.run_cli("repo", "rename", "repo", "--", "-x"),
+                "repository name '-x' must be one path component that does not start with -",
+            ),
+            (
+                "NEW taken",
+                lambda: self.run_cli("repo", "rename", "repo", "other"),
+                f"other already names the repository {other}; choose another name",
+            ),
+            (
+                "label too long",
+                lambda: self.run_cli("repo", "rename", "repo", long_name),
+                f"{long_name}/a1 is 129 bytes; Rex session labels hold at most 128, "
+                + "so give the repository a name of at most 125 bytes",
+            ),
+            (
+                "Rex down",
+                lambda: self.run_cli("repo", "rename", "repo", "m", REX_STUB_DOWN="1"),
+                "could not connect to the Rex server",
+            ),
+            (
+                "Herdr failing",
+                lambda: self.run_cli("repo", "rename", "repo", "m", HERDR_STUB_BROKEN="1"),
+                "herdr-app ls failed: the window did not answer",
+            ),
+        ]
+        for case, run, message in cases:
+            with self.subTest(case=case):
+                result = run()
+
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(self.relabel_calls(), [])
+                self.assertEqual(self.registry().read_text(), registry)
+
+        for blank in ("repo/a1", "m/a1"):
+            with self.subTest(blank=blank):
+                self.set_rex(sessions=[*sessions, {"session_id": "", "label": blank}], clients=[LOCAL_APP])
+
+                result = self.run_cli("repo", "rename", "repo", "m")
+
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"Rex listed a session {blank} without an ID", result.stderr)
+                self.assertEqual(self.relabel_calls(), [])
+                self.assertEqual(self.registry().read_text(), registry)
+        self.set_rex(sessions=sessions, clients=[LOCAL_APP])
+
+        # A folder that exists but holds no jj repository may still have worktrees whose labels would go stale.
+        jj_store = self.repo / ".jj"
+        hidden_store = self.root / "hidden-jj"
+        _ = jj_store.rename(hidden_store)
+        try:
+            unlistable = self.run_cli("repo", "rename", "repo", "m")
+        finally:
+            _ = hidden_store.rename(jj_store)
+        self.assertEqual(unlistable.returncode, 1, unlistable.stdout)
+        self.assertIn(
+            f"could not list the worktrees of repo at {self.repo}: it is not a jj repository; nothing changed",
+            unlistable.stderr,
+        )
+        self.assertEqual(self.relabel_calls(), [])
+        self.assertEqual(self.registry().read_text(), registry)
+        self.assertEqual(self.sessions(), sessions)
+        self.assertEqual(self.herdr_spaces(), spaces)
+
+        # A worktree whose own name fills the limit leaves room for no repository name.
+        full_name = "n" * 127
+        _ = self.add_outside_worktree(full_name)
+        no_room = self.run_cli("repo", "rename", "repo", "m")
+        self.assertEqual(no_room.returncode, 1, no_room.stdout)
+        self.assertIn(
+            f"m/{full_name} is 129 bytes; Rex session labels hold at most 128, and /{full_name} alone leaves no room "
+            + f"for a repository name; rename the worktree first with: worktrees rename repo/{full_name} NEW",
+            no_room.stderr,
+        )
+        self.assertEqual(self.registry().read_text(), registry)
+        self.assertEqual(self.sessions(), sessions)
+        self.assertEqual(self.herdr_spaces(), spaces)
+
+    def test_repo_rename_to_its_own_name_changes_nothing(self) -> None:
+        self.new_worktree()
+        registry = self.registry().read_text()
+
+        result = self.run_ok("repo", "rename", "repo", "repo")
+
+        self.assertEqual(result.stdout, "Repository repo already has that name; nothing to rename\n")
+        self.assertEqual(self.rex_calls(), [])
+        self.assertEqual(self.herdr_calls(), [])
+        self.assertEqual(self.registry().read_text(), registry)
+
+    def test_repo_rename_of_a_repository_whose_folder_is_gone_renames_its_entry_alone(self) -> None:
+        gone = self.root / "gone"
+        self.write_registry(json.dumps({"repositories": {"gone": {"path": str(gone)}}}))
+
+        result = self.run_ok("repo", "rename", "gone", "g", REX_STUB_DOWN="1", HERDR_STUB_BROKEN="1")
+
+        self.assertEqual(result.stdout, "Renamed repository gone to g; no session or space was renamed\n")
+        self.assertEqual(self.registry_entries(), {"g": {"path": str(gone)}})
+        self.assertEqual(self.rex_calls(), [])
+        self.assertEqual(self.herdr_calls(), [])
+
+    def test_repo_rename_reports_a_space_that_kept_its_label_with_the_command_that_renames_it(self) -> None:
+        space_id = self.new_herdr_worktree()
+        _ = self.run_ok("open", "a1", "--app", "rex")
+
+        result = self.run_cli("repo", "rename", "repo", "m", HERDR_STUB_FAIL_RENAME="1")
+
+        command = shlex.join(["herdr-app", "do", "space.rename", json.dumps({"id": space_id, "name": "m/a1"})])
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, "Renamed repository repo to m, with 1 Rex session\n")
+        self.assertIn(
+            "1 Herdr space kept a label under repo/, which no worktree has now; rename it by hand:\n"
+            + f"- Herdr space {space_id}: herdr-app do space.rename failed: the space is busy\n"
+            + f"  rename it with: {command}",
+            result.stderr,
+        )
+        self.assertEqual(self.registry_entries(), {"m": {"path": str(self.repo)}})
+        self.assertEqual([session["label"] for session in self.sessions()], ["dotfiles", "m/a1"])
+
+    def test_repo_rename_help_describes_relabelling(self) -> None:
+        def help_of(*command: str) -> str:
+            return " ".join(self.run_ok(*command, "--help", COLUMNS="1000").stdout.split())
+
+        rename = help_of("repo", "rename")
+
+        self.assertIn(
+            "Rename a registered repository and relabel its worktrees' Rex sessions and Herdr spaces "
+            + "from OLD/<worktree name> to NEW/<worktree name>, in place. "
+            + "The registry entry keeps its place, its path, and its other fields; no folder moves.",
+            rename,
+        )
+        self.assertIn("OLD the repository's registered name, as worktrees repo list --names prints it", rename)
+        self.assertIn("NEW its new name, one path component that does not start with -", rename)
+        self.assertIn("rename a registered repository and relabel", help_of("repo"))
 
 
 if __name__ == "__main__":

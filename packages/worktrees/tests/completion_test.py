@@ -151,9 +151,11 @@ class CompletionTests(unittest.TestCase):
         self.assertNotIn("--names", self.fish_candidates("worktrees list --json --"))
 
     def test_fish_completes_repo_commands_and_registered_repositories(self) -> None:
-        self.assertEqual(self.fish_candidates("worktrees repo "), {"add", "remove", "list", "migrate"})
-        self.assertEqual(self.fish_candidates("worktrees repo remove "), {"proj", "other"})
-        self.assertEqual(self.fish_candidates("worktrees repo remove proj "), set())
+        self.assertEqual(self.fish_candidates("worktrees repo "), {"add", "rename", "remove", "list", "migrate"})
+        for command in ("rename", "remove"):
+            with self.subTest(command=command):
+                self.assertEqual(self.fish_candidates(f"worktrees repo {command} "), {"proj", "other"})
+                self.assertEqual(self.fish_candidates(f"worktrees repo {command} proj "), set())
         self.assertNotIn("a1", self.fish_candidates("worktrees repo add "))
         # NAME is the user's own; the folder completes after it.
         self.assertEqual(self.fish_candidates("worktrees repo add --name "), set())
@@ -180,7 +182,7 @@ class CompletionTests(unittest.TestCase):
         )
         self.assertEqual(
             [line.partition(":")[0] for line in self.zsh_lines("worktrees", "repo", "")],
-            ["add", "remove", "list", "migrate"],
+            ["add", "rename", "remove", "list", "migrate"],
         )
 
     def test_zsh_declares_each_subcommands_arguments(self) -> None:
@@ -195,6 +197,7 @@ class CompletionTests(unittest.TestCase):
             (("close", ""), ["--dry-run[say what close would close]", "1:worktree:_worktrees_names"]),
             (("remove", ""), ["--dry-run[check what remove would delete]", "1:worktree:_worktrees_names"]),
             (("repo", "add", ""), ["--name[name to register it under]:name:", "1:repository:_directories"]),
+            (("repo", "rename", ""), ["1:repository:_worktrees_repositories", "2:new name:"]),
             (("repo", "remove", ""), ["1:repository:_worktrees_repositories"]),
             (("repo", "list", ""), ["--names[print only the names]"]),
             (("repo", "migrate", ""), ["--dry-run[say what migrate would do]"]),
