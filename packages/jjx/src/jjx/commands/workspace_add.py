@@ -10,7 +10,10 @@ rejected, and a new workspace without its own Git worktree is an error.
 When the arguments give ``--name`` but no destination, the workspace is created
 at ``~/.worktrees/<repository>/<name>``; see ``default_destination``.
 ``jjx workspace path`` prints that destination, or the folder holding it, so
-other tools follow this rule instead of repeating it.
+other tools follow this rule instead of repeating it. A workspace keeps its
+folder when ``jj workspace rename`` renames it, so that folder can hold a
+workspace with another name; creating a workspace there fails, naming the
+workspace that holds the folder.
 """
 
 from __future__ import annotations
@@ -91,6 +94,11 @@ leading '/' when it lies outside the home directory, such as _/srv/app. The
 primary checkout is the same from any of its workspaces. With neither --name
 nor DESTINATION, jj reports the missing destination.
 
+If that folder exists and is not empty, the command fails before creating
+anything. The error names the workspace that holds the folder, such as one
+'jj workspace rename' renamed, which keeps its folder, or says that none of the
+repository's workspaces does. An existing empty folder is used.
+
 Run from inside the repository; -R/--repository is not supported. See
 'jj workspace add --help' for the accepted arguments.
 """
@@ -116,7 +124,8 @@ def add(arguments: Sequence[str]) -> Path:
 
     When ARGUMENTS give ``--name`` but no destination, the destination is
     ``default_destination``'s, and its missing parent folders are created
-    before ``jj workspace add`` runs.
+    before ``jj workspace add`` runs. Raises WorkspaceAddError, before
+    creating anything, when that destination is a folder that is not empty.
     """
     _reject_repository_option(arguments)
     _reject_no_colocate(arguments)
@@ -127,6 +136,7 @@ def add(arguments: Sequence[str]) -> Path:
             destination = default_destination(destination_arguments.name)
         except WorkspaceNameError as error:
             raise WorkspaceAddError(f"{error}; give a destination") from error
+        _reject_occupied_destination(destination)
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:
@@ -300,6 +310,49 @@ def _options(arguments: Sequence[str]) -> list[str]:
     """Return ARGUMENTS before any ``--``, after which nothing is an option."""
     arguments = list(arguments)
     return arguments[: arguments.index("--")] if "--" in arguments else arguments
+
+
+def _reject_occupied_destination(destination: Path) -> None:
+    """Raise WorkspaceAddError when DESTINATION is a folder that is not empty.
+
+    ``jj workspace add`` refuses such a folder too, but without saying what is
+    in it. The usual occupant is a workspace ``jj workspace rename`` renamed,
+    which keeps its folder, so the error names the workspace whose root
+    DESTINATION is, or says no workspace of the repository has it. A missing
+    or empty folder passes, and so does anything else at DESTINATION, which
+    ``jj workspace add`` reports itself.
+    """
+    try:
+        is_empty = next(destination.iterdir(), None) is None
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    except OSError as error:
+        raise WorkspaceAddError(f"could not read {destination}: {error}") from error
+    if is_empty:
+        return
+
+    holder = _workspace_with_root(destination)
+    if holder is not None:
+        raise WorkspaceAddError(f"{destination} holds workspace {holder}; choose another name")
+    raise WorkspaceAddError(
+        f"{destination} is not empty and holds no workspace of this repository; "
+        "choose another name or remove the folder"
+    )
+
+
+def _workspace_with_root(folder: Path) -> str | None:
+    """Return the name of the repository's workspace whose root is FOLDER, or None.
+
+    jj reports roots with symlinks resolved, so both sides are compared
+    resolved; a workspace jj records no root for never matches.
+    """
+    output = os.fsdecode(_jj("workspace", "list", "-T", 'name ++ "\\0" ++ if(root, root) ++ "\\0"'))
+    fields = output.split("\0")
+    target = os.path.realpath(folder)
+    for name, root in zip(fields[0:-1:2], fields[1::2]):
+        if root != "" and os.path.realpath(root) == target:
+            return name
+    return None
 
 
 def _workspace_names() -> set[str]:

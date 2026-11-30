@@ -405,7 +405,7 @@ class AppHostTests(unittest.TestCase):
         self.add_feature()
         result = self.run_cli("add", "feature")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("already exists", result.stderr)
+        self.assertIn("holds workspace feature; choose another name", result.stderr)
         self.assertEqual(self.calls(), ["herdr-app ls"])
         self.assertEqual(self.workspace_names(), ["default", "feature"])
 

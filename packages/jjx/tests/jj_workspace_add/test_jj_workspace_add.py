@@ -370,9 +370,37 @@ class DefaultDestinationTests(unittest.TestCase):
         _ = (existing / "file").write_text("occupied\n")
         result = self.workspace_add("--name", "feature", cwd=primary)
         self.assertEqual(result.returncode, 1)
-        self.assertIn(b"jj workspace add failed", result.stderr)
+        self.assertIn(
+            os.fsencode(existing) + b" is not empty and holds no workspace of this repository; "
+            + b"choose another name or remove the folder",
+            result.stderr,
+        )
+        self.assertNotIn(b"jj workspace add failed", result.stderr)
         self.assertEqual(self.workspace_names(primary), ["default"])
         self.assertEqual(sorted(path.name for path in existing.iterdir()), ["file"])
+
+    def test_destination_a_renamed_workspace_kept_names_that_workspace(self) -> None:
+        primary = self.repository(self.home / "app")
+        kept = self.home / ".worktrees" / "app" / "feature"
+        self.assert_created(self.workspace_add("--name", "feature", cwd=primary), kept)
+        _ = run("jj", "workspace", "rename", "renamed", cwd=kept, env=self.env)
+
+        # HOME is a symlink, so the destination and jj's resolved root differ in spelling.
+        result = self.workspace_add("--name", "feature", cwd=primary)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(os.fsencode(kept) + b" holds workspace renamed; choose another name", result.stderr)
+        self.assertEqual(self.workspace_names(primary), ["default", "renamed"])
+
+    def test_existing_empty_destination_is_used(self) -> None:
+        primary = self.repository(self.home / "app")
+        empty = self.home / ".worktrees" / "app" / "feature"
+        empty.mkdir(parents=True)
+
+        result = self.workspace_add("--name", "feature", cwd=primary)
+
+        self.assert_created(result, empty)
+        self.assertEqual(self.workspace_names(primary), ["default", "feature"])
 
     def test_without_name_or_destination_keeps_jj_error(self) -> None:
         primary = self.repository(self.home / "app")

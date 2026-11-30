@@ -53,8 +53,11 @@ primary checkout's path relative to the home directory, such as `dotfiles` for
 `~/dotfiles`; a primary checkout outside the home directory uses `_/` followed
 by its absolute path without the leading `/`, such as
 `~/.worktrees/_/srv/app/feature`. The location is the same when the command runs
-in one of the repository's other workspaces. A given destination is used as is,
-as `jj workspace add` uses it.
+in one of the repository's other workspaces. If that folder exists and is not
+empty, it fails before creating anything, naming the workspace that holds the
+folder, such as one `jj workspace rename` renamed, which keeps its folder, or
+saying that none of the repository's workspaces does; an existing empty folder
+is used. A given destination is used as is, as `jj workspace add` uses it.
 
 `jjx workspace path NAME` prints that location for `NAME` without creating
 anything, and `jjx workspace path` prints the repository's
