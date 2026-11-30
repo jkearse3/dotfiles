@@ -11,7 +11,8 @@ own noun, such as ``session`` or ``space``.
 Each driver decides which of its surfaces belong to a worktree, from the
 worktree's label (``REPO/NAME``) or its path, and touches no surface the
 commands do not name, so surfaces for work outside any worktree are left
-alone.
+alone. Renaming a worktree renames its surfaces in place through the
+driver, so they keep belonging to it.
 """
 
 from __future__ import annotations
@@ -79,6 +80,14 @@ class SurfaceDriver(Protocol):
 
     def close(self, surface: Surface) -> None:
         """Close SURFACE and end every program running in it."""
+        ...
+
+    def rename(self, surface: Surface, label: str) -> None:
+        """Give SURFACE the label LABEL in place, keeping its ID, terminals, and the programs running in them."""
+        ...
+
+    def rename_command(self, surface: Surface, label: str) -> str:
+        """Return the shell command that does what ``rename(SURFACE, LABEL)`` does, for someone to run by hand."""
         ...
 
 

@@ -94,13 +94,14 @@ class CompletionTests(unittest.TestCase):
 
     def test_fish_completes_subcommands(self) -> None:
         self.assertEqual(
-            self.fish_candidates("worktrees "), {"new", "open", "list", "reset", "close", "remove", "repo"}
+            self.fish_candidates("worktrees "), {"new", "open", "rename", "list", "reset", "close", "remove", "repo"}
         )
 
     def test_fish_completes_bare_names_and_labels_inside_a_repository(self) -> None:
         expected = {"a1", "a2", "proj/a1", "proj/a2", "other/b1"}
 
         self.assertEqual(self.fish_candidates("worktrees open "), expected)
+        self.assertEqual(self.fish_candidates("worktrees rename "), expected)
         self.assertEqual(self.fish_candidates("worktrees reset --dry-run "), expected)
         self.assertEqual(self.fish_candidates("worktrees close "), expected)
         self.assertEqual(self.fish_candidates("worktrees remove "), expected)
@@ -122,6 +123,8 @@ class CompletionTests(unittest.TestCase):
 
     def test_fish_stops_completing_worktrees_once_one_is_given(self) -> None:
         self.assertNotIn("a2", self.fish_candidates("worktrees open a1 "))
+        # NEW is the user's own name, so rename offers nothing for it.
+        self.assertEqual(self.fish_candidates("worktrees rename a1 "), set())
         self.assertNotIn("a2", self.fish_candidates("worktrees reset a1 "))
         self.assertNotIn("a2", self.fish_candidates("worktrees close a1 "))
         self.assertNotIn("a2", self.fish_candidates("worktrees remove a1 "))
@@ -161,7 +164,8 @@ class CompletionTests(unittest.TestCase):
         lines = self.zsh_lines("worktrees", "")
 
         self.assertEqual(
-            [line.partition(":")[0] for line in lines], ["new", "open", "list", "reset", "close", "remove", "repo"]
+            [line.partition(":")[0] for line in lines],
+            ["new", "open", "rename", "list", "reset", "close", "remove", "repo"],
         )
         self.assertEqual(
             [line.partition(":")[0] for line in self.zsh_lines("worktrees", "repo", "")], ["add", "remove", "list"]
@@ -173,6 +177,7 @@ class CompletionTests(unittest.TestCase):
             (("open", ""), ["*--app[show it in this terminal app]:app:(rex herdr)"]),
             (("close", ""), ["*--app[close only this terminal app's sessions or spaces]:app:(rex herdr)"]),
             (("open", ""), ["1:worktree:_worktrees_names"]),
+            (("rename", ""), ["1:worktree:_worktrees_names", "2:new name:"]),
             (("list", ""), ["(--names)--json[print a JSON array]", "(--json)--names[print only WORKTREE arguments]"]),
             (("reset", ""), ["--dry-run[say what reset would do]", "1:worktree:_worktrees_names"]),
             (("close", ""), ["--dry-run[say what close would close]", "1:worktree:_worktrees_names"]),

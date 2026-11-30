@@ -59,6 +59,7 @@ _worktrees() {
   commands=(
     'new:Create a worktree in the current repository'
     "open:Show a worktree's session or space, creating it if needed"
+    'rename:Rename a worktree and its sessions and spaces'
     "list:List the registered repositories' worktrees"
     'reset:Move a worktree without unsaved work onto a new change on trunk()'
     'close:Close every session or space a worktree is open in'
@@ -88,6 +89,12 @@ _worktrees() {
         '(-h --help)'{-h,--help}'[show help]' \
         '*--app[show it in this terminal app]:app:(rex herdr)' \
         '1:worktree:_worktrees_names'
+      ;;
+    rename)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '1:worktree:_worktrees_names' \
+        '2:new name:'
       ;;
     list)
       _arguments \

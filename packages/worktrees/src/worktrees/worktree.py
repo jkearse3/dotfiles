@@ -5,8 +5,10 @@ wherever its folder is. ``new`` creates one with ``jjx workspace add --name
 NAME``, which puts it at ``~/.worktrees/REPO/NAME``. jjx owns how REPO
 derives from the repository's main checkout, and ``jjx workspace path``
 reports it, so this module never repeats that rule. ``REPO/NAME``, NAME being
-the jj workspace name, is the worktree's label. Nothing is stored about a
-worktree beyond the checkout itself: its state is read from jj each time.
+the jj workspace name, is the worktree's label. The folder is named once, at
+creation: ``rename`` changes only the jj workspace name, so a renamed
+worktree's folder keeps its old name. Nothing is stored about a worktree
+beyond the checkout itself: its state is read from jj each time.
 """
 
 from __future__ import annotations
@@ -37,6 +39,16 @@ class Worktree:
 
     label: str
     path: Path
+
+    @property
+    def name(self) -> str:
+        """NAME, the jj workspace name; REPO may itself hold slashes, NAME never does."""
+        return self.label.rsplit("/", 1)[1]
+
+    @property
+    def repository_label(self) -> str:
+        """REPO, as ``jjx workspace path`` reports it for the worktree's repository."""
+        return self.label.rsplit("/", 1)[0]
 
 
 def worktrees_root() -> Path:
@@ -253,6 +265,27 @@ def create_worktree(name: str, base: str, cwd: Path, repository: Repository) -> 
     """
     check_worktree_name(name)
     label = f"{repository.label}/{name}"
+    check_name_unused(name, cwd, repository)
+
+    # The = form keeps a BASE that starts with - from parsing as an option. jjx
+    # runs in CWD so a BASE such as @ means the caller's workspace's revision.
+    # Its stdout, the new root with symlinks resolved, is not needed: the label
+    # already names where it goes.
+    command = ["jjx", "workspace", "add", "--name", name, f"--revision={base}"]
+    result = _run(command, cwd=cwd, stderr=None)
+    if result.returncode != 0:
+        raise WorktreeError("jjx workspace add failed; see its output above")
+    return Worktree(label=label, path=worktrees_root() / label)
+
+
+def check_name_unused(name: str, cwd: Path, repository: Repository) -> None:
+    """Raise WorktreeError when a workspace of REPOSITORY, which CWD is in, already has NAME.
+
+    The workspace may be anywhere: the main checkout, a worktree, or a
+    workspace jj still records whose folder is gone, for which the error
+    gives the commands that clear it.
+    """
+    label = f"{repository.label}/{name}"
     for workspace, root in _workspaces(cwd):
         if workspace != name:
             continue
@@ -266,15 +299,16 @@ def create_worktree(name: str, base: str, cwd: Path, repository: Repository) -> 
             + f"to create it again, first run: {_forget_workspace_command(name, repository.checkout)}"
         )
 
-    # The = form keeps a BASE that starts with - from parsing as an option. jjx
-    # runs in CWD so a BASE such as @ means the caller's workspace's revision.
-    # Its stdout, the new root with symlinks resolved, is not needed: the label
-    # already names where it goes.
-    command = ["jjx", "workspace", "add", "--name", name, f"--revision={base}"]
-    result = _run(command, cwd=cwd, stderr=None)
-    if result.returncode != 0:
-        raise WorktreeError("jjx workspace add failed; see its output above")
-    return Worktree(label=label, path=worktrees_root() / label)
+
+def rename_workspace(worktree: Worktree, name: str) -> Worktree:
+    """Rename WORKTREE's jj workspace NAME and return the worktree under its new label.
+
+    jj changes only the name it records: the folder, its working copy, and
+    the Git worktree backing it stay as they are. Raises WorktreeError with
+    jj's message when jj refuses, such as for a name another workspace has.
+    """
+    _ = _jj(worktree, "workspace", "rename", name)
+    return Worktree(label=f"{worktree.repository_label}/{name}", path=worktree.path)
 
 
 def _forget_workspace_command(name: str, checkout: Path) -> str:

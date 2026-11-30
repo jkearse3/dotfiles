@@ -59,6 +59,7 @@ complete -c worktrees -f
 complete -c worktrees -s h -l help -d 'Show help'
 complete -c worktrees -n __fish_use_subcommand -a new -d 'Create a worktree in the current repository'
 complete -c worktrees -n __fish_use_subcommand -a open -d "Show a worktree's session or space, creating it if needed"
+complete -c worktrees -n __fish_use_subcommand -a rename -d 'Rename a worktree and its sessions and spaces'
 complete -c worktrees -n __fish_use_subcommand -a list -d "List the registered repositories' worktrees"
 complete -c worktrees -n __fish_use_subcommand -a reset -d 'Move a worktree without unsaved work onto a new change on trunk()'
 complete -c worktrees -n __fish_use_subcommand -a close -d 'Close every session or space a worktree is open in'
@@ -71,6 +72,9 @@ complete -c worktrees -n '__worktrees_command new' -l base -x -a '(__worktrees_r
 complete -c worktrees -n '__worktrees_command open close' -l app -x -a 'rex herdr' -d 'Terminal app to act in'
 
 complete -c worktrees -n '__worktrees_needs_worktree open' -a '(__worktrees_names)' -d Worktree
+
+# Only OLD completes; NEW is a name of the user's choosing.
+complete -c worktrees -n '__worktrees_needs_worktree rename' -a '(__worktrees_names)' -d Worktree
 
 complete -c worktrees -n '__worktrees_command list; and not __fish_seen_argument -l names' -l json -d 'Print a JSON array'
 complete -c worktrees -n '__worktrees_command list; and not __fish_seen_argument -l json' -l names -d 'Print only WORKTREE arguments'

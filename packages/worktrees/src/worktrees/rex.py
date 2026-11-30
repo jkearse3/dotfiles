@@ -3,13 +3,15 @@
 It drives the Rex server through the ``rex`` command on PATH. Sessions carry
 no metadata but their label, so a session belongs to a worktree only by
 having exactly the worktree's label. Labels are not unique: every session
-with the label belongs to the worktree.
+with the label belongs to the worktree. Renaming a worktree relabels its
+sessions with ``rex session rename``.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 from collections.abc import Sequence
 from typing import cast, override
@@ -101,6 +103,19 @@ class RexDriver(SurfaceDriver):
     @override
     def close(self, surface: Surface) -> None:
         _ = _rex("kill", surface.id)
+
+    @override
+    def rename(self, surface: Surface, label: str) -> None:
+        _ = _rex(*_rename_arguments(surface, label))
+
+    @override
+    def rename_command(self, surface: Surface, label: str) -> str:
+        return shlex.join(["rex", *_rename_arguments(surface, label)])
+
+
+def _rename_arguments(surface: Surface, label: str) -> list[str]:
+    """Return the rex arguments that relabel SURFACE's session LABEL."""
+    return ["session", "rename", surface.id, label]
 
 
 def _session_view(surface: Surface) -> dict[str, object]:

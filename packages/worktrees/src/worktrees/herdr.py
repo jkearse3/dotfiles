@@ -6,7 +6,8 @@ to a worktree only by having exactly the worktree's label as its name, so a
 space the user opened in the worktree's folder, or renamed, is left alone.
 Names are not unique: every space with the label belongs to the worktree.
 Spaces on other machines never belong to one, since their folders are not
-this machine's worktrees.
+this machine's worktrees. Renaming a worktree renames its spaces with the
+app's ``space.rename`` command.
 
 With no Herdr window open, the app shows no spaces, so the driver reports
 none; creating a space then fails. The terminals of a closed window keep
@@ -19,6 +20,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import shlex
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -109,6 +111,24 @@ class HerdrDriver(SurfaceDriver):
     @override
     def close(self, surface: Surface) -> None:
         _ = _herdr_app_json("do", "space.close", json.dumps({"id": surface.id, "confirmed": True}))
+
+    @override
+    def rename(self, surface: Surface, label: str) -> None:
+        _ = _herdr_app_json(*_rename_arguments(surface, label))
+
+    @override
+    def rename_command(self, surface: Surface, label: str) -> str:
+        return shlex.join(["herdr-app", *_rename_arguments(surface, label)])
+
+
+def _rename_arguments(surface: Surface, label: str) -> list[str]:
+    """Return the herdr-app arguments that rename SURFACE's space LABEL.
+
+    space.rename asks the person when given no name, and names the space
+    after its first terminal's folder when given an empty one, so callers
+    never pass an empty LABEL.
+    """
+    return ["do", "space.rename", json.dumps({"id": surface.id, "name": label})]
 
 
 @dataclass(frozen=True)

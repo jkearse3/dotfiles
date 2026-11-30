@@ -1,20 +1,23 @@
 """worktrees: reusable jj worktrees, each opened in terminal app sessions and spaces.
 
 A worktree is a jj workspace of a registered repository, labelled
-``REPO/NAME`` (see ``worktrees.worktree``), kept and reused across tasks or
-removed when done, and open in any number of terminal app surfaces. Only
-repositories in the registry (see ``worktrees.registry``) are managed:
-``new`` registers its repository, and ``repo add`` and ``repo remove`` edit
-the registry. ``new`` creates a worktree under ``~/.worktrees`` without
-touching any app; ``open`` shows it in the app it runs in, or the apps
-``--app`` names, creating a surface where it has none; and ``list`` lists
-every worktree with its state and where it is open. ``reset`` moves a
-worktree whose work is safe onto a new change on trunk() and ``close``
-closes every surface it is open in; each leaves the other alone. ``remove``
-deletes a worktree's folder once it is open nowhere, no program runs in it,
-and its work is safe. Refusals name the commands that clear them. Given no
-worktree, open, reset, close, and remove pick one in fzf. Surfaces, Rex
-sessions and Herdr app spaces, are reached through ``worktrees.surfaces``.
+``REPO/NAME`` with NAME the jj workspace name (see ``worktrees.worktree``),
+kept and reused across tasks or removed when done, and open in any number of
+terminal app surfaces. Its folder is named once, at creation, and keeps that
+name after a rename. Only repositories in the registry (see
+``worktrees.registry``) are managed: ``new`` registers its repository, and
+``repo add`` and ``repo remove`` edit the registry. ``new`` creates a
+worktree under ``~/.worktrees`` without touching any app; ``open`` shows it
+in the app it runs in, or the apps ``--app`` names, creating a surface where
+it has none; and ``list`` lists every worktree with its state and where it is
+open. ``rename`` renames a worktree's jj workspace and every surface it is
+open in; the folder stays where it is. ``reset`` moves a worktree whose work
+is safe onto a new change on trunk() and ``close`` closes every surface it is
+open in; each leaves the other alone. ``remove`` deletes a worktree's folder
+once it is open nowhere, no program runs in it, and its work is safe.
+Refusals name the commands that clear them. Given no worktree, open, rename,
+reset, close, and remove pick one in fzf. Surfaces, Rex sessions and Herdr
+app spaces, are reached through ``worktrees.surfaces``.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from worktrees.worktree import (
     UnregisteredRepositoryError,
     Worktree,
     WorktreeError,
+    check_name_unused,
     check_worktree_name,
     create_worktree,
     current_repository,
@@ -49,6 +53,7 @@ from worktrees.worktree import (
     is_same_folder,
     main_checkout,
     read_status,
+    rename_workspace,
     repository_worktrees,
     resolve_worktree,
     start_on_trunk,
@@ -72,6 +77,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     apps = _chosen_apps(arguments.apps, drivers, default=lambda: [_caller_app(drivers)])
                     open_in_apps(worktree, apps)
                     print(worktree.path)
+            case "rename":
+                # NEW is checked before the picker opens, so a bad NEW never asks for a worktree.
+                check_worktree_name(arguments.new_name)
+                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
+                    rename_worktree(worktree, arguments.new_name, drivers)
             case "list" if arguments.names:
                 list_worktree_references(cwd)
             case "list":
@@ -219,6 +229,18 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         help=f"show it in APP; repeat for several (default: the app this runs in; {app_choices})",
     )
 
+    rename_help = (
+        f"rename a worktree and every {_joined(app_surfaces, 'and')} it is open in; "
+        + "its folder keeps its path and its name"
+    )
+    rename = commands.add_parser("rename", help=rename_help, description=f"{rename_help[0].upper()}{rename_help[1:]}.")
+    _ = rename.add_argument("worktree", nargs="?", metavar="OLD", help=worktree_help)
+    _ = rename.add_argument(
+        "new_name",
+        metavar="NEW",
+        help="its new name, one path component that does not start with -; the repository stays the same",
+    )
+
     list_ = commands.add_parser(
         "list", help="list every registered repository's worktrees with their state, where they are open, and their task"
     )
@@ -232,7 +254,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     _ = list_format.add_argument(
         "--names",
         action="store_true",
-        help="print only the WORKTREE arguments open, reset, close, and remove accept, one per line, without reading worktree state or the app",
+        help="print only the WORKTREE arguments open, rename, reset, close, and remove accept, one per line, without reading worktree state or the app",
     )
 
     reset = commands.add_parser(
@@ -334,7 +356,7 @@ def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
 
 
 def list_worktree_references(cwd: Path) -> None:
-    """Print every WORKTREE argument open, reset, close, and remove accept, one per line, for shell completion.
+    """Print every WORKTREE argument open, rename, reset, close, and remove accept, one per line, for shell completion.
 
     Inside a registered repository, the bare NAMEs of its worktrees come
     first; every registered repository's worktree's ``REPO/NAME`` follows.
@@ -585,6 +607,89 @@ def close_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_
     _ = sys.stdout.flush()
     for entry in surfaces:
         entry.driver.close(entry.surface)
+
+
+def rename_worktree(worktree: Worktree, name: str, drivers: Sequence[SurfaceDriver]) -> None:
+    """Rename WORKTREE to ``REPO/NAME``: its jj workspace, then every surface it is open in, in every app in DRIVERS.
+
+    NAME has passed check_worktree_name. The folder keeps its path and name.
+    NAME equal to WORKTREE's name changes nothing. Before anything changes,
+    NAME is checked against the workspaces of WORKTREE's repository, as new
+    checks it, and every app's surfaces are listed, so a refusal or an app
+    that cannot be read leaves no surface under a label nothing matches. A
+    surface already labelled ``REPO/NAME`` is left as it is and belongs to
+    the worktree from then on.
+
+    A surface that fails to rename after jj renamed the workspace does not
+    stop the others; the summary is printed, and the WorktreeError raised
+    gives each such surface's command to rename it by hand. The jj rename
+    stands.
+    """
+    if name == worktree.name:
+        print(f"{worktree.label} already has that name; nothing to rename")
+        return
+    check_name_unused(name, worktree.path, current_repository(worktree.path))
+
+    new_label = f"{worktree.repository_label}/{name}"
+    to_rename: list[OpenSurface] = []
+    adopted: list[OpenSurface] = []
+    for driver in drivers:
+        found = driver.surfaces_of([worktree, Worktree(label=new_label, path=worktree.path)])
+        for surface in [*found.get(worktree.label, []), *found.get(new_label, [])]:
+            if surface.id == "":
+                raise SurfaceError(f"{driver.app_name} listed a {driver.surface_noun} {surface.label} without an ID")
+        to_rename.extend(OpenSurface(driver=driver, surface=surface) for surface in found.get(worktree.label, []))
+        adopted.extend(OpenSurface(driver=driver, surface=surface) for surface in found.get(new_label, []))
+
+    renamed = rename_workspace(worktree, name)
+    done: list[OpenSurface] = []
+    failures: list[tuple[OpenSurface, SurfaceError]] = []
+    for entry in to_rename:
+        try:
+            entry.driver.rename(entry.surface, renamed.label)
+        except SurfaceError as error:
+            failures.append((entry, error))
+        else:
+            done.append(entry)
+
+    print(_rename_summary(worktree, renamed, done, adopted))
+    if len(failures) > 0:
+        _ = sys.stdout.flush()
+        lines = [
+            f"- {entry.driver.app_name} {entry.driver.surface_noun} {entry.surface.id}: {error}\n"
+            + f"  rename it with: {entry.driver.rename_command(entry.surface, renamed.label)}"
+            for entry, error in failures
+        ]
+        them = "it" if len(failures) == 1 else "them"
+        kept = _joined(_surface_counts([entry for entry, _ in failures]), "and")
+        raise WorktreeError(
+            f"{kept} kept the label {worktree.label}, "
+            + f"which no worktree has now; rename {them} by hand:\n"
+            + "\n".join(lines)
+        )
+
+
+def _rename_summary(
+    worktree: Worktree,
+    renamed: Worktree,
+    done: Sequence[OpenSurface],
+    adopted: Sequence[OpenSurface],
+) -> str:
+    """Say that WORKTREE became RENAMED, with the surfaces renamed (DONE) and already labelled for it (ADOPTED)."""
+    summary = f"Renamed {worktree.label} to {renamed.label}"
+    if len(done) > 0:
+        summary += ", with " + _joined(_surface_counts(done), "and")
+    else:
+        summary += "; no session or space was renamed"
+    if len(adopted) > 0:
+        verb = "belongs" if len(adopted) == 1 else "belong"
+        summary += f"; {_joined(_surface_counts(adopted), 'and')} already named {renamed.label} now {verb} to it"
+    return f"{summary}; its folder stays {display_path(worktree.path)}"
+
+
+def _surface_counts(surfaces: Sequence[OpenSurface]) -> list[str]:
+    """Count SURFACES per app, such as ``2 Rex sessions``."""
+    return [_count(count, f"{driver.app_name} {driver.surface_noun}") for driver, count in _per_app(surfaces)]
 
 
 def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd: Path, dry_run: bool) -> None:
