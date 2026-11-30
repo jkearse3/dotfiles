@@ -53,14 +53,15 @@ pkgs.python3Packages.buildPythonApplication {
     PATH="$out/bin:$PATH" python3 -B -m unittest discover -s tests -p 'completion_test.py'
     fish -n completions/worktrees.fish
     zsh -n completions/_worktrees
-    for command in new open list reset close remove; do
-      "$out/bin/worktrees" "$command" --help > /dev/null
+    for command in new open list reset close remove repo "repo add" "repo remove" "repo list"; do
+      # Unquoted, so "repo add" splits into the command and its subcommand.
+      "$out/bin/worktrees" $command --help > /dev/null
     done
     runHook postInstallCheck
   '';
 
   meta = {
-    description = "Reusable jj worktrees, each opened in terminal app sessions";
+    description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions";
     mainProgram = "worktrees";
   };
 }

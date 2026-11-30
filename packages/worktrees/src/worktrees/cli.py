@@ -1,8 +1,11 @@
 """worktrees: reusable jj worktrees, each opened in terminal app sessions.
 
-A worktree is a jj workspace at ``~/.worktrees/REPO/NAME`` (see
-``worktrees.worktree``), kept and reused across tasks or removed when done,
-and open in any number of terminal app sessions. ``new`` creates one without
+A worktree is a jj workspace of a registered repository, labelled
+``REPO/NAME`` (see ``worktrees.worktree``), kept and reused across tasks or
+removed when done, and open in any number of terminal app sessions. Only
+repositories in the registry (see ``worktrees.registry``) are managed:
+``new`` registers its repository, and ``repo add`` and ``repo remove`` edit
+the registry. ``new`` creates a worktree under ``~/.worktrees`` without
 touching any app; ``open`` shows it in the app it runs in, or the apps
 ``--app`` names, creating a session where it has none; and ``list`` lists
 every worktree with its state and where it is open. ``reset`` moves a
@@ -27,21 +30,30 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from worktrees.processes import Process, processes_working_in
+from worktrees.registry import register, registered_repositories, unregister
+from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError, all_drivers
 from worktrees.worktree import (
     TRUNK,
+    Inventory,
+    RepositoryNotFoundError,
     Revision,
+    UnregisteredRepositoryError,
     Worktree,
     WorktreeError,
+    check_worktree_name,
     create_worktree,
+    current_repository,
     delete_checkout,
     discover_worktrees,
+    display_path,
+    is_same_folder,
+    main_checkout,
     read_status,
-    repository_label,
+    repository_worktrees,
     resolve_worktree,
     start_on_trunk,
 )
-from worktrees.processes import Process, processes_working_in
-from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError, all_drivers
 
 PROGRAM = "worktrees"
 
@@ -55,7 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         match arguments.command:
             case "new":
-                print(create_worktree(arguments.name, arguments.base, cwd).path)
+                print(new_worktree(arguments.name, arguments.base, cwd).path)
             case "open":
                 if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
                     apps = _chosen_apps(arguments.apps, drivers, default=lambda: [_caller_app(drivers)])
@@ -64,7 +76,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             case "list" if arguments.names:
                 list_worktree_references(cwd)
             case "list":
-                list_worktrees(drivers, as_json=arguments.json)
+                list_worktrees(drivers, cwd, as_json=arguments.json)
             case "reset":
                 if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
                     reset_worktree(worktree, dry_run=arguments.dry_run)
@@ -75,6 +87,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             case "remove":
                 if (worktree := _given_or_picked_worktree(arguments, cwd, drivers)) is not None:
                     remove_worktree(worktree, drivers, cwd=cwd, dry_run=arguments.dry_run)
+            case "repo":
+                match arguments.repo_command:
+                    case "add":
+                        add_repository(arguments.path, cwd)
+                    case "remove":
+                        remove_repository(arguments.path, cwd, drivers)
+                    case "list":
+                        list_repositories()
+                    case _:
+                        raise AssertionError(f"unhandled repo command {arguments.repo_command}")
             case _:
                 raise AssertionError(f"unhandled command {arguments.command}")
     except PickerUnavailableError as error:
@@ -95,9 +117,33 @@ def _given_or_picked_worktree(
 
     None means the picker closed without a pick, and the command does nothing.
     """
+    registered = registered_repositories()
+    inventory = _inventory(registered)
     if arguments.worktree is not None:
-        return resolve_worktree(arguments.worktree, cwd)
-    return pick_worktree(drivers, cwd, command=arguments.command)
+        return resolve_worktree(arguments.worktree, cwd, inventory, registered)
+    return pick_worktree(drivers, cwd, inventory, registered, command=arguments.command)
+
+
+def _inventory(registered: Sequence[Path]) -> Inventory:
+    """Return the worktrees of the REGISTERED repositories, warning on stderr about each that cannot be read."""
+    inventory = discover_worktrees(registered)
+    for repository in inventory.unreadable:
+        print(
+            f"{PROGRAM}: warning: skipping registered repository {display_path(repository.checkout)}: "
+            + f"{repository.reason}; unregister it with: worktrees repo remove {shlex.quote(str(repository.checkout))}",
+            file=sys.stderr,
+        )
+    return inventory
+
+
+def _note_if_unregistered(cwd: Path, registered: Sequence[Path]) -> None:
+    """Say on stderr when CWD is in a repository that is not registered, whose worktrees are then missing from a listing."""
+    try:
+        checkout = main_checkout(cwd)
+    except WorktreeError:
+        return
+    if not any(is_same_folder(checkout, path) for path in registered):
+        print(f"{PROGRAM}: {UnregisteredRepositoryError(checkout)}", file=sys.stderr)
 
 
 def _chosen_apps(
@@ -140,13 +186,23 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     apps = _joined([driver.app_name for driver in drivers], "or")
     app_surfaces = [f"{driver.app_name} {driver.surface_noun}" for driver in drivers]  # such as "Rex session"
     plural_app_surfaces = _joined([f"{app_surface}s" for app_surface in app_surfaces], "and")
-    parser = argparse.ArgumentParser(prog=PROGRAM, description=f"Reusable jj worktrees, opened in {plural_app_surfaces}.")
+    parser = argparse.ArgumentParser(
+        prog=PROGRAM,
+        description=(
+            f"Reusable jj worktrees, opened in {plural_app_surfaces}. Only the worktrees of registered "
+            + "repositories are managed, wherever their folders are: new registers its repository, and "
+            + "repo add registers others. The registry is $XDG_CONFIG_HOME/worktrees/repositories "
+            + "(~/.config when unset), one main checkout per line."
+        ),
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     app_ids = [driver.app_id for driver in drivers]
     app_choices = ", ".join(app_ids)
     worktree_help = "NAME in the current repository, or REPO/NAME as worktrees list shows it; omit to pick with fzf"
 
-    new = commands.add_parser("new", help="create a worktree in the current repository")
+    new = commands.add_parser(
+        "new", help="create a worktree in the current repository, registering the repository if it is not"
+    )
     _ = new.add_argument("name", metavar="NAME", help="the worktree's name, one path component")
     _ = new.add_argument("--base", default=TRUNK, metavar="REV", help=f"revision to start on (default: {TRUNK})")
 
@@ -161,7 +217,9 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         help=f"show it in APP; repeat for several (default: the app this runs in; {app_choices})",
     )
 
-    list_ = commands.add_parser("list", help="list every worktree with its state, where it is open, and its task")
+    list_ = commands.add_parser(
+        "list", help="list every registered repository's worktrees with their state, where they are open, and their task"
+    )
     list_format = list_.add_mutually_exclusive_group()
     _ = list_format.add_argument(
         "--json",
@@ -201,6 +259,27 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     _ = remove.add_argument(
         "--dry-run", action="store_true", help="check that remove would succeed and say what it would delete"
     )
+
+    repo = commands.add_parser("repo", help="register, unregister, or list the repositories whose worktrees are managed")
+    repo_commands = repo.add_subparsers(dest="repo_command", required=True, metavar="COMMAND")
+    repo_add = repo_commands.add_parser("add", help="register a repository, so its worktrees are managed")
+    _ = repo_add.add_argument(
+        "path",
+        nargs="?",
+        metavar="PATH",
+        help="its main checkout, one of its worktrees, or a folder inside either (default: the current directory)",
+    )
+    repo_remove = repo_commands.add_parser(
+        "remove",
+        help=f"unregister a repository; its worktrees and their {_joined(app_surfaces, 'and')}s stay, unmanaged",
+    )
+    _ = repo_remove.add_argument(
+        "path",
+        nargs="?",
+        metavar="PATH",
+        help="its main checkout as repo list prints it, or a folder in the repository (default: the current directory)",
+    )
+    _ = repo_commands.add_parser("list", help="print each registered repository's main checkout, one per line")
     return parser, dict(commands.choices)
 
 
@@ -209,6 +288,24 @@ def _joined(words: Sequence[str], conjunction: str) -> str:
     if len(words) <= 2:
         return f" {conjunction} ".join(words)
     return f"{', '.join(words[:-1])}, {conjunction} {words[-1]}"
+
+
+def new_worktree(name: str, base: str, cwd: Path) -> Worktree:
+    """Create worktree NAME of the repository CWD is in, on BASE, as create_worktree does.
+
+    A repository that is not registered is registered first, saying so on
+    stderr, so the new worktree is managed. Raises WorktreeError when CWD is
+    outside a jj repository or create_worktree refuses.
+    """
+    check_worktree_name(name)
+    try:
+        repository = current_repository(cwd)
+    except RepositoryNotFoundError as error:
+        raise WorktreeError(f"{error}; run worktrees new inside the repository the worktree belongs to") from None
+
+    if register(repository.checkout):
+        print(f"Registered {display_path(repository.checkout)}, so its worktrees are managed", file=sys.stderr)
+    return create_worktree(name, base, cwd, repository)
 
 
 def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
@@ -236,17 +333,21 @@ def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
 def list_worktree_references(cwd: Path) -> None:
     """Print every WORKTREE argument open, reset, close, and remove accept, one per line, for shell completion.
 
-    Inside a jj repository, the bare NAMEs of its worktrees come first; every
-    worktree's ``REPO/NAME`` follows. Worktrees are found from the directory tree and
-    the repository from ``jjx workspace path``; no worktree's state is read and
-    the app is not asked, so this stays fast enough to run on every
+    Inside a registered repository, the bare NAMEs of its worktrees come
+    first; every registered repository's worktree's ``REPO/NAME`` follows.
+    Each repository costs one jj and one jjx call; no worktree's state is read
+    and the app is not asked, so this stays fast enough to run on every
     completion request.
     """
-    worktrees = discover_worktrees()
+    registered = registered_repositories()
+    worktrees = _inventory(registered).worktrees
     try:
-        prefix = f"{repository_label(cwd)}/"
+        repository = current_repository(cwd)
     except WorktreeError:
         prefix = None
+    else:
+        is_registered = any(is_same_folder(repository.checkout, path) for path in registered)
+        prefix = f"{repository.label}/" if is_registered else None
 
     if prefix is not None:
         for worktree in worktrees:
@@ -286,13 +387,12 @@ class WorktreeRow:
     surfaces: tuple[OpenSurface, ...]
 
 
-def collect_rows(drivers: Sequence[SurfaceDriver]) -> list[WorktreeRow]:
-    """Return every worktree's row.
+def surfaces_by_label(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]) -> dict[str, list[OpenSurface]]:
+    """Return the surfaces each of WORKTREES is open in, by label, app by app in DRIVERS order.
 
-    An app that fails leaves its surfaces out, with a warning, rather than
-    failing the listing.
+    A worktree open nowhere has no entry. An app that fails leaves its
+    surfaces out, with a warning, rather than failing the caller.
     """
-    worktrees = discover_worktrees()
     surfaces: dict[str, list[OpenSurface]] = {}
     for driver in drivers:
         try:
@@ -304,7 +404,16 @@ def collect_rows(drivers: Sequence[SurfaceDriver]) -> list[WorktreeRow]:
             surfaces.setdefault(label, []).extend(
                 OpenSurface(driver=driver, surface=surface) for surface in app_surfaces
             )
+    return surfaces
 
+
+def collect_rows(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]) -> list[WorktreeRow]:
+    """Return each of WORKTREES' rows, in order.
+
+    An app that fails leaves its surfaces out, with a warning, rather than
+    failing the listing.
+    """
+    surfaces = surfaces_by_label(drivers, worktrees)
     rows: list[WorktreeRow] = []
     for worktree in worktrees:
         try:
@@ -325,13 +434,16 @@ def collect_rows(drivers: Sequence[SurfaceDriver]) -> list[WorktreeRow]:
     return rows
 
 
-def list_worktrees(drivers: Sequence[SurfaceDriver], *, as_json: bool) -> None:
-    """Print every worktree as a table, or as a JSON array of objects with AS_JSON.
+def list_worktrees(drivers: Sequence[SurfaceDriver], cwd: Path, *, as_json: bool) -> None:
+    """Print every registered repository's worktrees as a table, or as a JSON array of objects with AS_JSON.
 
     Each object's ``open`` lists where the worktree is open, as the app's key
-    and its ID for the surface; an empty list means it is open nowhere.
+    and its ID for the surface; an empty list means it is open nowhere. When
+    CWD is in a repository that is not registered, stderr says so.
     """
-    rows = collect_rows(drivers)
+    registered = registered_repositories()
+    rows = collect_rows(drivers, _inventory(registered).worktrees)
+    _note_if_unregistered(cwd, registered)
     if as_json:
         records = [
             {
@@ -378,19 +490,28 @@ FZF_NO_MATCH = 1
 FZF_INTERRUPTED = 130
 
 
-def pick_worktree(drivers: Sequence[SurfaceDriver], cwd: Path, *, command: str) -> Worktree | None:
+def pick_worktree(
+    drivers: Sequence[SurfaceDriver],
+    cwd: Path,
+    inventory: Inventory,
+    registered: Sequence[Path],
+    *,
+    command: str,
+) -> Worktree | None:
     """Ask in fzf which worktree COMMAND, such as open, should act on; return None when the user picks none.
 
-    Every worktree is offered, including ones COMMAND would refuse, so picking
-    one shows why rather than leaving it missing from the list. The worktree
-    CWD is in, if any, is listed first, where fzf's cursor starts, so Enter
-    picks it; the rest follow by label.
+    Every worktree in INVENTORY is offered, including ones COMMAND would
+    refuse, so picking one shows why rather than leaving it missing from the
+    list. The worktree CWD is in, if any, is listed first, where fzf's cursor
+    starts, so Enter picks it; the rest follow by label. When CWD is in a
+    repository not in REGISTERED, stderr says so.
 
     fzf is $WORKTREES_FZF_PATH, else fzf on PATH. Raises
     PickerUnavailableError when fzf cannot be started, and WorktreeError when
     there are no worktrees or fzf fails.
     """
-    rows = collect_rows(drivers)
+    _note_if_unregistered(cwd, registered)
+    rows = collect_rows(drivers, inventory.worktrees)
     if len(rows) == 0:
         raise WorktreeError("no worktrees; create one with: worktrees new NAME")
     rows.sort(key=lambda row: not cwd.is_relative_to(row.worktree.path.resolve()))
@@ -560,3 +681,106 @@ def _unsaved_work_blocker(worktree: Worktree, unsaved: Sequence[Revision]) -> st
 def _describe_revision(revision: Revision) -> str:
     summary = revision.summary if revision.summary != "" else "(no description)"
     return f"{revision.change_id} {summary}{' (empty)' if revision.is_empty else ''}"
+
+
+def add_repository(path: str | None, cwd: Path) -> None:
+    """Register the repository PATH is in, or CWD is in without PATH, by its main checkout.
+
+    PATH may be the main checkout, one of its worktrees, or a folder inside
+    either, relative to CWD or starting with ``~``. Registering a registered
+    repository says so and succeeds. Raises WorktreeError when the folder is
+    missing or outside a jj repository.
+    """
+    folder = cwd if path is None else cwd / Path(path).expanduser()
+    if not folder.is_dir():
+        raise WorktreeError(f"no folder {path}; give a folder in the repository to register")
+    try:
+        checkout = main_checkout(folder)
+    except RepositoryNotFoundError:
+        raise WorktreeError(
+            f"{display_path(folder)} is not in a jj repository; run worktrees repo add inside the repository, or give its path"
+        ) from None
+
+    if register(checkout):
+        print(f"Registered {display_path(checkout)}, so its worktrees are managed")
+    else:
+        print(f"{display_path(checkout)} is already registered")
+
+
+def remove_repository(path: str | None, cwd: Path, drivers: Sequence[SurfaceDriver]) -> None:
+    """Unregister the repository PATH names, or CWD is in without PATH, leaving its worktrees and their surfaces as they are.
+
+    PATH is a registered main checkout as ``repo list`` prints it, which
+    need not exist any more, or a folder in a registered repository. The
+    worktrees the repository still has are listed, with the surfaces each is
+    open in, since they then disappear from every other command, followed by
+    the command that manages them again. Raises WorktreeError when the
+    repository is not registered.
+    """
+    checkout = _registered_checkout(path, cwd)
+    try:
+        worktrees = repository_worktrees(checkout)
+    except WorktreeError:
+        # A checkout that is gone, or no longer a repository, has no worktrees to list.
+        worktrees: list[Worktree] = []
+    surfaces = surfaces_by_label(drivers, worktrees)
+
+    _ = unregister(checkout)
+    print(f"Unregistered {display_path(checkout)}")
+    if len(worktrees) == 0:
+        return
+
+    if len(worktrees) == 1:
+        print("Its worktree is no longer managed; it stays on disk with its work:")
+    else:
+        print(f"Its {len(worktrees)} worktrees are no longer managed; they stay on disk with their work:")
+    for worktree in worktrees:
+        open_in = surfaces.get(worktree.label, [])
+        line = f"  {worktree.label}  {worktree.path}"
+        if len(open_in) > 0:
+            places = " and ".join(
+                _count(count, f"{driver.app_name} {driver.surface_noun}") for driver, count in _per_app(open_in)
+            )
+            line += f"  (open in {places}, which {'stays' if len(open_in) == 1 else 'stay'} open)"
+        print(line)
+    them = "it" if len(worktrees) == 1 else "them"
+    print(f"To manage {them} again, run: worktrees repo add {shlex.quote(str(checkout))}")
+
+
+def _registered_checkout(path: str | None, cwd: Path) -> Path:
+    """Return the registered main checkout PATH names, or the one of the repository CWD is in without PATH.
+
+    Raises WorktreeError when it names no registered repository.
+    """
+    registered = registered_repositories()
+    if path is None:
+        try:
+            target = main_checkout(cwd)
+        except RepositoryNotFoundError:
+            raise WorktreeError(
+                "not in a jj repository; give the path of a registered repository, as worktrees repo list prints it"
+            ) from None
+    else:
+        target = cwd / Path(path).expanduser()
+
+    candidates = [target]
+    if path is not None and target.is_dir():
+        # A folder inside the repository, such as one of its worktrees, names its main checkout.
+        try:
+            candidates.append(main_checkout(target))
+        except RepositoryNotFoundError:
+            pass
+    for candidate in candidates:
+        for checkout in registered:
+            if is_same_folder(checkout, candidate):
+                return checkout
+    raise WorktreeError(f"{display_path(target)} is not registered; see the registered repositories with: worktrees repo list")
+
+
+def list_repositories() -> None:
+    """Print each registered main checkout, one per line, with ``~`` expanded; stderr says when there are none."""
+    repositories = registered_repositories()
+    if len(repositories) == 0:
+        print("No repositories registered; register one with: worktrees repo add", file=sys.stderr)
+    for checkout in repositories:
+        print(checkout)

@@ -6,6 +6,46 @@ _worktrees_names() {
   compadd -a worktrees
 }
 
+_worktrees_repositories() {
+  local -a repositories
+  repositories=("${(@f)$(worktrees repo list 2>/dev/null)}")
+  compadd -a repositories
+}
+
+_worktrees_repo() {
+  local -a commands
+  commands=(
+    'add:Register a repository'
+    'remove:Unregister a repository'
+    'list:Print the registered repositories'
+  )
+
+  if (( CURRENT == 2 )); then
+    _describe 'repo command' commands
+    return
+  fi
+
+  shift words
+  (( CURRENT-- ))
+
+  case $words[1] in
+    add)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '1:repository:_directories'
+      ;;
+    remove)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '1:repository:_worktrees_repositories'
+      ;;
+    list)
+      _arguments \
+        '(-h --help)'{-h,--help}'[show help]'
+      ;;
+  esac
+}
+
 _worktrees_revisions() {
   local -a revisions bookmarks
   revisions=('trunk():Trunk' '@:Current revision' '@-:Parent revision')
@@ -19,10 +59,11 @@ _worktrees() {
   commands=(
     'new:Create a worktree in the current repository'
     "open:Show a worktree's session, creating it if needed"
-    'list:List every worktree with its state, where it is open, and its task'
+    "list:List the registered repositories' worktrees"
     'reset:Move a worktree without unsaved work onto a new change on trunk()'
     'close:Close every session a worktree is open in'
     "remove:Delete a worktree's folder"
+    'repo:Register, unregister, or list repositories'
   )
 
   if (( CURRENT == 2 )); then
@@ -72,6 +113,9 @@ _worktrees() {
         '(-h --help)'{-h,--help}'[show help]' \
         '--dry-run[check what remove would delete]' \
         '1:worktree:_worktrees_names'
+      ;;
+    repo)
+      _worktrees_repo
       ;;
   esac
 }

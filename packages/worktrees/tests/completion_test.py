@@ -23,19 +23,32 @@ class CompletionTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root)
         home = self.root / "home"
-        # Worktrees are found by their .jj directories alone, so these need no jj.
-        for worktree in ("proj/a1", "proj/a2", "other/b1"):
-            (home / ".worktrees" / worktree / ".jj").mkdir(parents=True)
         self.env = {
             **os.environ,
             "HOME": str(home),
+            "XDG_CONFIG_HOME": str(self.root / "config"),
             "JJ_USER": "Test User",
             "JJ_EMAIL": "test@example.com",
         }
-        # The current repository, whose worktrees jjx workspace path places under proj.
+        # The current repository, whose worktrees jjx workspace path labels proj, and another one.
         self.repo = home / "proj"
-        self.repo.mkdir()
-        _ = subprocess.run(["jj", "git", "init"], cwd=self.repo, env=self.env, check=True, capture_output=True)
+        self.other = home / "other"
+        for repository, worktrees in ((self.repo, ("a1", "a2")), (self.other, ("b1",))):
+            repository.mkdir(parents=True)
+            _ = subprocess.run(["jj", "git", "init"], cwd=repository, env=self.env, check=True, capture_output=True)
+            for name in worktrees:
+                folder = home / ".worktrees" / repository.name / name
+                folder.parent.mkdir(parents=True, exist_ok=True)
+                _ = subprocess.run(
+                    ["jj", "workspace", "add", "--name", name, str(folder)],
+                    cwd=repository,
+                    env=self.env,
+                    check=True,
+                    capture_output=True,
+                )
+        registry = self.root / "config" / "worktrees" / "repositories"
+        registry.parent.mkdir(parents=True)
+        _ = registry.write_text("~/proj\n~/other\n")
 
     def fish_candidates(self, commandline: str, *, cwd: Path | None = None) -> set[str]:
         result = subprocess.run(
@@ -80,7 +93,9 @@ class CompletionTests(unittest.TestCase):
     # fish
 
     def test_fish_completes_subcommands(self) -> None:
-        self.assertEqual(self.fish_candidates("worktrees "), {"new", "open", "list", "reset", "close", "remove"})
+        self.assertEqual(
+            self.fish_candidates("worktrees "), {"new", "open", "list", "reset", "close", "remove", "repo"}
+        )
 
     def test_fish_completes_bare_names_and_labels_inside_a_repository(self) -> None:
         expected = {"a1", "a2", "proj/a1", "proj/a2", "other/b1"}
@@ -123,6 +138,14 @@ class CompletionTests(unittest.TestCase):
         self.assertIn("--dry-run", self.fish_candidates("worktrees reset --"))
         self.assertIn("--dry-run", self.fish_candidates("worktrees close --"))
         self.assertIn("--dry-run", self.fish_candidates("worktrees remove --"))
+        self.assertNotIn("--json", self.fish_candidates("worktrees repo list --"))
+        self.assertNotIn("--dry-run", self.fish_candidates("worktrees repo remove --"))
+
+    def test_fish_completes_repo_commands_and_registered_repositories(self) -> None:
+        self.assertEqual(self.fish_candidates("worktrees repo "), {"add", "remove", "list"})
+        self.assertEqual(self.fish_candidates("worktrees repo remove "), {str(self.repo), str(self.other)})
+        self.assertEqual(self.fish_candidates(f"worktrees repo remove {self.repo} "), set())
+        self.assertNotIn("a1", self.fish_candidates("worktrees repo add "))
 
     def test_fish_completes_base_revisions_and_bookmarks(self) -> None:
         for command in (["jj", "git", "init", "."], ["jj", "bookmark", "create", "stack-me", "-r", "@"]):
@@ -137,7 +160,12 @@ class CompletionTests(unittest.TestCase):
     def test_zsh_completes_subcommands(self) -> None:
         lines = self.zsh_lines("worktrees", "")
 
-        self.assertEqual([line.partition(":")[0] for line in lines], ["new", "open", "list", "reset", "close", "remove"])
+        self.assertEqual(
+            [line.partition(":")[0] for line in lines], ["new", "open", "list", "reset", "close", "remove", "repo"]
+        )
+        self.assertEqual(
+            [line.partition(":")[0] for line in self.zsh_lines("worktrees", "repo", "")], ["add", "remove", "list"]
+        )
 
     def test_zsh_declares_each_subcommands_arguments(self) -> None:
         for words, expected in (
@@ -149,8 +177,10 @@ class CompletionTests(unittest.TestCase):
             (("reset", ""), ["--dry-run[say what reset would do]", "1:worktree:_worktrees_names"]),
             (("close", ""), ["--dry-run[say what close would close]", "1:worktree:_worktrees_names"]),
             (("remove", ""), ["--dry-run[check what remove would delete]", "1:worktree:_worktrees_names"]),
+            (("repo", "add", ""), ["1:repository:_directories"]),
+            (("repo", "remove", ""), ["1:repository:_worktrees_repositories"]),
         ):
-            with self.subTest(command=words[0]):
+            with self.subTest(command=" ".join(words[:-1])):
                 lines = self.zsh_lines("worktrees", *words)
                 for spec in expected:
                     self.assertIn(spec, lines)

@@ -1,3 +1,10 @@
+function __worktrees_command
+    # Whether the command being completed is one of $argv; unlike
+    # __fish_seen_subcommand_from, `repo list` and `repo remove` are not list and remove.
+    set -l tokens (commandline -opc)
+    test (count $tokens) -ge 2; and contains -- $tokens[2] $argv
+end
+
 function __worktrees_needs_worktree
     set -l command $argv[1]
     set -l tokens (commandline -opc)
@@ -20,6 +27,25 @@ function __worktrees_needs_worktree
     return 0
 end
 
+function __worktrees_needs_repo_command
+    set -l tokens (commandline -opc)
+    test (count $tokens) -eq 2; and test $tokens[2] = repo
+end
+
+function __worktrees_needs_repo_path
+    # Whether `repo $argv[1]` is waiting for its PATH.
+    set -l tokens (commandline -opc)
+    test (count $tokens) -ge 3; and test $tokens[2] = repo; and test $tokens[3] = $argv[1]; or return 1
+    for token in $tokens[4..-1]
+        switch $token
+            case '-*'
+            case '*'
+                return 1
+        end
+    end
+    return 0
+end
+
 function __worktrees_names
     worktrees list --names 2>/dev/null
 end
@@ -33,26 +59,33 @@ complete -c worktrees -f
 complete -c worktrees -s h -l help -d 'Show help'
 complete -c worktrees -n __fish_use_subcommand -a new -d 'Create a worktree in the current repository'
 complete -c worktrees -n __fish_use_subcommand -a open -d "Show a worktree's session, creating it if needed"
-complete -c worktrees -n __fish_use_subcommand -a list -d 'List every worktree with its state, where it is open, and its task'
+complete -c worktrees -n __fish_use_subcommand -a list -d "List the registered repositories' worktrees"
 complete -c worktrees -n __fish_use_subcommand -a reset -d 'Move a worktree without unsaved work onto a new change on trunk()'
 complete -c worktrees -n __fish_use_subcommand -a close -d 'Close every session a worktree is open in'
 complete -c worktrees -n __fish_use_subcommand -a remove -d "Delete a worktree's folder"
+complete -c worktrees -n __fish_use_subcommand -a repo -d 'Register, unregister, or list repositories'
 
-complete -c worktrees -n '__fish_seen_subcommand_from new' -l base -x -a '(__worktrees_revisions)' -d 'Revision to start on'
+complete -c worktrees -n '__worktrees_command new' -l base -x -a '(__worktrees_revisions)' -d 'Revision to start on'
 
 # Terminal apps worktrees supports, the values --app accepts.
-complete -c worktrees -n '__fish_seen_subcommand_from open close' -l app -x -a rex -d 'Terminal app to act in'
+complete -c worktrees -n '__worktrees_command open close' -l app -x -a rex -d 'Terminal app to act in'
 
 complete -c worktrees -n '__worktrees_needs_worktree open' -a '(__worktrees_names)' -d Worktree
 
-complete -c worktrees -n '__fish_seen_subcommand_from list; and not __fish_seen_argument -l names' -l json -d 'Print a JSON array'
-complete -c worktrees -n '__fish_seen_subcommand_from list; and not __fish_seen_argument -l json' -l names -d 'Print only WORKTREE arguments'
+complete -c worktrees -n '__worktrees_command list; and not __fish_seen_argument -l names' -l json -d 'Print a JSON array'
+complete -c worktrees -n '__worktrees_command list; and not __fish_seen_argument -l json' -l names -d 'Print only WORKTREE arguments'
 
 complete -c worktrees -n '__worktrees_needs_worktree reset' -a '(__worktrees_names)' -d Worktree
-complete -c worktrees -n '__fish_seen_subcommand_from reset' -l dry-run -d 'Say what reset would do'
+complete -c worktrees -n '__worktrees_command reset' -l dry-run -d 'Say what reset would do'
 
 complete -c worktrees -n '__worktrees_needs_worktree close' -a '(__worktrees_names)' -d Worktree
-complete -c worktrees -n '__fish_seen_subcommand_from close' -l dry-run -d 'Say what close would close'
+complete -c worktrees -n '__worktrees_command close' -l dry-run -d 'Say what close would close'
 
 complete -c worktrees -n '__worktrees_needs_worktree remove' -a '(__worktrees_names)' -d Worktree
-complete -c worktrees -n '__fish_seen_subcommand_from remove' -l dry-run -d 'Check what remove would delete'
+complete -c worktrees -n '__worktrees_command remove' -l dry-run -d 'Check what remove would delete'
+
+complete -c worktrees -n __worktrees_needs_repo_command -a add -d 'Register a repository'
+complete -c worktrees -n __worktrees_needs_repo_command -a remove -d 'Unregister a repository'
+complete -c worktrees -n __worktrees_needs_repo_command -a list -d 'Print the registered repositories'
+complete -c worktrees -n '__worktrees_needs_repo_path add' -x -a '(__fish_complete_directories)'
+complete -c worktrees -n '__worktrees_needs_repo_path remove' -x -a '(worktrees repo list 2>/dev/null)' -d Repository

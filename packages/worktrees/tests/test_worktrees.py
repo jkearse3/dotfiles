@@ -227,6 +227,8 @@ class WorktreesTests(unittest.TestCase):
         self.assertIn("show a worktree in Rex, creating its session there if needed", help_text)
         self.assertIn("close every Rex session a worktree is open in;", help_text)
         self.assertIn("refuses while it is open in Rex, programs run in it, or it has unsaved work", help_text)
+        self.assertIn("Only the worktrees of registered repositories are managed", help_text)
+        self.assertIn("$XDG_CONFIG_HOME/worktrees/repositories", help_text)
 
     # new
 
@@ -245,6 +247,21 @@ class WorktreesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{self.label} already exists; open it with: worktrees open {self.label}", result.stderr)
         self.assertNotIn("Workspace named", result.stderr)
+
+    def test_new_over_a_worktree_whose_folder_is_gone_says_how_to_forget_it(self) -> None:
+        _ = self.run_ok("new", "a1")
+        shutil.rmtree(self.worktree)
+
+        result = self.run_cli("new", "a1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("already exists", result.stderr)
+        self.assertIn(f"jj still records workspace a1, but its folder, ~/.worktrees/{self.repo_key}/a1, no longer holds it", result.stderr)
+        forget = result.stderr.split("to create it again, first run: ", 1)[1].removesuffix("\n")
+        self.assertEqual(forget, f"jj -R {self.repo} workspace forget a1 && git -C {self.repo} worktree prune")
+        _ = subprocess.run(["bash", "-c", forget], cwd=self.root, env=self.env, check=True, capture_output=True)
+        _ = self.run_ok("new", "a1")
+        self.assertTrue(self.worktree.is_dir())
 
     def test_new_takes_no_app(self) -> None:
         result = self.run_cli("new", "a1", "--app", "rex")
@@ -351,6 +368,8 @@ class WorktreesTests(unittest.TestCase):
         self.assertEqual([session["label"] for session in self.sessions()], [self.label])
 
     def test_open_rejects_an_unknown_worktree(self) -> None:
+        _ = self.run_ok("repo", "add")
+
         result = self.run_cli("open", "missing")
 
         self.assertEqual(result.returncode, 1)
@@ -445,7 +464,7 @@ class WorktreesTests(unittest.TestCase):
         self.new_worktree()
         duplicate = {"session_id": "session:dup", "label": self.label}
         self.set_rex(sessions=[*self.sessions(), duplicate], clients=[LOCAL_APP])
-        self.worktree.parent.joinpath("never-opened", ".jj").mkdir(parents=True)
+        _ = self.run_ok("new", "never-opened")
 
         lines = self.run_ok("list").stdout.splitlines()
         rows = self.ls_json()
@@ -766,6 +785,164 @@ class WorktreesTests(unittest.TestCase):
 
         self.assertFalse(self.worktree.exists())
         self.assertIn("cd elsewhere", result.stderr)
+
+
+    # repositories
+
+    def registry(self) -> Path:
+        return self.root / "config" / "worktrees" / "repositories"
+
+    def repo_list(self, cwd: Path | None = None) -> list[str]:
+        return self.run_ok("repo", "list", cwd=cwd).stdout.splitlines()
+
+    def add_outside_worktree(self, name: str = "side") -> Path:
+        """Add a workspace NAME outside ~/.worktrees with plain jj, as one made by hand would be."""
+        folder = self.root / f"elsewhere-{name}"
+        _ = self.jj(self.repo, "workspace", "add", "--name", name, str(folder))
+        return folder
+
+    def test_new_registers_its_repository_once(self) -> None:
+        first = self.run_ok("new", "a1")
+        second = self.run_ok("new", "a2")
+
+        self.assertIn(f"Registered {self.repo}, so its worktrees are managed", first.stderr)
+        self.assertNotIn("Registered", second.stderr)
+        self.assertEqual(self.repo_list(), [str(self.repo)])
+
+    def test_new_refuses_a_name_an_outside_worktree_or_the_main_checkout_has(self) -> None:
+        _ = self.add_outside_worktree()
+
+        taken = self.run_cli("new", "side")
+        main = self.run_cli("new", "default")
+
+        self.assertEqual(taken.returncode, 1)
+        self.assertIn(f"{self.repo_key}/side already exists; open it with: worktrees open {self.repo_key}/side", taken.stderr)
+        self.assertEqual(main.returncode, 1)
+        self.assertIn("default names this repository's main checkout; choose another name", main.stderr)
+
+    def test_repo_add_from_a_worktree_registers_its_main_checkout_once(self) -> None:
+        _ = self.run_ok("new", "a1")
+        self.registry().unlink()
+        inside = self.worktree / "sub"
+        inside.mkdir()
+
+        added = self.run_ok("repo", "add", cwd=inside)
+        again = self.run_ok("repo", "add", str(self.repo), cwd=self.root)
+
+        self.assertEqual(added.stdout, f"Registered {self.repo}, so its worktrees are managed\n")
+        self.assertEqual(again.stdout, f"{self.repo} is already registered\n")
+        self.assertEqual(self.repo_list(cwd=self.root), [str(self.repo)])
+
+    def test_repo_add_outside_a_repository_says_how_to_name_one(self) -> None:
+        result = self.run_cli("repo", "add", cwd=self.root)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("is not in a jj repository; run worktrees repo add inside the repository, or give its path", result.stderr)
+        self.assertFalse(self.registry().exists())
+
+    def test_registry_keeps_comments_and_spells_home_with_a_tilde(self) -> None:
+        home_repo = self.root / "home" / "proj"
+        _ = subprocess.run(["jj", "git", "init", str(home_repo)], env=self.env, check=True, capture_output=True)
+        self.registry().parent.mkdir(parents=True)
+        _ = self.registry().write_text("# mine\n\n")
+
+        _ = self.run_ok("repo", "add", cwd=home_repo)
+        _ = self.run_ok("repo", "add")
+
+        self.assertEqual(self.registry().read_text(), f"# mine\n\n~/proj\n{self.repo}\n")
+        self.assertEqual(self.repo_list(), [str(home_repo), str(self.repo)])
+        _ = self.run_ok("repo", "remove", "~/proj")
+        self.assertEqual(self.registry().read_text(), f"# mine\n\n{self.repo}\n")
+
+    def test_list_shows_worktrees_outside_the_worktrees_folder_but_not_the_main_checkout(self) -> None:
+        _ = self.run_ok("repo", "add")
+        folder = self.add_outside_worktree()
+
+        rows = self.ls_json()
+
+        self.assertEqual([(row["label"], row["path"]) for row in rows], [(f"{self.repo_key}/side", str(folder))])
+
+    def test_open_close_and_remove_act_on_a_worktree_outside_the_worktrees_folder(self) -> None:
+        _ = self.run_ok("repo", "add")
+        folder = self.add_outside_worktree()
+
+        opened = self.run_ok("open", "side")
+        self.assertEqual(opened.stdout, f"{folder}\n")
+        self.assertIn(["new", f"{self.repo_key}/side", "--cwd", str(folder), "--json"], self.rex_calls())
+        _ = self.run_ok("close", "side")
+        _ = self.run_ok("remove", "side")
+
+        self.assertFalse(folder.exists())
+        self.assertNotIn("side", self.workspace_names())
+
+    def test_list_leaves_out_a_worktree_whose_folder_is_gone(self) -> None:
+        _ = self.run_ok("new", "a1")
+        _ = self.run_ok("new", "a2")
+        shutil.rmtree(self.worktree)
+
+        self.assertEqual([row["label"] for row in self.ls_json()], [f"{self.repo_key}/a2"])
+
+    def test_an_unregistered_repository_is_named_wherever_its_worktrees_are_missing(self) -> None:
+        _ = self.add_outside_worktree()
+        hint = f"{self.repo} is not registered, so its worktrees are not managed; register it with: worktrees repo add"
+
+        listed = self.run_ok("list")
+        picked = self.run_cli("open", FAKE_FZF_PICK="side")
+        bare = self.run_cli("open", "side")
+        bare_rex_calls = self.rex_calls()
+        outside = self.run_ok("list", cwd=self.root)
+
+        self.assertEqual(listed.stdout, "")
+        self.assertIn(hint, listed.stderr)
+        self.assertIn(hint, picked.stderr)
+        self.assertEqual(bare.returncode, 1)
+        self.assertIn(hint, bare.stderr)
+        self.assertEqual(bare_rex_calls, [])
+        self.assertNotIn("not registered", outside.stderr)
+
+    def test_unreadable_registered_repositories_are_skipped_with_a_warning(self) -> None:
+        self.new_worktree()
+        gone = self.root / "gone"
+        plain = self.root / "plain"
+        plain.mkdir()
+        _ = self.registry().write_text(f"{self.registry().read_text()}{gone}\n{plain}\n")
+
+        result = self.run_ok("list", "--json")
+
+        self.assertEqual([row["label"] for row in json.loads(result.stdout)], [self.label])
+        for folder, reason in ((gone, "it does not exist"), (plain, "it is not a jj repository")):
+            self.assertIn(
+                f"warning: skipping registered repository {folder}: {reason}; unregister it with: worktrees repo remove {folder}",
+                result.stderr,
+            )
+        _ = self.run_ok("repo", "remove", str(gone))
+        self.assertEqual(self.repo_list(), [str(self.repo), str(plain)])
+
+    def test_repo_remove_lists_the_worktrees_it_stops_managing(self) -> None:
+        self.new_worktree()
+        _ = self.run_ok("new", "a2")
+
+        result = self.run_ok("repo", "remove")
+
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [
+                f"Unregistered {self.repo}",
+                "Its 2 worktrees are no longer managed; they stay on disk with their work:",
+                f"  {self.label}  {self.worktree}  (open in 1 Rex session, which stays open)",
+                f"  {self.repo_key}/a2  {self.worktree.parent / 'a2'}",
+                f"To manage them again, run: worktrees repo add {self.repo}",
+            ],
+        )
+        self.assertEqual(len(self.sessions()), 2)
+        self.assertTrue(self.worktree.exists())
+        self.assertEqual(json.loads(self.run_ok("list", "--json", cwd=self.root).stdout), [])
+
+    def test_repo_remove_refuses_a_repository_that_is_not_registered(self) -> None:
+        result = self.run_cli("repo", "remove")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"{self.repo} is not registered; see the registered repositories with: worktrees repo list", result.stderr)
 
 
 if __name__ == "__main__":
