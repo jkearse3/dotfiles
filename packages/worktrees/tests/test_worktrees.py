@@ -1,4 +1,4 @@
-"""worktrees against real jj repositories, with fake rex and fzf executables."""
+"""worktrees against real jj repositories, with fake rex, fzf, and lsof executables."""
 
 from __future__ import annotations
 
@@ -61,6 +61,18 @@ with open(state_path, "w") as file:
     json.dump(state, file)
 """
 
+# A fake lsof printing $FAKE_LSOF_OUTPUT, lsof -F pcRn fields with {caller}
+# standing for the process that ran it, or nothing; with $FAKE_LSOF_FAIL it
+# fails as lsof does when it cannot list processes.
+FAKE_LSOF = """\
+import os, sys
+
+if os.environ.get("FAKE_LSOF_FAIL"):
+    print("lsof: cannot list processes", file=sys.stderr)
+    sys.exit(1)
+sys.stdout.write(os.environ.get("FAKE_LSOF_OUTPUT", "").replace("{caller}", str(os.getppid())))
+"""
+
 # A fake fzf printing the first input line containing $FAKE_FZF_PICK, or
 # exiting 1 as fzf does when nothing matches.
 FAKE_FZF = """\
@@ -105,7 +117,7 @@ class WorktreesTests(unittest.TestCase):
         home.mkdir()
         stubs = self.root / "stubs"
         stubs.mkdir()
-        for name, script in (("rex", FAKE_REX), ("fzf", FAKE_FZF)):
+        for name, script in (("rex", FAKE_REX), ("fzf", FAKE_FZF), ("lsof", FAKE_LSOF)):
             stub = stubs / name
             _ = stub.write_text(f"#!{sys.executable}\n{script}")
             stub.chmod(0o755)
@@ -131,6 +143,7 @@ class WorktreesTests(unittest.TestCase):
             "STUB_LOG": str(self.log),
             "REX_STUB_STATE": str(self.state),
             "WORKTREES_FZF_PATH": str(stubs / "fzf"),
+            "WORKTREES_LSOF_PATH": str(stubs / "lsof"),
             # As in a Rex terminal, so open acts in Rex without --app.
             "REX_BLOCK": "block:caller",
         }
@@ -213,7 +226,7 @@ class WorktreesTests(unittest.TestCase):
         self.assertIn("Reusable jj worktrees, opened in Rex sessions.", help_text)
         self.assertIn("show a worktree in Rex, creating its session there if needed", help_text)
         self.assertIn("close every Rex session a worktree is open in;", help_text)
-        self.assertIn("refuses while it is open in Rex or has unsaved work", help_text)
+        self.assertIn("refuses while it is open in Rex, programs run in it, or it has unsaved work", help_text)
 
     # new
 
@@ -640,6 +653,54 @@ class WorktreesTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"it is open in 2 Rex sessions; close them with: worktrees close {self.label}", result.stderr)
+        self.assertTrue(self.worktree.exists())
+
+    def test_remove_refuses_while_programs_run_in_the_worktree(self) -> None:
+        self.new_worktree()
+        self.close_session()
+        (self.worktree / "web").mkdir()
+        running = f"p777\nR1\ncnode\nn{self.worktree}/web\np778\nR1\ncfish\nn{self.worktree}\n"
+
+        for arguments in (["remove", "a1"], ["remove", "a1", "--dry-run"]):
+            with self.subTest(arguments=arguments):
+                result = self.run_cli(*arguments, FAKE_LSOF_OUTPUT=running)
+
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"refusing to remove {self.label}", result.stderr)
+                self.assertIn("2 programs are running in its folder:", result.stderr)
+                self.assertIn(f"777  node  {self.worktree}/web", result.stderr)
+                self.assertIn(f"778  fish  {self.worktree}", result.stderr)
+                self.assertIn("stop any left with: kill 777 778", result.stderr)
+                self.assertTrue(self.worktree.exists())
+
+    def test_remove_ignores_programs_in_a_folder_that_only_shares_its_name_prefix(self) -> None:
+        self.new_worktree()
+        self.close_session()
+
+        result = self.run_ok("remove", "a1", FAKE_LSOF_OUTPUT=f"p777\nR1\ncnode\nn{self.worktree}0\n")
+
+        self.assertIn(f"Remove {self.label}", result.stdout)
+        self.assertFalse(self.worktree.exists())
+
+    def test_remove_ignores_the_shell_that_runs_it(self) -> None:
+        self.new_worktree()
+        self.close_session()
+        # The command itself and the shell that started it, both inside the worktree.
+        callers = f"p{{caller}}\nR4242\ncpython3\nn{self.worktree}\np4242\nR1\ncfish\nn{self.worktree}\n"
+
+        result = self.run_ok("remove", "a1", cwd=self.worktree, FAKE_LSOF_OUTPUT=callers)
+
+        self.assertIn(f"Remove {self.label}", result.stdout)
+        self.assertFalse(self.worktree.exists())
+
+    def test_remove_deletes_nothing_when_programs_cannot_be_listed(self) -> None:
+        self.new_worktree()
+        self.close_session()
+
+        result = self.run_cli("remove", "a1", FAKE_LSOF_FAIL="1")
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("could not list running programs with lsof: lsof: cannot list processes", result.stderr)
         self.assertTrue(self.worktree.exists())
 
     def test_remove_refuses_unsaved_work_naming_the_commands_that_save_or_drop_it(self) -> None:

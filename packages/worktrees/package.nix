@@ -2,6 +2,7 @@
   fzf,
   jjx,
   jujutsu,
+  lsof,
   pkgs,
 }:
 pkgs.python3Packages.buildPythonApplication {
@@ -30,10 +31,12 @@ pkgs.python3Packages.buildPythonApplication {
   '';
 
   # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.
-  # Tests replace fzf through $WORKTREES_FZF_PATH and rex with a fake on PATH.
+  # Tests replace fzf and lsof through $WORKTREES_FZF_PATH and
+  # $WORKTREES_LSOF_PATH, and rex with a fake on PATH.
   postFixup = ''
     wrapProgram "$out/bin/worktrees" \
       --set-default WORKTREES_FZF_PATH "${pkgs.lib.getExe fzf}" \
+      --set-default WORKTREES_LSOF_PATH "${pkgs.lib.getExe lsof}" \
       --prefix PATH : "${
         pkgs.lib.makeBinPath [
           jjx

@@ -8,10 +8,11 @@ touching any app; ``open`` shows it in the app it runs in, or the apps
 every worktree with its state and where it is open. ``reset`` moves a
 worktree whose work is safe onto a new change on trunk() and ``close``
 closes every session it is open in; each leaves the other alone. ``remove``
-deletes a worktree's folder once it is open nowhere and its work is safe.
-Refusals name the commands that clear them. Given no worktree, open, reset,
-close, and remove pick one in fzf. Sessions are reached through
-``worktrees.surfaces``; Rex is the only terminal app supported so far.
+deletes a worktree's folder once it is open nowhere, no program runs in it,
+and its work is safe. Refusals name the commands that clear them. Given no
+worktree, open, reset, close, and remove pick one in fzf. Sessions are
+reached through ``worktrees.surfaces``; Rex is the only terminal app
+supported so far.
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ from worktrees.worktree import (
     resolve_worktree,
     start_on_trunk,
 )
+from worktrees.processes import Process, processes_working_in
 from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError, all_drivers
 
 PROGRAM = "worktrees"
@@ -193,7 +195,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     _ = close.add_argument("--dry-run", action="store_true", help="say what close would close, and do nothing")
 
     remove = commands.add_parser(
-        "remove", help=f"delete a worktree's folder; refuses while it is open in {apps} or has unsaved work"
+        "remove", help=f"delete a worktree's folder; refuses while it is open in {apps}, programs run in it, or it has unsaved work"
     )
     _ = remove.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help)
     _ = remove.add_argument(
@@ -462,10 +464,12 @@ def close_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_
 
 
 def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd: Path, dry_run: bool) -> None:
-    """Delete WORKTREE's checkout, refusing while it is open in any app's surface or has unsaved work.
+    """Delete WORKTREE's checkout, refusing while it is open in any app's surface, programs run in it, or it has unsaved work.
 
-    Unsaved work is as reset_worktree defines it. Every reason to refuse is
-    reported at once, each with the commands that clear it. The worktree's
+    Unsaved work is as reset_worktree defines it; programs are those
+    ``processes_working_in`` finds, which also catches apps with no driver.
+    When the programs cannot be listed, nothing is deleted. Every reason to
+    refuse is reported at once, each with the commands that clear it. The worktree's
     revisions stay in the repository; ignored files in its checkout, such as
     build output, are deleted with it. When CWD is inside the checkout, the
     caller is told to leave the deleted directory.
@@ -478,6 +482,9 @@ def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd
         )
         them = "it" if len(surfaces) == 1 else "them"
         blockers.append(f"it is open in {places}; close {them} with: worktrees close {worktree.label}")
+    processes = processes_working_in(worktree.path)
+    if len(processes) > 0:
+        blockers.append(_processes_blocker(processes))
     unsaved = read_status(worktree).unsaved
     if len(unsaved) > 0:
         blockers.append(_unsaved_work_blocker(worktree, unsaved))
@@ -517,6 +524,17 @@ def _refusal(command: str, worktree: Worktree, blockers: Sequence[str]) -> Workt
     reasons = "\n".join(f"- {blocker}" for blocker in blockers)
     return WorktreeError(
         f"refusing to {command} {worktree.label}:\n{reasons}\nthen run again: worktrees {command} {worktree.label}"
+    )
+
+
+def _processes_blocker(processes: Sequence[Process]) -> str:
+    """Describe the PROCESSES running in a worktree's folder, with how to end them."""
+    listing = "\n".join(f"    {process.pid}  {process.command}  {process.cwd}" for process in processes)
+    pids = " ".join(str(process.pid) for process in processes)
+    verb, them = ("is", "it") if len(processes) == 1 else ("are", "them")
+    return (
+        f"{_count(len(processes), 'program')} {verb} running in its folder:\n{listing}\n"
+        + f"  exit {them} or cd out of the folder; stop any left with: kill {pids}"
     )
 
 
