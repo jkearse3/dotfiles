@@ -1,1 +1,1 @@
-"""Reusable jj worktrees, each opened in terminal app sessions and spaces."""
+"""Reusable jj worktrees of registered repositories, each opened in terminal app sessions and spaces."""

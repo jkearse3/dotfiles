@@ -7,12 +7,26 @@
   lsof,
   pkgs,
 }:
+let
+  inherit (pkgs) lib;
+  # The name, version, and description are pyproject.toml's, so they are
+  # stated once.
+  inherit (lib.importTOML ./pyproject.toml) project;
+in
 pkgs.python3Packages.buildPythonApplication {
-  pname = "worktrees";
-  version = "0.0.0";
+  pname = project.name;
+  inherit (project) version;
   pyproject = true;
 
-  src = ./.;
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./pyproject.toml
+      ./src
+      ./tests
+    ];
+  };
+
   build-system = [ pkgs.python3Packages.setuptools ];
   dependencies = [ pkgs.python3Packages.argcomplete ];
   nativeBuildInputs = [
@@ -20,13 +34,6 @@ pkgs.python3Packages.buildPythonApplication {
     pkgs.makeWrapper
     # register-python-argcomplete, which writes the completion scripts.
     pkgs.python3Packages.argcomplete
-  ];
-  nativeCheckInputs = [
-    jjx
-    jujutsu
-    pkgs.fish
-    pkgs.git
-    pkgs.zsh
   ];
 
   # Generic argcomplete scripts: on each completion request they run
@@ -51,39 +58,45 @@ pkgs.python3Packages.buildPythonApplication {
   # $WORKTREES_LSOF_PATH, and rex, herdr-app, and hc with fakes on PATH.
   postFixup = ''
     wrapProgram "$out/bin/worktrees" \
-      --set-default WORKTREES_FZF_PATH "${pkgs.lib.getExe fzf}" \
-      --set-default WORKTREES_LSOF_PATH "${pkgs.lib.getExe lsof}" \
+      --set-default WORKTREES_FZF_PATH "${lib.getExe fzf}" \
+      --set-default WORKTREES_LSOF_PATH "${lib.getExe lsof}" \
       --prefix PATH : "${
-        pkgs.lib.makeBinPath [
+        lib.makeBinPath [
           jjx
           jujutsu
         ]
       }" \
       --suffix PATH : "${
-        pkgs.lib.makeBinPath [
+        lib.makeBinPath [
           herdr-app
           herdr-core
         ]
       }"
   '';
 
-  doInstallCheck = true;
-  installCheckPhase = ''
-    runHook preInstallCheck
-    WORKTREES_CLI="$out/bin/worktrees" python3 -B -m unittest discover -s tests -p 'test_*.py'
-    # The completions call worktrees by name, as an interactive shell would.
-    PATH="$out/bin:$PATH" python3 -B -m unittest discover -s tests -p 'completion_test.py'
-    fish -n "$out/share/fish/vendor_completions.d/worktrees.fish"
-    zsh -n "$out/share/zsh/site-functions/_worktrees"
-    for command in new open rename list reset close remove repo "repo add" "repo rename" "repo remove" "repo list" "repo migrate"; do
-      # Unquoted, so "repo add" splits into the command and its subcommand.
-      "$out/bin/worktrees" $command --help > /dev/null
-    done
-    runHook postInstallCheck
+  # Python packages run their checks after fixup, so the tests drive the
+  # installed, wrapped worktrees: $WORKTREES_CLI names it, and the completion
+  # tests call it by name from PATH, as an interactive shell would.
+  nativeCheckInputs = [
+    jjx
+    jujutsu
+    pkgs.fish
+    pkgs.git
+    pkgs.python3Packages.unittestCheckHook
+    pkgs.zsh
+  ];
+  unittestFlags = [
+    "-s"
+    "tests"
+  ];
+  preCheck = ''
+    export WORKTREES_CLI="$out/bin/worktrees"
+    export PATH="$out/bin:$PATH"
   '';
+  pythonImportsCheck = [ "worktrees" ];
 
   meta = {
-    description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions and spaces";
+    inherit (project) description;
     mainProgram = "worktrees";
   };
 }

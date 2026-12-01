@@ -449,6 +449,29 @@ class WorktreesTests(unittest.TestCase):
 
     # help
 
+    def test_every_command_prints_help(self) -> None:
+        # argparse formats a command's help only when asked, so a help string
+        # it cannot format fails here rather than for a user.
+        for command in (
+            ("new",),
+            ("open",),
+            ("rename",),
+            ("list",),
+            ("reset",),
+            ("close",),
+            ("remove",),
+            ("repo",),
+            ("repo", "add"),
+            ("repo", "rename"),
+            ("repo", "remove"),
+            ("repo", "list"),
+            ("repo", "migrate"),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(
+                    "usage: worktrees", self.run_ok(*command, "--help").stdout
+                )
+
     def test_help_names_the_apps_it_looks_in(self) -> None:
         # argparse wraps help to the terminal width.
         help_text = " ".join(self.run_ok("--help").stdout.split())
