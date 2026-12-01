@@ -10,8 +10,7 @@ const DEFAULT_QUERY_CONCURRENCY = 3;
 const DEFAULT_PROVIDER_TIMEOUT_MS = 15_000;
 
 type QueryEntry =
-  | { adapter: UsageProviderAdapter }
-  | { result: UsageProviderResult };
+  { adapter: UsageProviderAdapter } | { result: UsageProviderResult };
 
 /** Controls one configured-provider query without changing adapter semantics. */
 export interface QueryConfiguredUsageOptions {

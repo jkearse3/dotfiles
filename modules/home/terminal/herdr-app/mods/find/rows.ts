@@ -650,28 +650,24 @@ function treeSections(
     machine.spaces,
     (treeSpace) => checkouts?.[treeSpace.space.id] ?? null,
   );
-  const sections = ordered.map(
-    ({ space: treeSpace, tree }): Section => ({
-      key: `s:${treeSpace.space.id}`,
-      space: treeSpace.space,
-      machine: machine.name,
-      tree,
-      groups: [
-        ...treeSpace.tabs.map(
-          (treeTab): ListingGroup => ({
-            tab: treeTab.tab,
-            folded: tabFolded(treeTab),
-            listings: treeListings(treeTab.terminals, false),
-          }),
-        ),
-        {
-          tab: null,
-          folded: false,
-          listings: treeListings(treeSpace.loose, true),
-        },
-      ],
-    }),
-  );
+  const sections = ordered.map(({ space: treeSpace, tree }): Section => ({
+    key: `s:${treeSpace.space.id}`,
+    space: treeSpace.space,
+    machine: machine.name,
+    tree,
+    groups: [
+      ...treeSpace.tabs.map((treeTab): ListingGroup => ({
+        tab: treeTab.tab,
+        folded: tabFolded(treeTab),
+        listings: treeListings(treeTab.terminals, false),
+      })),
+      {
+        tab: null,
+        folded: false,
+        listings: treeListings(treeSpace.loose, true),
+      },
+    ],
+  }));
   if (machine.elsewhere.length > 0)
     sections.push({
       key: `elsewhere:${machine.name ?? ""}`,

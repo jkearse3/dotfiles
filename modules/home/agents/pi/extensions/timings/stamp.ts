@@ -69,9 +69,7 @@ export interface TranscriptStampDataV3 {
 
 /** Supported transcript stamp session-entry data. */
 export type TranscriptStampData =
-  | TranscriptStampDataV1
-  | TranscriptStampDataV2
-  | TranscriptStampDataV3;
+  TranscriptStampDataV1 | TranscriptStampDataV2 | TranscriptStampDataV3;
 
 const TRANSCRIPT_STAMP_V1_KEYS: ReadonlySet<string> = new Set([
   "version",

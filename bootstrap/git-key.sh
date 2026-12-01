@@ -19,5 +19,5 @@ if ! command -v nix >/dev/null 2>&1; then
 	echo 'git-key: Nix is not on PATH; install it as docs/installation.md, "Install Bootstrap Tools", describes, open a new terminal, then rerun' >&2
 	exit 1
 fi
-NIX_SKIP_JJ_SNAPSHOT=1 exec nix run --option warn-dirty false --inputs-from "$repository" nixpkgs#python3 -- \
+NIX_SKIP_JJ_SNAPSHOT=1 exec nix run --option warn-dirty false --inputs-from "$repository" nixpkgs-unstable#python3 -- \
 	-I "$repository/bootstrap/git_key.py" "$@"

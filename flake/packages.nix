@@ -1,5 +1,5 @@
-# Registers repository packages against stable nixpkgs, taking selected
-# dependencies from the shared unstable set that `flake/nixpkgs.nix` constructs.
+# Registers repository packages against the nixpkgs set that
+# `flake/nixpkgs.nix` constructs.
 {
   inputs,
   ...

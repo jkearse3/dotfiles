@@ -1,7 +1,7 @@
-# Constructs the shared unstable nixpkgs set used for selected repository
-# package dependencies, the development shell, and configuration constructors.
-# Stable `pkgs` is flake-parts' default from `inputs.nixpkgs` and is not
-# configured here.
+# Constructs the one nixpkgs set, from `nixpkgs-unstable`, that the flake's own
+# builds use: repository packages, apps, checks, formatters, the development
+# shell, and the configurations. Packages taken from the `llm-agents` input keep
+# that flake's own nixpkgs pin and do not get these overlays.
 {
   inputs,
   ...
@@ -12,20 +12,26 @@
       system,
       ...
     }:
+    let
+      pkgs = import inputs.nixpkgs-unstable {
+        inherit system;
+        config.allowUnfree = true;
+        overlays = [
+          (import inputs.rust-overlay)
+          inputs.nix-index-database.overlays.nix-index
+          (import ../overlays/moreutils.nix)
+        ];
+      };
+    in
     {
-      # flake-parts makes this argument available to dev-shell and configuration
-      # constructors through `perSystem` and `withSystem`, respectively. These
-      # overlays affect that unstable boundary only, not the stable `pkgs`.
+      # flake-parts makes these arguments available to `perSystem` modules and,
+      # through `withSystem`, to the configuration constructors. Setting `pkgs`
+      # replaces flake-parts' default, which would import `inputs.nixpkgs`, so
+      # treefmt-nix's formatters come from this set too. `unstablePkgs` names
+      # the same set.
       _module.args = {
-        unstablePkgs = import inputs.nixpkgs-unstable {
-          inherit system;
-          config.allowUnfree = true;
-          overlays = [
-            (import inputs.rust-overlay)
-            inputs.nix-index-database.overlays.nix-index
-            (import ../overlays/moreutils.nix)
-          ];
-        };
+        inherit pkgs;
+        unstablePkgs = pkgs;
       };
     };
 }

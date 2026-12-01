@@ -9,13 +9,14 @@ packages -> modules -> blueprints -> flake outputs
 ## Layers
 
 `packages/` contains derivation implementations. `flake/packages.nix` registers
-those derivations against the stable package set. `flake/nixpkgs.nix` constructs
-the shared unstable package set used by development shells and output
-constructors.
+those derivations. `flake/nixpkgs.nix` constructs the one package set, from
+`nixpkgs-unstable`, that the flake's own builds use: repository packages, apps,
+checks, formatters, development shells, and configurations. Packages taken from
+the `llm-agents` input, such as `herdr-app` and the coding agents the home
+configuration installs, keep that flake's own nixpkgs pin.
 
 `overlays/` contains nixpkgs overlays that patch or override upstream packages.
-`flake/nixpkgs.nix` applies them to the shared unstable package set only, not
-the stable one.
+`flake/nixpkgs.nix` applies them to that package set.
 
 `modules/home/` and `modules/darwin/` contain reusable Home Manager and
 nix-darwin modules. Importing a feature module normally activates that feature.

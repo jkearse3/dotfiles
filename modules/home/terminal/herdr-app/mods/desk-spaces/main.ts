@@ -370,8 +370,7 @@ export default class SpacesAndAgents extends View {
     // Machines whose spaces are folded away under their header.
     this.folded = new Set(
       JSON.parse(localStorage.getItem("machines.folded") ?? "[]") as (
-        | string
-        | null
+        string | null
       )[],
     );
     this.leftOutMachines = new Set();
@@ -400,8 +399,7 @@ export default class SpacesAndAgents extends View {
     ) as Record<string, string | null>;
     this.foldedBackgrounds = new Set(
       JSON.parse(localStorage.getItem("background.folded") ?? "[]") as (
-        | string
-        | null
+        string | null
       )[],
     );
     // Each agent's last status change and last activity (both kept across

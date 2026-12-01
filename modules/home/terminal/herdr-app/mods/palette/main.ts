@@ -143,24 +143,20 @@ const NAMED: NamedCommand[] = [
   ["pane.split", { direction: "down" }, "Pane", "Split down", "horizontal"],
   ["pane.close", {}, "Pane", "Close pane", "kill"],
   ["pane.zoom", {}, "Pane", "Zoom pane", "maximize fullscreen"],
-  ...["left", "right", "up", "down"].map(
-    (d): NamedCommand => [
-      "pane.go",
-      { direction: d },
-      "Pane",
-      `Focus pane ${d}`,
-      "move go",
-    ],
-  ),
-  ...["left", "right", "up", "down"].map(
-    (d): NamedCommand => [
-      "pane.swap",
-      { direction: d },
-      "Pane",
-      `Swap pane ${d}`,
-      "move",
-    ],
-  ),
+  ...["left", "right", "up", "down"].map((d): NamedCommand => [
+    "pane.go",
+    { direction: d },
+    "Pane",
+    `Focus pane ${d}`,
+    "move go",
+  ]),
+  ...["left", "right", "up", "down"].map((d): NamedCommand => [
+    "pane.swap",
+    { direction: d },
+    "Pane",
+    `Swap pane ${d}`,
+    "move",
+  ]),
   ["mod.open", { name: "space-new" }, "Space", "New space", "workspace folder"],
   ["space.rename", {}, "Space", "Rename space", "workspace"],
   [
@@ -212,15 +208,13 @@ const NAMED: NamedCommand[] = [
   ["app.zoom_out", {}, "App", "Zoom out", "smaller font size"],
   ["app.zoom_reset", {}, "App", "Reset zoom", "font size"],
   ["app.quit", {}, "App", "Quit Herdr", "exit"],
-  ...["graphite", "ink", "moss", "atom-one-dark"].map(
-    (n): NamedCommand => [
-      "app.theme",
-      { name: n },
-      "App",
-      `Theme: ${n.replace(/-/g, " ")}`,
-      "colors look",
-    ],
-  ),
+  ...["graphite", "ink", "moss", "atom-one-dark"].map((n): NamedCommand => [
+    "app.theme",
+    { name: n },
+    "App",
+    `Theme: ${n.replace(/-/g, " ")}`,
+    "colors look",
+  ]),
 ];
 
 /**
