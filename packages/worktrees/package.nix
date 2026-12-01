@@ -85,9 +85,13 @@ pkgs.python3Packages.buildPythonApplication {
     pkgs.python3Packages.unittestCheckHook
     pkgs.zsh
   ];
+  # From the package root, so the tests import as the `tests` package and
+  # share its `support` module.
   unittestFlags = [
     "-s"
     "tests"
+    "-t"
+    "."
   ];
   preCheck = ''
     export WORKTREES_CLI="$out/bin/worktrees"
