@@ -19,10 +19,12 @@ anything rather than failing inside the app.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol, override
 
+from worktrees.messages import PROGRAM, counted_noun
 from worktrees.worktree import Worktree
 
 
@@ -167,3 +169,66 @@ def all_drivers() -> list[SurfaceDriver]:
     from worktrees.rex import RexDriver
 
     return [RexDriver(), HerdrDriver()]
+
+
+@dataclass(frozen=True)
+class OpenSurface:
+    """A surface a worktree is open in, with the driver for its app."""
+
+    driver: SurfaceDriver
+    surface: Surface
+
+
+def open_surfaces(
+    worktree: Worktree, drivers: Sequence[SurfaceDriver]
+) -> list[OpenSurface]:
+    """Return every surface WORKTREE is open in, app by app in DRIVERS order. Raises SurfaceError when an app fails."""
+    return [
+        OpenSurface(driver=driver, surface=surface)
+        for driver in drivers
+        for surface in driver.surfaces_of([worktree]).get(worktree.label, [])
+    ]
+
+
+def surfaces_by_label(
+    drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
+) -> dict[str, list[OpenSurface]]:
+    """Return the surfaces each of WORKTREES is open in, by label, app by app in DRIVERS order.
+
+    A worktree open nowhere has no entry. An app that fails leaves its
+    surfaces out, with a warning, rather than failing the caller.
+    """
+    surfaces: dict[str, list[OpenSurface]] = {}
+    for driver in drivers:
+        try:
+            found = driver.surfaces_of(worktrees)
+        except SurfaceError as error:
+            print(
+                f"{PROGRAM}: warning: {driver.app_name} {driver.surface_noun}s unknown: {error}",
+                file=sys.stderr,
+            )
+            continue
+        for label, app_surfaces in found.items():
+            surfaces.setdefault(label, []).extend(
+                OpenSurface(driver=driver, surface=surface) for surface in app_surfaces
+            )
+    return surfaces
+
+
+def surface_counts(surfaces: Sequence[OpenSurface]) -> list[str]:
+    """Count SURFACES per app, such as ``2 Rex sessions``."""
+    return [
+        counted_noun(count, f"{driver.app_name} {driver.surface_noun}")
+        for driver, count in surfaces_per_app(surfaces)
+    ]
+
+
+def surfaces_per_app(
+    surfaces: Sequence[OpenSurface],
+) -> list[tuple[SurfaceDriver, int]]:
+    """Count SURFACES per app, in the order the apps first appear."""
+    counts: dict[str, tuple[SurfaceDriver, int]] = {}
+    for entry in surfaces:
+        driver, count = counts.get(entry.driver.app_id, (entry.driver, 0))
+        counts[entry.driver.app_id] = (driver, count + 1)
+    return list(counts.values())
