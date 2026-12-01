@@ -37,6 +37,7 @@ import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol, cast
 
 import argcomplete
 from argcomplete.completers import SuppressCompleter
@@ -541,13 +542,19 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
 Completer = Callable[..., Iterable[str] | Mapping[str, str]]
 
 
-def _complete_with(action: argparse.Action, completer: Completer) -> None:
-    """Have shell completion offer COMPLETER's candidates for ACTION's value.
+class _CompletableAction(Protocol):
+    """An argparse action as argcomplete reads it: with a ``completer`` attribute.
 
-    argcomplete reads an action's completer from its ``completer`` attribute,
-    which argparse does not declare.
+    argparse does not declare the attribute; argcomplete reads it from each
+    action it completes.
     """
-    setattr(action, "completer", completer)
+
+    completer: Completer
+
+
+def _complete_with(action: argparse.Action, completer: Completer) -> None:
+    """Have shell completion offer COMPLETER's candidates for ACTION's value."""
+    cast(_CompletableAction, action).completer = completer
 
 
 def _complete_worktrees(action: argparse.Action, **_: object) -> dict[str, str]:

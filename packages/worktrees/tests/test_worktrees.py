@@ -2541,7 +2541,7 @@ class WorktreesTests(unittest.TestCase):
         self.assertEqual(again.stdout, "Nothing to migrate\n")
         self.assertIn(
             "left 2 Rex sessions labelled foo/w to worktree foo/w at ~/.worktrees/projects/foo/w, whose label it is; "
-            + f"if meant for worktree home-foo/w at ~/.worktrees/foo/w, whose old path-based label it was, relabel by hand:\n"
+            + "if meant for worktree home-foo/w at ~/.worktrees/foo/w, whose old path-based label it was, relabel by hand:\n"
             + "  rex session rename session:deep home-foo/w\n  rex session rename session:late home-foo/w\n",
             again.stderr,
         )
