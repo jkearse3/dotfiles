@@ -33,7 +33,6 @@ in
       pkgs,
       system,
       typeCheckingPython,
-      unstablePkgs,
       ...
     }:
     let
@@ -56,7 +55,7 @@ in
             inherit fileset;
           };
         in
-        unstablePkgs.runCommand name
+        pkgs.runCommand name
           {
             nativeBuildInputs = tools;
           }
@@ -78,8 +77,8 @@ in
           name = "lint-nix";
           fileset = lib.fileset.fileFilter (file: file.hasExt "nix") ../.;
           tools = [
-            unstablePkgs.statix
-            unstablePkgs.deadnix
+            pkgs.statix
+            pkgs.deadnix
           ];
           command = ''
             echo "Linting Nix files..."
@@ -98,8 +97,8 @@ in
             (lib.fileset.fileFilter (file: file.hasExt "sh" || file.hasExt "bash") ../.)
           ];
           tools = [
-            unstablePkgs.findutils
-            unstablePkgs.shellcheck
+            pkgs.findutils
+            pkgs.shellcheck
           ];
           command = ''
             echo "Linting shell scripts..."
@@ -125,7 +124,7 @@ in
           # imports; the development shell puts the same interpreter on PATH
           # for editors.
           tools = [
-            unstablePkgs.pyrefly
+            pkgs.pyrefly
             typeCheckingPython
           ];
           command = ''
@@ -139,7 +138,7 @@ in
       # Builds every lint check, the pi extension checks, and the herdr-app mods,
       # whose build checks them, so `nix build .#lint` runs all lint without
       # the slower tests.
-      packages.lint = unstablePkgs.linkFarm "lint" (
+      packages.lint = pkgs.linkFarm "lint" (
         lintChecks
         // {
           inherit (config.packages) herdr-app-mods pi-extensions-checked;
@@ -162,15 +161,15 @@ in
           # built with the same nixpkgs as the wrapper the home profile installs.
           nix-jj-snapshot-behavior = pkgs.callPackage ../packages/nix-jj-snapshot/check.nix { };
 
-          manifest-policy = unstablePkgs.callPackage ../modules/home/secrets/tests/check.nix { };
-          secret-wrappers = unstablePkgs.callPackage ../modules/home/secrets/tests/check.nix {
+          manifest-policy = pkgs.callPackage ../modules/home/secrets/tests/check.nix { };
+          secret-wrappers = pkgs.callPackage ../modules/home/secrets/tests/check.nix {
             test = "secret-wrappers";
           };
 
           # The home build runs this jj config migration's fixture test, but
           # `nix flake check` does not build a home configuration.
           migrate-jj-signing-key =
-            unstablePkgs.callPackage ../modules/home/vcs/jj/migrate-jj-signing-key/package.nix
+            pkgs.callPackage ../modules/home/vcs/jj/migrate-jj-signing-key/package.nix
               { };
 
           # Runs the signing program git and jj use against a stand-in
@@ -182,40 +181,38 @@ in
           # The home build runs this jj config migration's fixture test, but
           # `nix flake check` does not build a home configuration.
           migrate-jj-sign-on-push =
-            unstablePkgs.callPackage ../modules/home/vcs/jj/migrate-jj-sign-on-push/package.nix
+            pkgs.callPackage ../modules/home/vcs/jj/migrate-jj-sign-on-push/package.nix
               { };
 
           # The home build runs this Neovim site migration's fixture test, but
           # `nix flake check` does not build a home configuration.
-          migrate-neovim-site =
-            unstablePkgs.callPackage ../modules/home/neovim/migrate-neovim-site/package.nix
-              { };
+          migrate-neovim-site = pkgs.callPackage ../modules/home/neovim/migrate-neovim-site/package.nix { };
 
           # The deploy tree copies `mod-lib/names.ts` into mods, and the home
           # build runs no test of it.
-          herdr-app-names = unstablePkgs.callPackage ../modules/home/terminal/herdr-app/names-check.nix { };
+          herdr-app-names = pkgs.callPackage ../modules/home/terminal/herdr-app/names-check.nix { };
 
           # The home build runs no test of the mod-lib files the desk-spaces
           # sidebar draws its tree with.
-          herdr-app-mod-lib = unstablePkgs.callPackage ../modules/home/terminal/herdr-app/mod-lib-check.nix {
+          herdr-app-mod-lib = pkgs.callPackage ../modules/home/terminal/herdr-app/mod-lib-check.nix {
             herdrAppMods = config.packages.herdr-app-mods;
           };
 
           # The home build runs no test of the find mod's pure files.
-          herdr-app-find = unstablePkgs.callPackage ../modules/home/terminal/herdr-app/find-check.nix {
+          herdr-app-find = pkgs.callPackage ../modules/home/terminal/herdr-app/find-check.nix {
             herdrAppMods = config.packages.herdr-app-mods;
           };
 
           # Runs the Neovim configuration's plenary specs on the plugin
           # derivations Home Manager installs (`modules/home/neovim/plugins.nix`).
-          neovim = unstablePkgs.callPackage ../modules/home/neovim/nvim/tests/check.nix {
+          neovim = pkgs.callPackage ../modules/home/neovim/nvim/tests/check.nix {
             inherit (config.packages) jjx;
           };
         }
         # Starts Neovim as Home Manager installs it for the blueprint, so the
         # check exists only on that blueprint's system.
         // lib.optionalAttrs (system == neovimStartupBlueprint.system) {
-          neovim-startup = unstablePkgs.callPackage ../modules/home/neovim/startup-check.nix {
+          neovim-startup = pkgs.callPackage ../modules/home/neovim/startup-check.nix {
             neovim = neovimStartupHomeConfig.programs.neovim.finalPackage;
             neovimConfig = neovimStartupHomeConfig.home.file.".config/nvim".source;
             neovimPack = neovimStartupHomeConfig.xdg.dataFile."nvim/site/pack/hm".source;

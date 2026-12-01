@@ -27,11 +27,9 @@
       # flake-parts makes these arguments available to `perSystem` modules and,
       # through `withSystem`, to the configuration constructors. Setting `pkgs`
       # replaces flake-parts' default, which would import `inputs.nixpkgs`, so
-      # treefmt-nix's formatters come from this set too. `unstablePkgs` names
-      # the same set.
+      # treefmt-nix's formatters come from this set too.
       _module.args = {
         inherit pkgs;
-        unstablePkgs = pkgs;
       };
     };
 }

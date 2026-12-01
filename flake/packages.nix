@@ -9,7 +9,6 @@
     {
       pkgs,
       system,
-      unstablePkgs,
       ...
     }:
     let
@@ -34,17 +33,12 @@
       # `rec` lets package recipes explicitly inject sibling repository packages
       # instead of discovering them through the eventual flake output.
       packages = rec {
-        agent-store = pkgs.callPackage ../packages/agent-store/package.nix {
-          inherit (unstablePkgs) git jujutsu;
-        };
+        agent-store = pkgs.callPackage ../packages/agent-store/package.nix { };
         agent-interactive-denied = pkgs.callPackage ../packages/agent-interactive-denied/package.nix { };
         commit-message = pkgs.callPackage ../packages/commit-message/package.nix { };
-        direnv-worktree = pkgs.callPackage ../packages/direnv-worktree/package.nix {
-          inherit (unstablePkgs) git;
-        };
+        direnv-worktree = pkgs.callPackage ../packages/direnv-worktree/package.nix { };
         jjx = pkgs.callPackage ../packages/jjx/package.nix {
           inherit commit-message direnv-worktree worktree-include;
-          inherit (unstablePkgs) jujutsu;
         };
         herdr-app = inputs.llm-agents.packages.${system}.herdr-app;
         herdr-app-mod-types = pkgs.callPackage ../packages/herdr-app-mod-types/package.nix {
@@ -52,30 +46,25 @@
         };
         herdr-app-mods = pkgs.callPackage ../packages/herdr-app-mods/package.nix {
           inherit herdr-app herdr-app-mod-types;
-          inherit (unstablePkgs) typescript;
-          nodejs = unstablePkgs.nodejs_24;
+          nodejs = pkgs.nodejs_24;
           modSources = herdrAppModSources;
         };
         herdr-core = inputs.llm-agents.packages.${system}.herdr-core;
         herdr-jj-workspaces = pkgs.callPackage ../packages/herdr-jj-workspaces/package.nix {
           inherit herdr-app herdr-core jjx;
-          inherit (unstablePkgs) jujutsu;
         };
         nix-jj-snapshot = pkgs.callPackage ../packages/nix-jj-snapshot/package.nix { };
         pi-extension-deps = pkgs.callPackage ../packages/pi-extension-deps/package.nix {
-          inherit (unstablePkgs) nodejs;
           extensions = piExtensions;
         };
         # The types must come from the same pi the home modules install, so this
         # takes the llm-agents package rather than the nixpkgs pi-coding-agent.
         pi-extension-types = pkgs.callPackage ../packages/pi-extension-types/package.nix {
           inherit (inputs.llm-agents.packages.${system}) pi;
-          inherit (unstablePkgs) nodejs;
         };
         pi-extensions-checked = pkgs.callPackage ../packages/pi-extensions-checked/package.nix {
           inherit (inputs.llm-agents.packages.${system}) pi;
           inherit pi-extension-deps pi-extension-types;
-          inherit (unstablePkgs) nodejs typescript;
           extensions = piExtensions;
         };
         pi-extension-root = pkgs.callPackage ../packages/pi-extension-root/package.nix {
@@ -86,12 +75,9 @@
         ports = pkgs.callPackage ../packages/ports/package.nix { };
         scratch-sweep = pkgs.callPackage ../packages/scratch-sweep/package.nix { };
         token-count = pkgs.callPackage ../packages/token-count/package.nix { };
-        worktree-include = pkgs.callPackage ../packages/worktree-include/package.nix {
-          inherit (unstablePkgs) git;
-        };
+        worktree-include = pkgs.callPackage ../packages/worktree-include/package.nix { };
         worktrees = pkgs.callPackage ../packages/worktrees/package.nix {
           inherit herdr-app herdr-core jjx;
-          inherit (unstablePkgs) jujutsu;
         };
       };
     };

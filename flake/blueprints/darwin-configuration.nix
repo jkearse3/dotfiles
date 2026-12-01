@@ -5,12 +5,12 @@
 blueprint:
 withSystem blueprint.system (
   {
-    unstablePkgs,
+    pkgs,
     ...
   }:
   let
     darwinBaselineModule = {
-      nixpkgs.pkgs = unstablePkgs;
+      nixpkgs.pkgs = pkgs;
 
       system.primaryUser = blueprint.user.name;
       system.stateVersion = blueprint.darwin.stateVersion;

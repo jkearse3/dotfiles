@@ -7,9 +7,9 @@
 # here too.
 {
   perSystem =
-    { unstablePkgs, ... }:
+    { pkgs, ... }:
     {
-      _module.args.typeCheckingPython = unstablePkgs.python3.withPackages (pythonPackages: [
+      _module.args.typeCheckingPython = pkgs.python3.withPackages (pythonPackages: [
         # worktrees' shell completion.
         pythonPackages.argcomplete
       ]);

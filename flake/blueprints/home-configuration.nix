@@ -20,7 +20,7 @@ withSystem blueprint.system (
   {
     config,
     system,
-    unstablePkgs,
+    pkgs,
     ...
   }:
   let
@@ -44,7 +44,7 @@ withSystem blueprint.system (
     });
   in
   home-manager.lib.homeManagerConfiguration {
-    pkgs = unstablePkgs;
+    inherit pkgs;
     modules = [
       homeManagerBaselineModule
       blueprint.home.module

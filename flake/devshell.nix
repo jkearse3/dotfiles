@@ -3,11 +3,11 @@
     {
       config,
       typeCheckingPython,
-      unstablePkgs,
+      pkgs,
       ...
     }:
     {
-      devShells.default = unstablePkgs.mkShell {
+      devShells.default = pkgs.mkShell {
         packages = [
           # First, so its python3 comes before the plain one jjx and
           # commit-message bring onto PATH: editors' Pyrefly then resolves the
@@ -18,22 +18,22 @@
           config.packages.commit-message
           config.packages.jjx
 
-          unstablePkgs.bash
-          unstablePkgs.pyrefly
-          unstablePkgs.coreutils
-          unstablePkgs.deadnix
-          unstablePkgs.git
-          unstablePkgs.gnugrep
-          unstablePkgs.gnused
-          unstablePkgs.jq
-          unstablePkgs.jujutsu
-          unstablePkgs.nodejs
-          unstablePkgs.nvd
-          unstablePkgs.perl
-          unstablePkgs.secretspec
-          unstablePkgs.shellcheck
-          unstablePkgs.statix
-          unstablePkgs.typescript
+          pkgs.bash
+          pkgs.pyrefly
+          pkgs.coreutils
+          pkgs.deadnix
+          pkgs.git
+          pkgs.gnugrep
+          pkgs.gnused
+          pkgs.jq
+          pkgs.jujutsu
+          pkgs.nodejs
+          pkgs.nvd
+          pkgs.perl
+          pkgs.secretspec
+          pkgs.shellcheck
+          pkgs.statix
+          pkgs.typescript
         ];
 
         # Editors resolve pi's modules through this link, which the extensions'
@@ -48,7 +48,7 @@
         # way, linked per checkout for the same reason, and replaced on every
         # start so a herdr-app bump cannot leave editors on the old app's API.
         shellHook = ''
-          piRepoRoot="$(${unstablePkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
+          piRepoRoot="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
           if [ -z "$piRepoRoot" ]; then
             echo "devshell: pi extension types not linked; not inside a git worktree" >&2
           elif [ ! -d "$piRepoRoot/modules/home/agents/pi/extensions" ]; then
@@ -63,7 +63,7 @@
           fi
           unset piRepoRoot
 
-          herdrAppRepoRoot="$(${unstablePkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
+          herdrAppRepoRoot="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
           if [ -z "$herdrAppRepoRoot" ]; then
             echo "devshell: herdr-app mod types not linked; not inside a git worktree" >&2
           elif [ ! -d "$herdrAppRepoRoot/modules/home/terminal/herdr-app" ]; then

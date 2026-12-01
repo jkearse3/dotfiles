@@ -27,12 +27,10 @@ in
     {
       pkgs,
       self',
-      unstablePkgs,
       ...
     }:
     let
       dotfilesApps = pkgs.callPackage ../packages/dotfiles-apps/package.nix {
-        inherit (unstablePkgs) nh nix-output-monitor;
         inherit (self'.packages) commit-message token-count;
         inherit (config.flake) blueprints;
       };
@@ -68,7 +66,7 @@ in
             {
               nativeBuildInputs = [
                 pkgs.git
-                unstablePkgs.jujutsu
+                pkgs.jujutsu
               ];
             }
             ''
@@ -87,7 +85,7 @@ in
               nativeBuildInputs = [
                 pkgs.git
                 pkgs.jq
-                unstablePkgs.jujutsu
+                pkgs.jujutsu
               ];
             }
             ''
