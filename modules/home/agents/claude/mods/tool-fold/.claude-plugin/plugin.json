@@ -1,0 +1,6 @@
+{
+  "name": "tool-fold",
+  "version": "0.1.0",
+  "description": "Folds each tool call in the terminal transcript to one line that shows how it ended; a click opens it",
+  "types": "./types/index.d.ts"
+}
