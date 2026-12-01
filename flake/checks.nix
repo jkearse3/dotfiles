@@ -120,9 +120,9 @@ in
           # Pyrefly queries the interpreter for the Python version and
           # platform; without one it falls back to defaults that report
           # different diagnostics than an editor or shell with Python does.
-          # `typeCheckingPython` also carries the repository's third-party
-          # imports; the development shell puts the same interpreter on PATH
-          # for editors.
+          # `typeCheckingPython` also carries the third-party imports of the
+          # Python `pyrefly.toml` checks; the development shell puts the same
+          # interpreter on PATH for editors.
           tools = [
             pkgs.pyrefly
             typeCheckingPython
