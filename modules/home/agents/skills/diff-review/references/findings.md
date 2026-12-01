@@ -62,28 +62,33 @@ drop it.
 
 ## Root Cause
 
-Name each defect's **root cause**: the guarantee the code lacks, such as "every
-loop path either makes progress or asks", not just the path that broke. Check
-every path in the target that guarantee should cover; each one that fails joins
-the finding's **path set**. Defects that share a missing guarantee are one
-finding. When earlier findings keep recurring in one component, several defects
-stem from its structure, or defects arise in what corrections of earlier
-findings added, and a simpler structure would remove them, report one finding
-proposing that structure, with those defects as its path set; it may drop
-mechanism added for earlier findings that no longer count or that it resolves.
+Name each defect's **root cause**: the guarantee the code or text lacks, such as
+"every loop path either makes progress or asks" or "every claim in this
+description matches its diff", not just the path that broke. Find every path in
+the target, or elsewhere that the target made wrong, that guarantee should cover
+by searching for it, not from what you happened to read, and check each; each
+one that fails joins the finding's **path set**. Defects that share a missing
+guarantee are one finding. When earlier findings keep recurring in one
+component, several defects stem from its structure, or defects arise in what
+corrections of earlier findings added, and a simpler structure would remove
+them, report one finding proposing that structure, with those defects as its
+path set; it may drop mechanism added for earlier findings that no longer count
+or that it resolves.
 
 ## Correction
 
 Give the smallest change that fixes the root cause, never a workaround that
 hides the symptom, including a check downstream of where the bad state arises.
-When text claims more than the code enforces and nothing relies on the broader
-claim, narrowing the text is the fix. A text correction replaces or shortens
-text rather than appending, and one to agent text follows `skill-style`. The
-correction stays within the code the target changes or made inconsistent, plus
-checks for its behavior. When the root fix needs more, such as code outside the
-target or a changed external contract, the finding is `design`: state the real
-fix and what it touches, the contained workaround and the risk it leaves, and
-whether the approach itself needs rethinking.
+The correction keeps the guarantee itself: its code adds no path that breaks it,
+and its text makes only claims the code supports. When text claims more than the
+code enforces and nothing relies on the broader claim, narrowing the text is the
+fix. A text correction replaces or shortens text rather than appending, and one
+to agent text follows `skill-style`. The correction stays within the code the
+target changes or made inconsistent, plus checks for its behavior. When the root
+fix needs more, such as code outside the target or a changed external contract,
+the finding is `design`: state the real fix and what it touches, the contained
+workaround and the risk it leaves, and whether the approach itself needs
+rethinking.
 
 ## Shape
 

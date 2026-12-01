@@ -10,11 +10,14 @@ output follows its source instead of reading every line. Then trace the target.
 
 ## Trace
 
-1. **List the behaviors** the target adds, changes, or removes: commands, keys,
-   APIs, config, data formats, outputs, failure handling, and the claims its
-   text makes. For each mechanism it replaces or removes, also list the
-   guarantees the old one gave, including implicit ones such as validation,
-   permission scope, error reporting, and ordering.
+1. **List the behaviors and claims** the target adds, changes, or removes.
+   Behaviors are commands, keys, APIs, config, data formats, outputs, and
+   failure handling; for each mechanism the target replaces or removes, also
+   list the guarantees the old one gave, including implicit ones such as
+   validation, permission scope, error reporting, and ordering. Claims are every
+   statement in each revision description and in text the target adds or
+   changes, plus every statement elsewhere in the repository about a name the
+   step 2 search finds.
 2. **Trace each behavior** from every trigger to what a user, caller, or system
    observes, comparing with the base where behavior changed. Find triggers by
    searching for every reference to each name the target adds, changes, or
@@ -36,14 +39,18 @@ output follows its source instead of reading every line. Then trace the target.
      written for rather than the widest input it admits; credentials, personal
      data, or license-restricted material in the diff; a check that reads or
      changes production, shared, or other non-disposable state.
-   - `landing` and `text`: run
+   - `landing` and `text`: a listed claim the code does not bear out; check each
+     one, since text goes stale a sentence at a time and a sample misses most of
+     it. Run
      `printf '%s\n' "$desc" | commit-message validate --require-body --conventional`
      on each description, dropping `--conventional` when repository docs define
      their own format, and judge the rules it cannot check by reading.
 4. **Load `dependencies.md`** beside this file when the target changes a
    dependency version, lockfile, or package source.
 
-Cover every behavior even after finding a defect.
+Cover every behavior and claim even after finding a defect. Count an area as
+traced only when you checked all of it; list what you only skimmed, such as
+tests read by name alone, as unreached.
 
 ## Evidence and Checks
 
@@ -62,12 +69,13 @@ case raise it as a candidate with that evidence.
 
 ## Return
 
-- **Coverage:** granularity, behaviors traced, unreached areas with the missing
-  evidence, references loaded, check evidence admitted and ignored, known issues
-  the target neither introduces nor worsens, and declined candidates that stay
-  declined.
+- **Coverage:** granularity, behaviors and claims traced, unreached areas with
+  the missing evidence, references loaded, check evidence admitted and ignored,
+  known issues the target neither introduces nor worsens, and declined
+  candidates that stay declined.
 - **Criteria:** each `satisfied`, `not satisfied`, or `blocked`, with evidence.
-- **Candidates:** in the `findings.md` shape, only those your evidence shows are
-  blockers the verifier will confirm; drop one you expect it to decline. A
-  suspected blocker you cannot settle is a candidate only when `findings.md`
-  would make it a `question`.
+- **Candidates:** in the `findings.md` shape, every blocker your evidence
+  supports, including one you judge borderline: the verifier sets the bar, and a
+  later review given its declines keeps them. Leave out what `findings.md` says
+  is not a finding. A suspected blocker you cannot settle is a candidate only
+  when `findings.md` would make it a `question`.

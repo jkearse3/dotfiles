@@ -86,7 +86,9 @@ set the finding aside for the user instead.
    parents, then dispatch the fixer with the target's change IDs, those findings
    with their owners, the criteria and context, and every decision. The fixer
    follows `coding-style`, performs no delegation, and fixes each finding's root
-   cause on every path its owner holds; the next review raises paths that later
+   cause on every path its owner holds, searching for those paths itself rather
+   than relying on the finding's path set and checking a correction's wording
+   against the code before using it; the next review raises paths that later
    revisions hold. It visits owners earliest first: `jj new <owner>`, edit, then
    `jj squash --into <owner>`. When a squash leaves a target revision
    conflicted, it resolves the conflict the same way in that revision, keeping
