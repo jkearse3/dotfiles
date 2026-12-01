@@ -126,6 +126,7 @@ rex.bind("ctrl+b>ctrl+0", "session_move_down")
 -- Window and config
 rex.bind("ctrl+b>shift+;", "client.palette.toggle")
 rex.bind("ctrl+b>b", "client.sidebar.toggle")
+rex.bind("ctrl+b>a", "client.sidebar.activity.toggle")
 rex.bind("ctrl+b>r", "client.config.reload")
 
 -- Repeat mode: stands in for tmux's `bind -r`. ctrl+b ctrl+r enters it; the
