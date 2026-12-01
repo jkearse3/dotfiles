@@ -47,7 +47,15 @@
         # The herdr-app mods' `tsconfig.json` extends `.herdr-app-types` the same
         # way, linked per checkout for the same reason, and replaced on every
         # start so a herdr-app bump cannot leave editors on the old app's API.
+        #
+        # Python's setup hook exports PYTHONPATH with the site-packages of every
+        # Python package above. Nothing here needs it: typeCheckingPython finds
+        # its own modules, and jjx and commit-message are wrapped programs. Left
+        # set, it adds the installed jjx and commit-message to the import path
+        # editors' Pyrefly resolves, which the lint check does not see.
         shellHook = ''
+          unset PYTHONPATH
+
           piRepoRoot="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
           if [ -z "$piRepoRoot" ]; then
             echo "devshell: pi extension types not linked; not inside a git worktree" >&2
