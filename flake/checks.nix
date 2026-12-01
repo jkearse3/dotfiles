@@ -106,13 +106,14 @@ in
           '';
         };
 
-        # `pyrefly.toml` selects the checked directories and import roots, so
-        # the fileset carries every Python source and project file rather than
-        # repeating that list.
+        # `pyrefly.toml` selects the checked directories and import roots, and
+        # `ruff.toml` the files Ruff lints, so the fileset carries every Python
+        # source and project file rather than repeating those lists.
         lint-python = mkLintCheck {
           name = "lint-python";
           fileset = lib.fileset.unions [
             ../pyrefly.toml
+            ../ruff.toml
             (lib.fileset.fileFilter (
               file: file.hasExt "py" || file.hasExt "pyi" || file.name == "pyproject.toml"
             ) ../.)
@@ -125,11 +126,15 @@ in
           # interpreter on PATH for editors.
           tools = [
             pkgs.pyrefly
+            pkgs.ruff
             typeCheckingPython
           ];
+          # The source copy is read-only, so Ruff keeps no cache.
           command = ''
             echo "Checking Python types..."
             pyrefly check --min-severity warn
+            echo "Linting Python..."
+            ruff check --no-cache
           '';
         };
       };

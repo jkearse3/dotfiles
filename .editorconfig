@@ -1,0 +1,8 @@
+# Conventions for editors that read EditorConfig.
+root = true
+
+# Ruff formats Python to 88 columns and its W505 rule (ruff.toml) holds
+# docstrings and standalone comments to the same width, so editors that
+# honor max_line_length wrap at that width.
+[*.py]
+max_line_length = 88
