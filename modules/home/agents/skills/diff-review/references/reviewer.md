@@ -72,7 +72,7 @@ case raise it as a candidate with that evidence.
 - **Coverage:** granularity, behaviors and claims traced, unreached areas with
   the missing evidence, references loaded, check evidence admitted and ignored,
   known issues the target neither introduces nor worsens, and declined
-  candidates that stay declined.
+  candidates that stay declined, with their disproving evidence.
 - **Criteria:** each `satisfied`, `not satisfied`, or `blocked`, with evidence.
 - **Candidates:** in the `findings.md` shape, every blocker your evidence
   supports, including one you judge borderline: the verifier sets the bar, and a
