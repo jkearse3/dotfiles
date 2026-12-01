@@ -32,6 +32,7 @@ in
       config,
       pkgs,
       system,
+      typeCheckingPython,
       unstablePkgs,
       ...
     }:
@@ -120,11 +121,12 @@ in
           # Pyrefly queries the interpreter for the Python version and
           # platform; without one it falls back to defaults that report
           # different diagnostics than an editor or shell with Python does.
-          # The interpreter also carries the packages' third-party imports,
-          # so Pyrefly resolves them.
+          # `typeCheckingPython` also carries the repository's third-party
+          # imports; the development shell puts the same interpreter on PATH
+          # for editors.
           tools = [
             unstablePkgs.pyrefly
-            (unstablePkgs.python3.withPackages (pythonPackages: [ pythonPackages.argcomplete ]))
+            typeCheckingPython
           ];
           command = ''
             echo "Checking Python types..."

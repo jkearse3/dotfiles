@@ -2,12 +2,18 @@
   perSystem =
     {
       config,
+      typeCheckingPython,
       unstablePkgs,
       ...
     }:
     {
       devShells.default = unstablePkgs.mkShell {
         packages = [
+          # First, so its python3 comes before the plain one jjx and
+          # commit-message bring onto PATH: editors' Pyrefly then resolves the
+          # third-party imports the lint check does.
+          typeCheckingPython
+
           config.treefmt.build.wrapper
           config.packages.commit-message
           config.packages.jjx
