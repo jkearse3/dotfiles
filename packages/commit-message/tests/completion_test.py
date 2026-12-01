@@ -28,18 +28,16 @@ def fish_candidates(commandline: str) -> set[str]:
         str(FISH_COMPLETION),
         commandline,
     )
-    return {line.partition("\t")[0] for line in result.stdout.splitlines() if line != ""}
+    return {
+        line.partition("\t")[0] for line in result.stdout.splitlines() if line != ""
+    }
 
 
 @final
 class CompletionTests(unittest.TestCase):
     def test_fish_completes_subcommands_and_options(self) -> None:
-        self.assertEqual(
-            {"format", "validate"}, fish_candidates("commit-message ")
-        )
-        self.assertIn(
-            "--body-width", fish_candidates("commit-message format --")
-        )
+        self.assertEqual({"format", "validate"}, fish_candidates("commit-message "))
+        self.assertIn("--body-width", fish_candidates("commit-message format --"))
         validate_options = fish_candidates("commit-message validate --")
         self.assertIn("--subject-width", validate_options)
         self.assertIn("--body-width", validate_options)

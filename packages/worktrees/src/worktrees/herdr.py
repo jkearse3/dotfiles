@@ -74,12 +74,16 @@ class HerdrDriver(SurfaceDriver):
             return {}
 
     @override
-    def strict_surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+    def strict_surfaces_of(
+        self, worktrees: Sequence[Worktree]
+    ) -> dict[str, list[Surface]]:
         labels = {worktree.label for worktree in worktrees}
         found: dict[str, list[Surface]] = {}
         for space in _local_spaces():
             if space.name in labels:
-                found.setdefault(space.name, []).append(Surface(id=space.space_id, label=space.name))
+                found.setdefault(space.name, []).append(
+                    Surface(id=space.space_id, label=space.name)
+                )
         return found
 
     @override
@@ -100,7 +104,9 @@ class HerdrDriver(SurfaceDriver):
 
     @override
     def describe(self, surface: Surface) -> str:
-        space = next((space for space in _local_spaces() if space.space_id == surface.id), None)
+        space = next(
+            (space for space in _local_spaces() if space.space_id == surface.id), None
+        )
         if space is None:
             raise SurfaceError(f"the Herdr app has no space {surface.id}")
         tab_names = ", ".join(tab.name for tab in space.tabs)
@@ -120,7 +126,9 @@ class HerdrDriver(SurfaceDriver):
 
     @override
     def close(self, surface: Surface) -> None:
-        _ = _herdr_app_json("do", "space.close", json.dumps({"id": surface.id, "confirmed": True}))
+        _ = _herdr_app_json(
+            "do", "space.close", json.dumps({"id": surface.id, "confirmed": True})
+        )
 
     @override
     def rename(self, surface: Surface, label: str) -> None:
@@ -199,7 +207,12 @@ def _caller_space() -> str:
     if address == "":
         return ""
     try:
-        result = subprocess.run(["hc", "get", address, "--json"], check=False, capture_output=True, text=True)
+        result = subprocess.run(
+            ["hc", "get", address, "--json"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
     except OSError:
         return ""
     if result.returncode != 0:
@@ -219,17 +232,23 @@ def _herdr_app_json(*arguments: str) -> dict[str, object]:
     """
     command = " ".join(arguments[:2])
     try:
-        result = subprocess.run(["herdr-app", *arguments], check=False, capture_output=True, text=True)
+        result = subprocess.run(
+            ["herdr-app", *arguments], check=False, capture_output=True, text=True
+        )
     except OSError as error:
         raise SurfaceError(f"could not run herdr-app: {error}") from error
     if result.returncode != 0:
         if NO_WINDOW_MESSAGE in result.stderr:
-            raise NoHerdrWindowError("no Herdr window is open; open the Herdr app and run again")
+            raise NoHerdrWindowError(
+                "no Herdr window is open; open the Herdr app and run again"
+            )
         raise SurfaceError(f"herdr-app {command} failed: {_failure_detail(result)}")
     try:
         return _object(cast(object, json.loads(result.stdout)))
     except json.JSONDecodeError as error:
-        raise SurfaceError(f"herdr-app {command} printed invalid JSON: {error}") from error
+        raise SurfaceError(
+            f"herdr-app {command} printed invalid JSON: {error}"
+        ) from error
 
 
 def _failure_detail(result: subprocess.CompletedProcess[str]) -> str:
@@ -255,7 +274,11 @@ def _object(value: object) -> dict[str, object]:
 
 
 def _list_of(value: object) -> list[dict[str, object]]:
-    return [_object(item) for item in cast(list[object], value)] if isinstance(value, list) else []
+    return (
+        [_object(item) for item in cast(list[object], value)]
+        if isinstance(value, list)
+        else []
+    )
 
 
 def _string(value: object) -> str:

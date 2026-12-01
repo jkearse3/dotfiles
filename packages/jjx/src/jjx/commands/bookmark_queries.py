@@ -27,9 +27,7 @@ def nearest(revset: str) -> list[str]:
         failure="failed to find nearest bookmark",
     )
     return [
-        decode_json_string(
-            line, error_type=BookmarkQueryError, context="bookmark name"
-        )
+        decode_json_string(line, error_type=BookmarkQueryError, context="bookmark name")
         for line in output.splitlines()
         if line != ""
     ]

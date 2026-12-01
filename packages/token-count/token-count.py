@@ -13,7 +13,9 @@ ENCODING = "o200k_base"
 
 
 class Encoding(Protocol):
-    def encode(self, text: str, *, disallowed_special: tuple[str, ...]) -> list[int]: ...
+    def encode(
+        self, text: str, *, disallowed_special: tuple[str, ...]
+    ) -> list[int]: ...
 
 
 class Tiktoken(Protocol):
@@ -37,7 +39,7 @@ def parse_args() -> Args:
         description=(
             "Count o200k_base reference tokens in UTF-8 files or standard input. "
             "Counts exclude provider framing and other request context."
-        )
+        ),
     )
     _ = parser.add_argument(
         "--json",

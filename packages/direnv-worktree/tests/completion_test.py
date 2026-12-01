@@ -34,7 +34,9 @@ def fish_candidates(commandline: str) -> set[str]:
         str(FISH_COMPLETION),
         commandline,
     )
-    return {line.partition("\t")[0] for line in result.stdout.splitlines() if line != ""}
+    return {
+        line.partition("\t")[0] for line in result.stdout.splitlines() if line != ""
+    }
 
 
 def wait_for(path: Path, master: int, process: subprocess.Popen[bytes]) -> None:
@@ -128,12 +130,8 @@ class CompletionTests(unittest.TestCase):
             fish_candidates("direnv-worktree "),
         )
         self.assertIn("--help", fish_candidates("direnv-worktree --"))
-        self.assertEqual(
-            {"--help"}, fish_candidates("direnv-worktree enable --")
-        )
-        self.assertEqual(
-            {"--help"}, fish_candidates("direnv-worktree prepare --")
-        )
+        self.assertEqual({"--help"}, fish_candidates("direnv-worktree enable --"))
+        self.assertEqual({"--help"}, fish_candidates("direnv-worktree prepare --"))
 
     def test_prepare_completes_directories_only(self) -> None:
         with TemporaryDirectory(dir=PROJECT_ROOT) as directory:

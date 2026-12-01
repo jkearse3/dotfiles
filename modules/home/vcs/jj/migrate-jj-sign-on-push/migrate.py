@@ -73,14 +73,18 @@ def migrate_repo_config(config_path: Path) -> None:
     signs_on_push: object = git_settings["sign-on-push"]
     old_revsets = old_settings.get("revsets", {})
     if not isinstance(signs_on_push, bool) or not isinstance(old_revsets, dict):
-        warn(config_path, "unexpected git.sign-on-push or revsets value; left unchanged")
+        warn(
+            config_path, "unexpected git.sign-on-push or revsets value; left unchanged"
+        )
         return
 
     # None when the file already sets the revset, which then wins over the old key.
     added_revset = (
         None
         if "git-sign-on-push" in old_revsets
-        else "~signed() & mine()" if signs_on_push else "none()"
+        else "~signed() & mine()"
+        if signs_on_push
+        else "none()"
     )
     expected_settings = expected_migrated_settings(
         old_settings, git_settings, old_revsets, added_revset
@@ -107,7 +111,9 @@ def migrate_repo_config(config_path: Path) -> None:
     if added_revset is None:
         print(f"{config_path}: {removed}, kept the existing revsets.git-sign-on-push")
     else:
-        print(f'{config_path}: {removed}, set revsets.git-sign-on-push = "{added_revset}"')
+        print(
+            f'{config_path}: {removed}, set revsets.git-sign-on-push = "{added_revset}"'
+        )
 
 
 def expected_migrated_settings(

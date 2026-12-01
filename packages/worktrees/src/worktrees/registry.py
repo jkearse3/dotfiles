@@ -43,7 +43,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from worktrees.worktree import Repository, WorktreeError, display_path, follows_name_rule, is_same_folder
+from worktrees.worktree import (
+    Repository,
+    WorktreeError,
+    display_path,
+    follows_name_rule,
+    is_same_folder,
+)
 
 
 class RegistryError(WorktreeError):
@@ -94,7 +100,9 @@ class RegistryEdit:
     breaking one, so callers check them first to give their own messages.
     """
 
-    def __init__(self, document: dict[str, object], repositories: list[Repository]) -> None:
+    def __init__(
+        self, document: dict[str, object], repositories: list[Repository]
+    ) -> None:
         # The whole JSON document, unknown keys and fields included, as it is to be written back.
         self.document: dict[str, object] = document
         self._repositories: list[Repository] = repositories
@@ -108,7 +116,9 @@ class RegistryEdit:
     def add(self, name: str, checkout: Path) -> Repository:
         """Register the main checkout CHECKOUT under NAME, after every other entry, and return it."""
         if not follows_name_rule(name):
-            raise RegistryError(f"repository name {name!r} must be one path component that does not start with -")
+            raise RegistryError(
+                f"repository name {name!r} must be one path component that does not start with -"
+            )
         if any(repository.name == name for repository in self._repositories):
             raise RegistryError(f"a repository is already registered as {name}")
         self._check_folder_unregistered(checkout)
@@ -126,44 +136,69 @@ class RegistryEdit:
         entry = cast(dict[str, object], self._entries()[name])
         entry["path"] = display_path(checkout)
         moved = Repository(name=name, checkout=checkout)
-        self._repositories = [moved if repository.name == name else repository for repository in self._repositories]
+        self._repositories = [
+            moved if repository.name == name else repository
+            for repository in self._repositories
+        ]
         self.is_changed = True
         return moved
 
     def rename(self, name: str, new_name: str) -> Repository:
         """Register repository NAME as NEW_NAME instead, keeping its position, path, and other fields, and return it."""
         if not follows_name_rule(new_name):
-            raise RegistryError(f"repository name {new_name!r} must be one path component that does not start with -")
+            raise RegistryError(
+                f"repository name {new_name!r} must be one path component that does not start with -"
+            )
         if any(repository.name == new_name for repository in self._repositories):
             raise RegistryError(f"a repository is already registered as {new_name}")
-        existing = next((repository for repository in self._repositories if repository.name == name), None)
+        existing = next(
+            (
+                repository
+                for repository in self._repositories
+                if repository.name == name
+            ),
+            None,
+        )
         if existing is None:
             raise RegistryError(f"no repository is registered as {name}")
 
         # The entries are rebuilt in order, since a dict cannot rename a key in place.
         entries = self._entries()
-        renamed_entries = {new_name if key == name else key: entry for key, entry in entries.items()}
+        renamed_entries = {
+            new_name if key == name else key: entry for key, entry in entries.items()
+        }
         entries.clear()
         entries.update(renamed_entries)
         renamed = Repository(name=new_name, checkout=existing.checkout)
-        self._repositories = [renamed if repository.name == name else repository for repository in self._repositories]
+        self._repositories = [
+            renamed if repository.name == name else repository
+            for repository in self._repositories
+        ]
         self.is_changed = True
         return renamed
 
     def remove(self, name: str) -> None:
         """Unregister repository NAME."""
         del self._entries()[name]
-        self._repositories = [repository for repository in self._repositories if repository.name != name]
+        self._repositories = [
+            repository for repository in self._repositories if repository.name != name
+        ]
         self.is_changed = True
 
     def _entries(self) -> dict[str, object]:
         """The document's ``repositories`` object, added after its other keys when it had none."""
         return cast(dict[str, object], self.document.setdefault("repositories", {}))
 
-    def _check_folder_unregistered(self, checkout: Path, *, except_name: str | None = None) -> None:
+    def _check_folder_unregistered(
+        self, checkout: Path, *, except_name: str | None = None
+    ) -> None:
         for repository in self._repositories:
-            if repository.name != except_name and is_same_folder(repository.checkout, checkout):
-                raise RegistryError(f"{display_path(checkout)} is already registered as {repository.name}")
+            if repository.name != except_name and is_same_folder(
+                repository.checkout, checkout
+            ):
+                raise RegistryError(
+                    f"{display_path(checkout)} is already registered as {repository.name}"
+                )
 
 
 @contextmanager
@@ -193,8 +228,13 @@ def write_converted_registry(repositories: Sequence[Repository]) -> None:
     """
     with _registry_lock():
         if registry_path().exists():
-            raise RegistryError(f"{registry_path()} appeared while converting; run worktrees repo migrate again")
-        entries: dict[str, object] = {repository.name: {"path": display_path(repository.checkout)} for repository in repositories}
+            raise RegistryError(
+                f"{registry_path()} appeared while converting; run worktrees repo migrate again"
+            )
+        entries: dict[str, object] = {
+            repository.name: {"path": display_path(repository.checkout)}
+            for repository in repositories
+        }
         _write_document({"repositories": entries})
 
 
@@ -211,7 +251,9 @@ def read_old_registry() -> list[Path]:
     except FileNotFoundError:
         return []
     except OSError as error:
-        raise RegistryError(f"could not read the registry {old_registry_path()}: {error}") from error
+        raise RegistryError(
+            f"could not read the registry {old_registry_path()}: {error}"
+        ) from error
 
     checkouts: list[Path] = []
     for line in lines:
@@ -256,7 +298,9 @@ class _RuleError(Exception):
 
 def _parse(text: str) -> _Loaded:
     try:
-        document = cast(object, json.loads(text, object_pairs_hook=_object_without_repeated_keys))
+        document = cast(
+            object, json.loads(text, object_pairs_hook=_object_without_repeated_keys)
+        )
     except json.JSONDecodeError as error:
         raise _RuleError(f"it is not valid JSON: {error}") from None
     if not isinstance(document, dict):
@@ -265,20 +309,32 @@ def _parse(text: str) -> _Loaded:
 
     entries = document.get("repositories", {})
     if not isinstance(entries, dict):
-        raise _RuleError('"repositories" must be an object mapping each repository\'s name to its entry')
+        raise _RuleError(
+            '"repositories" must be an object mapping each repository\'s name to its entry'
+        )
     repositories: list[Repository] = []
     folders: dict[str, str] = {}
     for name, entry in cast(dict[str, object], entries).items():
         if not follows_name_rule(name):
-            raise _RuleError(f"repository name {name!r} must be one path component that does not start with -")
-        path = cast(dict[str, object], entry).get("path") if isinstance(entry, dict) else None
+            raise _RuleError(
+                f"repository name {name!r} must be one path component that does not start with -"
+            )
+        path = (
+            cast(dict[str, object], entry).get("path")
+            if isinstance(entry, dict)
+            else None
+        )
         if not isinstance(path, str):
-            raise _RuleError(f'repository {name!r} must be an object with a string "path"')
+            raise _RuleError(
+                f'repository {name!r} must be an object with a string "path"'
+            )
 
         checkout = Path(path).expanduser()
         folder = os.path.realpath(checkout)
         if folder in folders:
-            raise _RuleError(f"repositories {folders[folder]!r} and {name!r} name the same folder, {folder}")
+            raise _RuleError(
+                f"repositories {folders[folder]!r} and {name!r} name the same folder, {folder}"
+            )
         folders[folder] = name
         repositories.append(Repository(name=name, checkout=checkout))
     return _Loaded(document=document, repositories=repositories)
@@ -304,7 +360,9 @@ def _registry_lock() -> Generator[None]:
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o644)
     except OSError as error:
-        raise RegistryError(f"could not lock the registry with {lock_path}: {error}") from error
+        raise RegistryError(
+            f"could not lock the registry with {lock_path}: {error}"
+        ) from error
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX)
         yield
@@ -319,11 +377,15 @@ def _write_document(document: dict[str, object]) -> None:
     temporary: Path | None = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=".repositories-", delete=False) as file:
+        with tempfile.NamedTemporaryFile(
+            "w", dir=path.parent, prefix=".repositories-", delete=False
+        ) as file:
             temporary = Path(file.name)
             _ = file.write(json.dumps(document, indent=2, ensure_ascii=False) + "\n")
         os.replace(temporary, path)
     except OSError as error:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-        raise RegistryError(f"could not write the registry {registry_path()}: {error}") from error
+        raise RegistryError(
+            f"could not write the registry {registry_path()}: {error}"
+        ) from error

@@ -99,7 +99,11 @@ def main() -> int:
 def parse_arguments(arguments: list[str]) -> Request | None:
     """Validates the whole command line before any repository discovery, so
     malformed input fails with a usage error. Returns None on a usage error."""
-    if len(arguments) < 3 or arguments[0] not in ("root", "dir", "new") or arguments[1] != "--workspace":
+    if (
+        len(arguments) < 3
+        or arguments[0] not in ("root", "dir", "new")
+        or arguments[1] != "--workspace"
+    ):
         return None
     command, workspace, operands = arguments[0], arguments[2], arguments[3:]
 
@@ -155,8 +159,17 @@ def resolve_root(workspace: Path) -> Path:
     """Returns the main checkout for an existing absolute workspace directory."""
     # Git lists its main worktree first, so linked worktrees share the main
     # checkout's store instead of creating separate stores.
-    if output(["git", "-C", str(workspace), "rev-parse", "--is-inside-work-tree"], quiet=True) == "true":
-        worktrees = output(["git", "-C", str(workspace), "worktree", "list", "--porcelain", "-z"], quiet=False)
+    if (
+        output(
+            ["git", "-C", str(workspace), "rev-parse", "--is-inside-work-tree"],
+            quiet=True,
+        )
+        == "true"
+    ):
+        worktrees = output(
+            ["git", "-C", str(workspace), "worktree", "list", "--porcelain", "-z"],
+            quiet=False,
+        )
         for field in [] if worktrees is None else worktrees.split("\0"):
             if field.startswith("worktree "):
                 return Path(field.removeprefix("worktree "))
@@ -190,14 +203,26 @@ def require_untracked(root: Path, relative: str) -> None:
     file never snapshotted is not tracked. The fileset is root-relative because
     jj resolves a bare relative path against the caller's cwd rather than -R.
     """
-    if succeeds(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], quiet=True):
-        tracked_files = output(["git", "-C", str(root), "ls-files", "--", relative], quiet=False)
+    if succeeds(
+        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], quiet=True
+    ):
+        tracked_files = output(
+            ["git", "-C", str(root), "ls-files", "--", relative], quiet=False
+        )
         if tracked_files is None:
             raise StoreError(f"could not inspect Git tracking for {relative}")
     else:
         try:
             result = subprocess.run(
-                ["jj", "--ignore-working-copy", "-R", str(root), "file", "list", f'root:"{relative}"'],
+                [
+                    "jj",
+                    "--ignore-working-copy",
+                    "-R",
+                    str(root),
+                    "file",
+                    "list",
+                    f'root:"{relative}"',
+                ],
                 capture_output=True,
                 text=True,
                 check=False,
@@ -235,14 +260,21 @@ def ensure_ignored(root: Path, relative: str) -> None:
     except OSError as error:
         raise StoreError(f"could not prepare {store}: {error.strerror}") from error
 
-    if succeeds(["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], quiet=True) and not succeeds(
-        ["git", "-C", str(root), "check-ignore", "-q", f"{relative}/.gitignore"], quiet=False
+    if succeeds(
+        ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"], quiet=True
+    ) and not succeeds(
+        ["git", "-C", str(root), "check-ignore", "-q", f"{relative}/.gitignore"],
+        quiet=False,
     ):
         raise StoreError(f"{relative} is not ignored")
 
 
 def ignores_everything(ignore_file: bytes) -> bool:
-    patterns = [line for line in ignore_file.split(b"\n") if line != b"" and not line.startswith(b"#")]
+    patterns = [
+        line
+        for line in ignore_file.split(b"\n")
+        if line != b"" and not line.startswith(b"#")
+    ]
     return len(patterns) != 0 and all(pattern == b"*" for pattern in patterns)
 
 
@@ -276,7 +308,9 @@ def reserve_entry(store: Path, entry: Entry) -> Path:
             return path
         except OSError as error:
             if not path.exists():
-                raise StoreError(f"could not reserve {path}: {error.strerror}") from error
+                raise StoreError(
+                    f"could not reserve {path}: {error.strerror}"
+                ) from error
         suffix += 1
 
 

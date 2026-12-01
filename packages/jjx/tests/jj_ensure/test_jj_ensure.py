@@ -417,9 +417,7 @@ class EnsureBehaviorTests(RepositoryFixture):
         self.assertEqual(self.jj_config(linked, "user.name"), "Test User")
         self.assertEqual(self.author_email(linked), "test@example.com")
         self.assertEqual(self.jj_config(linked, "signing.backend"), "none")
-        self.assertEqual(
-            self.jj_config(linked, "revsets.git-sign-on-push"), "none()"
-        )
+        self.assertEqual(self.jj_config(linked, "revsets.git-sign-on-push"), "none()")
 
     def test_mirrors_ssh_signing_selection(self) -> None:
         key = self.root / "signing.pub"

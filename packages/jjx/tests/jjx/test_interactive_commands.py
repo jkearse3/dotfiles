@@ -23,7 +23,9 @@ class InteractiveCommandTests(unittest.TestCase):
             "",
         )
         changes = subprocess.CompletedProcess([], 0, "candidate\tdescription\n", "")
-        worktrees = subprocess.CompletedProcess([], 0, "worktree /repo\0HEAD abc\0\0", "")
+        worktrees = subprocess.CompletedProcess(
+            [], 0, "worktree /repo\0HEAD abc\0\0", ""
+        )
         for selector, listed in (
             (interactive.bookmark_select, bookmarks),
             (interactive.change_select, changes),
@@ -76,7 +78,10 @@ class InteractiveCommandTests(unittest.TestCase):
     def test_launch_failure_becomes_a_concise_integer_status(self) -> None:
         error = io.StringIO()
         failure = interactive.InteractiveCommandError("could not run fzf: missing")
-        with patch.object(interactive, "_run", side_effect=failure), redirect_stderr(error):
+        with (
+            patch.object(interactive, "_run", side_effect=failure),
+            redirect_stderr(error),
+        ):
             status = interactive.bookmark_select([], prog="jjx bookmark select")
         self.assertEqual(1, status)
         self.assertEqual(
@@ -110,8 +115,13 @@ class InteractiveCommandTests(unittest.TestCase):
     def test_worktree_select_reports_listing_failure(self) -> None:
         failed = subprocess.CompletedProcess([], 128, "", "")
         error = io.StringIO()
-        with patch.object(interactive, "_run", return_value=failed), redirect_stderr(error):
+        with (
+            patch.object(interactive, "_run", return_value=failed),
+            redirect_stderr(error),
+        ):
             status = interactive.worktree_select([], prog="jjx worktree select")
 
         self.assertEqual(1, status)
-        self.assertEqual("jjx worktree select: failed to list worktrees\n", error.getvalue())
+        self.assertEqual(
+            "jjx worktree select: failed to list worktrees\n", error.getvalue()
+        )

@@ -20,9 +20,7 @@ from typing import final, override
 
 
 PROGRAM = Path(
-    os.environ.get(
-        "AGENT_STORE_PROGRAM", Path(__file__).parents[1] / "agent-store.py"
-    )
+    os.environ.get("AGENT_STORE_PROGRAM", Path(__file__).parents[1] / "agent-store.py")
 )
 REAL_GIT = shutil.which("git")
 REAL_JJ = shutil.which("jj")
@@ -58,11 +56,15 @@ class AgentStoreCase(unittest.TestCase):
         self.stub_bin.mkdir()
 
         jj_config = self.root / "jj-config.toml"
-        _ = jj_config.write_text('user.name = "Test"\nuser.email = "test@example.com"\n')
+        _ = jj_config.write_text(
+            'user.name = "Test"\nuser.email = "test@example.com"\n'
+        )
         git_config = self.root / "gitconfig"
         _ = git_config.write_text("[user]\n\tname = Test\n\temail = test@example.com\n")
         self.env = {
-            key: value for key, value in os.environ.items() if key != "AGENT_STORE_TIMESTAMP"
+            key: value
+            for key, value in os.environ.items()
+            if key != "AGENT_STORE_TIMESTAMP"
         }
         self.env.update(
             {
@@ -143,7 +145,13 @@ class AgentStoreCase(unittest.TestCase):
             str(directory / "second"),
         )
         inside = subprocess.run(
-            ["git", "-C", str(directory / "second"), "rev-parse", "--is-inside-work-tree"],
+            [
+                "git",
+                "-C",
+                str(directory / "second"),
+                "rev-parse",
+                "--is-inside-work-tree",
+            ],
             env=self.env,
             capture_output=True,
             check=False,
@@ -170,7 +178,13 @@ class AgentStoreCase(unittest.TestCase):
         )
         self.assertEqual(
             "true\n",
-            self.tool("git", "-C", str(directory / "second"), "rev-parse", "--is-inside-work-tree"),
+            self.tool(
+                "git",
+                "-C",
+                str(directory / "second"),
+                "rev-parse",
+                "--is-inside-work-tree",
+            ),
         )
         return directory
 
@@ -180,9 +194,25 @@ class AgentStoreCase(unittest.TestCase):
         directory = self.root / name
         directory.mkdir()
         _ = self.tool("git", "init", "-q", str(directory / "main"))
-        _ = self.tool("git", "-C", str(directory / "main"), "commit", "-q", "--allow-empty", "-m", "initial")
         _ = self.tool(
-            "git", "-C", str(directory / "main"), "worktree", "add", "-q", "--detach", str(directory / "linked")
+            "git",
+            "-C",
+            str(directory / "main"),
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "initial",
+        )
+        _ = self.tool(
+            "git",
+            "-C",
+            str(directory / "main"),
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            str(directory / "linked"),
         )
         return directory
 
@@ -190,11 +220,15 @@ class AgentStoreCase(unittest.TestCase):
         """Asserts that no jj workspace reports any .agent/ path as a change."""
         for workspace in workspaces:
             self.assertNotIn(".agent/", self.tool("jj", "-R", str(workspace), "status"))
-            self.assertNotIn(".agent/", self.tool("jj", "-R", str(workspace), "diff", "--summary"))
+            self.assertNotIn(
+                ".agent/", self.tool("jj", "-R", str(workspace), "diff", "--summary")
+            )
 
     def assert_git_clean(self, *worktrees: Path) -> None:
         for worktree in worktrees:
-            self.assertEqual("", self.tool("git", "-C", str(worktree), "status", "--porcelain"))
+            self.assertEqual(
+                "", self.tool("git", "-C", str(worktree), "status", "--porcelain")
+            )
 
 
 @final
@@ -202,26 +236,38 @@ class ResolveRootTests(AgentStoreCase):
     def test_non_colocated_jj_resolves_to_the_default_workspace(self) -> None:
         repo = self.make_jj_non_colocated("non colocated")
 
-        self.assert_stored(self.store("root", "--workspace", str(repo / "second")), repo / "default")
+        self.assert_stored(
+            self.store("root", "--workspace", str(repo / "second")), repo / "default"
+        )
 
     def test_git_resolves_to_the_main_worktree(self) -> None:
         repo = self.make_git("plain git")
 
-        self.assert_stored(self.store("root", "--workspace", str(repo / "linked")), repo / "main")
+        self.assert_stored(
+            self.store("root", "--workspace", str(repo / "linked")), repo / "main"
+        )
 
     def test_colocated_jj_resolves_through_git_without_running_jj(self) -> None:
         repo = self.make_jj_colocated("colocated")
         marker = self.root / "jj ran"
         self.stub("jj", f"open({str(marker)!r}, 'w').close()\nsys.exit(1)\n")
 
-        self.assert_stored(self.store("root", "--workspace", str(repo / "second")), repo / "default")
+        self.assert_stored(
+            self.store("root", "--workspace", str(repo / "second")), repo / "default"
+        )
         self.assertFalse(marker.exists(), "jj ran for a colocated repository")
 
-    def test_ambiguous_jj_workspaces_are_rejected_without_creating_a_store(self) -> None:
+    def test_ambiguous_jj_workspaces_are_rejected_without_creating_a_store(
+        self,
+    ) -> None:
         repo = self.make_jj_non_colocated("ambiguous")
-        _ = self.tool("jj", "-R", str(repo / "default"), "workspace", "rename", "renamed")
+        _ = self.tool(
+            "jj", "-R", str(repo / "default"), "workspace", "rename", "renamed"
+        )
 
-        self.assert_fails(self.store("dir", "--workspace", str(repo / "second"), "tool"), 3)
+        self.assert_fails(
+            self.store("dir", "--workspace", str(repo / "second"), "tool"), 3
+        )
         self.assertFalse((repo / "default" / ".agent").exists())
         self.assertFalse((repo / "second" / ".agent").exists())
 
@@ -243,7 +289,8 @@ class ResolveRootTests(AgentStoreCase):
 
     def test_nonexistent_workspace_is_an_operational_error(self) -> None:
         self.assert_fails(
-            self.store("dir", "--workspace", str(self.root / "does not exist"), "tool"), 1
+            self.store("dir", "--workspace", str(self.root / "does not exist"), "tool"),
+            1,
         )
 
     def test_non_directory_workspace_is_an_operational_error(self) -> None:
@@ -287,7 +334,9 @@ class MockJjDiscoveryTests(AgentStoreCase):
         return self.store("root", "--workspace", str(self.workspace))
 
     def test_default_workspace_wins(self) -> None:
-        self.stub_jj({("root", ""): "/work/current", ("root", "--name"): "/work/default"})
+        self.stub_jj(
+            {("root", ""): "/work/current", ("root", "--name"): "/work/default"}
+        )
 
         self.assert_stored(self.root_of_mock(), Path("/work/default"))
 
@@ -309,7 +358,9 @@ class MockJjDiscoveryTests(AgentStoreCase):
 
 @final
 class PrepareStoreTests(AgentStoreCase):
-    def test_preparing_from_another_jj_workspace_does_not_snapshot_the_default(self) -> None:
+    def test_preparing_from_another_jj_workspace_does_not_snapshot_the_default(
+        self,
+    ) -> None:
         # A fresh fixture, so no earlier jj command has snapshotted the file.
         repo = self.make_jj_non_colocated("fresh jj")
         _ = (repo / "default" / "untracked.txt").write_text("untracked\n")
@@ -322,7 +373,15 @@ class PrepareStoreTests(AgentStoreCase):
 
     def count_operations(self, workspace: Path) -> int:
         operations = self.tool(
-            "jj", "--ignore-working-copy", "-R", str(workspace), "op", "log", "--no-graph", "-T", 'id ++ "\\n"'
+            "jj",
+            "--ignore-working-copy",
+            "-R",
+            str(workspace),
+            "op",
+            "log",
+            "--no-graph",
+            "-T",
+            'id ++ "\\n"',
         )
         return len(operations.splitlines())
 
@@ -338,14 +397,18 @@ class PrepareStoreTests(AgentStoreCase):
         _ = (store / "state.md").write_text("state\n")
         self.assert_jj_untracked(repo / "default", repo / "second")
 
-        self.assert_stored(self.store("dir", "--workspace", str(repo / "default"), "tool"), store)
+        self.assert_stored(
+            self.store("dir", "--workspace", str(repo / "default"), "tool"), store
+        )
         self.assertEqual("state\n", (store / "state.md").read_text())
 
     def test_colocated_jj_store_is_under_the_main_worktree(self) -> None:
         repo = self.make_jj_colocated("colocated")
         store = repo / "default" / ".agent" / "tool"
 
-        self.assert_stored(self.store("dir", "--workspace", str(repo / "second"), "tool"), store)
+        self.assert_stored(
+            self.store("dir", "--workspace", str(repo / "second"), "tool"), store
+        )
         _ = (store / "state.md").write_text("state\n")
         self.assert_jj_untracked(repo / "default", repo / "second")
 
@@ -353,7 +416,9 @@ class PrepareStoreTests(AgentStoreCase):
         repo = self.make_git("plain git")
         store = repo / "main" / ".agent" / "tool"
 
-        self.assert_stored(self.store("dir", "--workspace", str(repo / "linked"), "tool"), store)
+        self.assert_stored(
+            self.store("dir", "--workspace", str(repo / "linked"), "tool"), store
+        )
         _ = (store / "state.md").write_text("state\n")
         self.assert_git_clean(repo / "main", repo / "linked")
 
@@ -361,7 +426,9 @@ class PrepareStoreTests(AgentStoreCase):
         git_repo = self.make_git("plain git")
         jj_repo = self.make_jj_non_colocated("non colocated")
 
-        result = self.store("dir", "--workspace", str(jj_repo / "second"), "tool", cwd=git_repo / "main")
+        result = self.store(
+            "dir", "--workspace", str(jj_repo / "second"), "tool", cwd=git_repo / "main"
+        )
 
         self.assert_stored(result, jj_repo / "default" / ".agent" / "tool")
 
@@ -374,7 +441,9 @@ class PrepareStoreTests(AgentStoreCase):
         _ = self.tool("git", "-C", str(repo / "main"), "commit", "-qm", "tracked")
 
         self.assert_fails(
-            self.store("dir", "--workspace", str(repo / "linked"), "tool"), 1, "must be entirely untracked"
+            self.store("dir", "--workspace", str(repo / "linked"), "tool"),
+            1,
+            "must be entirely untracked",
         )
 
     def test_jj_tracked_store_is_rejected_from_another_workspace(self) -> None:
@@ -387,7 +456,9 @@ class PrepareStoreTests(AgentStoreCase):
         _ = self.tool("jj", "-R", str(repo / "default"), "commit", "-m", "tracked")
 
         self.assert_fails(
-            self.store("dir", "--workspace", str(repo / "second"), "tool"), 1, "must be entirely untracked"
+            self.store("dir", "--workspace", str(repo / "second"), "tool"),
+            1,
+            "must be entirely untracked",
         )
 
     def test_ignore_file_that_does_not_ignore_everything_is_rejected(self) -> None:
@@ -397,7 +468,9 @@ class PrepareStoreTests(AgentStoreCase):
         _ = ignore.write_text("*\n*.tmp\n")
 
         self.assert_fails(
-            self.store("dir", "--workspace", str(repo / "main"), "tool"), 1, "must ignore everything with '*'"
+            self.store("dir", "--workspace", str(repo / "main"), "tool"),
+            1,
+            "must ignore everything with '*'",
         )
 
     def test_ignore_file_without_patterns_is_rejected(self) -> None:
@@ -407,7 +480,9 @@ class PrepareStoreTests(AgentStoreCase):
         _ = ignore.write_text("# nothing ignored\n\n")
 
         self.assert_fails(
-            self.store("dir", "--workspace", str(repo / "main"), "tool"), 1, "must ignore everything with '*'"
+            self.store("dir", "--workspace", str(repo / "main"), "tool"),
+            1,
+            "must ignore everything with '*'",
         )
 
     def test_ignore_file_with_comments_and_blank_lines_is_accepted(self) -> None:
@@ -416,7 +491,9 @@ class PrepareStoreTests(AgentStoreCase):
         store.mkdir(parents=True)
         _ = (store / ".gitignore").write_text("# local state\n\n*")
 
-        self.assert_stored(self.store("dir", "--workspace", str(repo / "main"), "tool"), store)
+        self.assert_stored(
+            self.store("dir", "--workspace", str(repo / "main"), "tool"), store
+        )
 
     def test_git_tracking_inspection_failure_is_reported(self) -> None:
         repo = self.make_git("plain git")
@@ -462,7 +539,14 @@ class NewEntryTests(AgentStoreCase):
         notes = repo / "main" / ".agent" / "notes"
 
         def new_note() -> subprocess.CompletedProcess[str]:
-            return self.store("new", "--workspace", str(repo / "linked"), "notes", "Fast Note!", timestamp=TIMESTAMP)
+            return self.store(
+                "new",
+                "--workspace",
+                str(repo / "linked"),
+                "notes",
+                "Fast Note!",
+                timestamp=TIMESTAMP,
+            )
 
         first = notes / f"{TIMESTAMP}-fast-note.md"
         self.assert_stored(new_note(), first)
@@ -480,7 +564,13 @@ class NewEntryTests(AgentStoreCase):
 
         def new_run() -> subprocess.CompletedProcess[str]:
             return self.store(
-                "new", "--workspace", str(repo / "second"), "--dir", "implement", "Fast Run", timestamp=TIMESTAMP
+                "new",
+                "--workspace",
+                str(repo / "second"),
+                "--dir",
+                "implement",
+                "Fast Run",
+                timestamp=TIMESTAMP,
             )
 
         first = runs / f"{TIMESTAMP}-fast-run"
@@ -494,14 +584,24 @@ class NewEntryTests(AgentStoreCase):
         repo = self.make_git("plain git")
 
         self.assert_fails(
-            self.store("new", "--workspace", str(repo / "main"), "notes", "rejected", timestamp="../escape"), 1
+            self.store(
+                "new",
+                "--workspace",
+                str(repo / "main"),
+                "notes",
+                "rejected",
+                timestamp="../escape",
+            ),
+            1,
         )
         self.assertEqual([], list(repo.rglob("*rejected*")))
 
     def test_unwritable_store_stops_instead_of_retrying_suffixes(self) -> None:
         repo = self.make_git("plain git")
         notes = repo / "main" / ".agent" / "notes"
-        self.assertEqual(0, self.store("dir", "--workspace", str(repo / "main"), "notes").returncode)
+        self.assertEqual(
+            0, self.store("dir", "--workspace", str(repo / "main"), "notes").returncode
+        )
         entries_before = sorted(notes.iterdir())
         notes.chmod(0o555)
         self.addCleanup(notes.chmod, 0o755)
@@ -510,7 +610,13 @@ class NewEntryTests(AgentStoreCase):
         for kind in kinds:
             with self.subTest(kind=kind):
                 result = self.store(
-                    "new", "--workspace", str(repo / "main"), *kind, "notes", "unwritable", timestamp=TIMESTAMP
+                    "new",
+                    "--workspace",
+                    str(repo / "main"),
+                    *kind,
+                    "notes",
+                    "unwritable",
+                    timestamp=TIMESTAMP,
                 )
                 self.assert_fails(result, 1, "could not reserve")
         self.assertEqual(entries_before, sorted(notes.iterdir()))
@@ -532,10 +638,36 @@ class UsageTests(AgentStoreCase):
             "a name with uppercase letters": ["dir", "--workspace", main, "Tool"],
             "root with extra arguments": ["root", "--workspace", main, "extra"],
             "new without a slug": ["new", "--workspace", main, "notes"],
-            "a slug without letters or digits": ["new", "--workspace", main, "notes", "!!!"],
-            "new with extra arguments": ["new", "--workspace", main, "notes", "slug", "extra"],
-            "new with a name with path characters": ["new", "--workspace", main, "../escape", "slug"],
-            "new with an unknown option": ["new", "--workspace", main, "--bogus", "notes", "slug"],
+            "a slug without letters or digits": [
+                "new",
+                "--workspace",
+                main,
+                "notes",
+                "!!!",
+            ],
+            "new with extra arguments": [
+                "new",
+                "--workspace",
+                main,
+                "notes",
+                "slug",
+                "extra",
+            ],
+            "new with a name with path characters": [
+                "new",
+                "--workspace",
+                main,
+                "../escape",
+                "slug",
+            ],
+            "new with an unknown option": [
+                "new",
+                "--workspace",
+                main,
+                "--bogus",
+                "notes",
+                "slug",
+            ],
             "a relative workspace": ["dir", "--workspace", "relative/path", "tool"],
         }
 

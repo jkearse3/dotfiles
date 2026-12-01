@@ -84,7 +84,9 @@ def main(arguments: list[str]) -> int:
         print(
             give_key(
                 KeyFiles(Path.home() / ".ssh" / "git_secure_enclave"),
-                DEFAULT_EXPORT_SECONDS if export_seconds == "" else float(export_seconds),
+                DEFAULT_EXPORT_SECONDS
+                if export_seconds == ""
+                else float(export_seconds),
             ),
             end="",
         )
@@ -101,7 +103,9 @@ def wants_help(arguments: list[str]) -> bool:
     for argument in arguments:
         if argument in ("-h", "--help"):
             return True
-        raise Failure(f"unknown argument {shlex.quote(argument)}; see bootstrap/git-key.sh --help")
+        raise Failure(
+            f"unknown argument {shlex.quote(argument)}; see bootstrap/git-key.sh --help"
+        )
     return False
 
 
@@ -119,7 +123,16 @@ def give_key(files: KeyFiles, export_seconds: float) -> str:
         _ = run_or_fail(
             "cannot create the Secure Enclave identity",
             "fix what sc_auth reports, then rerun",
-            ["sc_auth", "create-ctk-identity", "-l", LABEL, "-k", "p-256-ne", "-t", "none"],
+            [
+                "sc_auth",
+                "create-ctk-identity",
+                "-l",
+                LABEL,
+                "-k",
+                "p-256-ne",
+                "-t",
+                "none",
+            ],
         )
         identities = list_identities()
         if len(identities) != 1 or identities[0].label != LABEL:
@@ -129,7 +142,9 @@ def give_key(files: KeyFiles, export_seconds: float) -> str:
             )
 
     identity = identities[0]
-    fingerprints = [row.key_hash for row in list_identities("-t", "ssh") if row.label == LABEL]
+    fingerprints = [
+        row.key_hash for row in list_identities("-t", "ssh") if row.label == LABEL
+    ]
     if len(fingerprints) != 1 or not fingerprints[0].startswith("SHA256:"):
         raise Failure(
             f"cannot read the SSH fingerprint of the {LABEL} identity from sc_auth list-ctk-identities -t ssh; "
@@ -151,7 +166,9 @@ def give_key(files: KeyFiles, export_seconds: float) -> str:
     return output(public_key, files)
 
 
-def export_and_install(identity: Identity, fingerprint: str, files: KeyFiles, export_seconds: float) -> str:
+def export_and_install(
+    identity: Identity, fingerprint: str, files: KeyFiles, export_seconds: float
+) -> str:
     """Export the identity's handle and install it; return its public key.
 
     The export runs in a private temporary directory, which is removed, and its
@@ -160,9 +177,13 @@ def export_and_install(identity: Identity, fingerprint: str, files: KeyFiles, ex
     temporary_next_step = "set TMPDIR to a writable directory, then rerun"
     temporary_root = os.environ.get("TMPDIR", "")
     try:
-        work = tempfile.TemporaryDirectory(prefix="git-key.", dir="/tmp" if temporary_root == "" else temporary_root)
+        work = tempfile.TemporaryDirectory(
+            prefix="git-key.", dir="/tmp" if temporary_root == "" else temporary_root
+        )
     except OSError as error:
-        raise Failure(f"cannot create a temporary directory ({reason(error)}); {temporary_next_step}") from None
+        raise Failure(
+            f"cannot create a temporary directory ({reason(error)}); {temporary_next_step}"
+        ) from None
 
     with work as work_name:
         export_directory = Path(work_name) / "export"
@@ -172,12 +193,16 @@ def export_and_install(identity: Identity, fingerprint: str, files: KeyFiles, ex
             _ = askpass.write_text("#!/bin/sh\necho\n", encoding="utf-8")
             askpass.chmod(0o700)
         except OSError as error:
-            raise Failure(f"cannot create a temporary directory ({reason(error)}); {temporary_next_step}") from None
+            raise Failure(
+                f"cannot create a temporary directory ({reason(error)}); {temporary_next_step}"
+            ) from None
 
         exported_handle = export_directory / "id_ecdsa_sk_rk"
         exported_public_key = export_directory / "id_ecdsa_sk_rk.pub"
         public_key = None
-        if export_handle(export_directory, askpass, export_seconds) and os.path.isfile(exported_handle):
+        if export_handle(export_directory, askpass, export_seconds) and os.path.isfile(
+            exported_handle
+        ):
             public_key = read_public_key(exported_public_key)
         if public_key is None:
             raise Failure(
@@ -200,7 +225,9 @@ def export_handle(directory: Path, askpass: Path, seconds: float) -> bool:
     answers an empty PIN, because ssh-keygen reads it from the terminal
     otherwise. An export still running after ``seconds`` is killed.
     """
-    environment = {name: value for name, value in os.environ.items() if name != "SSH_AUTH_SOCK"}
+    environment = {
+        name: value for name, value in os.environ.items() if name != "SSH_AUTH_SOCK"
+    }
     environment |= {"SSH_ASKPASS": str(askpass), "SSH_ASKPASS_REQUIRE": "force"}
     try:
         completed = subprocess.run(
@@ -249,7 +276,9 @@ def install(exported_handle: Path, exported_public_key: Path, files: KeyFiles) -
 def stage(source: Path, destination: Path, mode: int) -> Path:
     """Copy ``source`` to ``<destination>.new`` with ``mode``; return that path."""
     staged = destination.with_name(f"{destination.name}.new")
-    descriptor = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode)
+    descriptor = os.open(
+        staged, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode
+    )
     with os.fdopen(descriptor, "wb") as staged_file:
         os.fchmod(staged_file.fileno(), mode)
         _ = staged_file.write(source.read_bytes())
@@ -274,9 +303,15 @@ def parse_identity_table(table: str) -> list[Identity]:
     and label are read; the label ends where the Common Name column starts.
     """
     lines = table.splitlines()
-    header_index = next((index for index, line in enumerate(lines) if line.startswith("Key Type")), None)
+    header_index = next(
+        (index for index, line in enumerate(lines) if line.startswith("Key Type")), None
+    )
     titles = ("Public Key Hash", "Prot", "Label", "Common Name")
-    offsets: list[int] = [-1] if header_index is None else [lines[header_index].find(title) for title in titles]
+    offsets: list[int] = (
+        [-1]
+        if header_index is None
+        else [lines[header_index].find(title) for title in titles]
+    )
     if header_index is None or -1 in offsets:
         raise Failure(
             "cannot read sc_auth's identity list, which lacks its column headers; compare what "
@@ -306,7 +341,13 @@ def run_or_fail(cause: str, next_step: str, command: list[str]) -> str:
     """
     tool = Path(command[0]).name
     try:
-        completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace", check=False)
+        completed = subprocess.run(
+            command,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
     except OSError as error:
         raise Failure(f"{cause} ({tool}: {reason(error)}); {next_step}") from None
     if completed.returncode == 0:

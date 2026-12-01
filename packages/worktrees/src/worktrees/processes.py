@@ -37,7 +37,9 @@ def processes_working_in(folder: Path) -> list[Process]:
     callers = _ancestors(os.getpid(), parents)
     resolved = folder.resolve()
     found = [
-        process for process in processes if process.pid not in callers and process.cwd.is_relative_to(resolved)
+        process
+        for process in processes
+        if process.pid not in callers and process.cwd.is_relative_to(resolved)
     ]
     return sorted(found, key=lambda process: process.pid)
 
@@ -49,9 +51,13 @@ def _list_processes() -> tuple[list[Process], dict[int, int]]:
     command = [lsof, "-w", "-n", "-P", "+c", "0", "-d", "cwd", "-F", "pcRn"]
     try:
         # Run from / so lsof's own working directory is never inside the folder.
-        result = subprocess.run(command, cwd="/", capture_output=True, text=True, check=False)
+        result = subprocess.run(
+            command, cwd="/", capture_output=True, text=True, check=False
+        )
     except OSError as error:
-        raise WorktreeError(f"could not list running programs with lsof: {error}") from error
+        raise WorktreeError(
+            f"could not list running programs with lsof: {error}"
+        ) from error
     if result.returncode != 0:
         message = result.stderr.strip()
         detail = message if message != "" else f"it exited with {result.returncode}"

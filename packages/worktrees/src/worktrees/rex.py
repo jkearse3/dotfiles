@@ -51,18 +51,24 @@ class RexDriver(SurfaceDriver):
         return self.strict_surfaces_of(worktrees)
 
     @override
-    def strict_surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+    def strict_surfaces_of(
+        self, worktrees: Sequence[Worktree]
+    ) -> dict[str, list[Surface]]:
         labels = {worktree.label for worktree in worktrees}
         found: dict[str, list[Surface]] = {}
         for session in _list_of(_rex_json("ls", "--json").get("sessions")):
             label = _string(session.get("label"))
             if label in labels:
-                found.setdefault(label, []).append(Surface(id=_string(session.get("session_id")), label=label))
+                found.setdefault(label, []).append(
+                    Surface(id=_string(session.get("session_id")), label=label)
+                )
         return found
 
     @override
     def create(self, worktree: Worktree) -> Surface:
-        created = _rex_json("new", worktree.label, "--cwd", str(worktree.path), "--json")
+        created = _rex_json(
+            "new", worktree.label, "--cwd", str(worktree.path), "--json"
+        )
         session_id = _string(created.get("session_id"))
         if session_id == "":
             raise SurfaceError(f"rex new reported no session ID: {created}")
@@ -88,7 +94,9 @@ class RexDriver(SurfaceDriver):
         windows = _list_of(_session_view(surface).get("windows"))
         window_labels = ", ".join(_string(window.get("label")) for window in windows)
         pane_count = sum(
-            len(_list_of(layer.get("blocks"))) for window in windows for layer in _list_of(window.get("layers"))
+            len(_list_of(layer.get("blocks")))
+            for window in windows
+            for layer in _list_of(window.get("layers"))
         )
         return (
             f"Rex session {surface.label}: {_count(len(windows), 'tab')} ({window_labels}), "
@@ -132,7 +140,9 @@ def _rename_arguments(surface: Surface, label: str) -> list[str]:
 
 def _session_view(surface: Surface) -> dict[str, object]:
     """Return what SURFACE's session shows: its windows (tabs), each with layers of blocks (panes)."""
-    return _rex_json("api", "call", "session.view", json.dumps({"session_id": surface.id}))
+    return _rex_json(
+        "api", "call", "session.view", json.dumps({"session_id": surface.id})
+    )
 
 
 def _local_app_client() -> str | None:
@@ -159,12 +169,16 @@ def _rex_json(*arguments: str) -> dict[str, object]:
     try:
         return _object(json.loads(output))
     except json.JSONDecodeError as error:
-        raise SurfaceError(f"rex {arguments[0]} printed invalid JSON: {error}") from error
+        raise SurfaceError(
+            f"rex {arguments[0]} printed invalid JSON: {error}"
+        ) from error
 
 
 def _rex(*arguments: str) -> str:
     try:
-        result = subprocess.run(["rex", *arguments], check=False, capture_output=True, text=True)
+        result = subprocess.run(
+            ["rex", *arguments], check=False, capture_output=True, text=True
+        )
     except OSError as error:
         raise SurfaceError(f"could not run rex: {error}") from error
     if result.returncode != 0:
@@ -184,7 +198,11 @@ def _object(value: object) -> dict[str, object]:
 
 
 def _list_of(value: object) -> list[dict[str, object]]:
-    return [_object(item) for item in cast(list[object], value)] if isinstance(value, list) else []
+    return (
+        [_object(item) for item in cast(list[object], value)]
+        if isinstance(value, list)
+        else []
+    )
 
 
 def _string(value: object) -> str:

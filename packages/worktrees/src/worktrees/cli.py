@@ -96,55 +96,98 @@ def main(argv: Sequence[str] | None = None) -> int:
     # candidates and exits here. Options are offered only once a word starts
     # with -, and values with no completer of their own, such as a new name,
     # are the user's to choose, so they get no candidates.
-    argcomplete.autocomplete(parser, always_complete_options=False, default_completer=SuppressCompleter())
+    argcomplete.autocomplete(
+        parser, always_complete_options=False, default_completer=SuppressCompleter()
+    )
     arguments = parser.parse_args(argv)
     drivers = all_drivers()
     cwd = Path.cwd()
     try:
-        is_migrate: bool = arguments.command == "repo" and arguments.repo_command == "migrate"
+        is_migrate: bool = (
+            arguments.command == "repo" and arguments.repo_command == "migrate"
+        )
         # Loaded first, so a registry in the old format or breaking its rules fails every other command alike.
         registered = [] if is_migrate else registered_repositories()
         match arguments.command:
             case "new":
-                print(new_worktree(arguments.name, arguments.base, cwd, drivers, registered).path)
+                print(
+                    new_worktree(
+                        arguments.name, arguments.base, cwd, drivers, registered
+                    ).path
+                )
             case "open":
-                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers, registered)) is not None:
-                    apps = _chosen_apps(arguments.apps, drivers, default=lambda: [_caller_app(drivers)])
+                if (
+                    worktree := _given_or_picked_worktree(
+                        arguments, cwd, drivers, registered
+                    )
+                ) is not None:
+                    apps = _chosen_apps(
+                        arguments.apps, drivers, default=lambda: [_caller_app(drivers)]
+                    )
                     open_in_apps(worktree, apps)
                     print(worktree.path)
             case "rename":
                 # NEW is checked before the picker opens, so a bad NEW never asks for a worktree.
                 check_worktree_name(arguments.new_name)
-                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers, registered)) is not None:
+                if (
+                    worktree := _given_or_picked_worktree(
+                        arguments, cwd, drivers, registered
+                    )
+                ) is not None:
                     rename_worktree(worktree, arguments.new_name, drivers)
             case "list" if arguments.names:
                 list_worktree_references(cwd, registered)
             case "list":
                 list_worktrees(drivers, cwd, registered, as_json=arguments.json)
             case "reset":
-                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers, registered)) is not None:
+                if (
+                    worktree := _given_or_picked_worktree(
+                        arguments, cwd, drivers, registered
+                    )
+                ) is not None:
                     reset_worktree(worktree, dry_run=arguments.dry_run)
             case "close":
-                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers, registered)) is not None:
-                    apps = _chosen_apps(arguments.apps, drivers, default=lambda: drivers)
+                if (
+                    worktree := _given_or_picked_worktree(
+                        arguments, cwd, drivers, registered
+                    )
+                ) is not None:
+                    apps = _chosen_apps(
+                        arguments.apps, drivers, default=lambda: drivers
+                    )
                     close_worktree(worktree, apps, dry_run=arguments.dry_run)
             case "remove":
-                if (worktree := _given_or_picked_worktree(arguments, cwd, drivers, registered)) is not None:
-                    remove_worktree(worktree, drivers, cwd=cwd, dry_run=arguments.dry_run)
+                if (
+                    worktree := _given_or_picked_worktree(
+                        arguments, cwd, drivers, registered
+                    )
+                ) is not None:
+                    remove_worktree(
+                        worktree, drivers, cwd=cwd, dry_run=arguments.dry_run
+                    )
             case "repo":
                 match arguments.repo_command:
                     case "add":
                         add_repository(arguments.path, arguments.name, cwd, drivers)
                     case "rename":
-                        rename_repository(arguments.repository, arguments.new_name, drivers, registered)
+                        rename_repository(
+                            arguments.repository,
+                            arguments.new_name,
+                            drivers,
+                            registered,
+                        )
                     case "remove":
-                        remove_repository(arguments.repository, cwd, drivers, registered)
+                        remove_repository(
+                            arguments.repository, cwd, drivers, registered
+                        )
                     case "list":
                         list_repositories(registered, names_only=arguments.names)
                     case "migrate":
                         migrate_registry(drivers, dry_run=arguments.dry_run)
                     case _:
-                        raise AssertionError(f"unhandled repo command {arguments.repo_command}")
+                        raise AssertionError(
+                            f"unhandled repo command {arguments.repo_command}"
+                        )
             case _:
                 raise AssertionError(f"unhandled command {arguments.command}")
     except PickerUnavailableError as error:
@@ -159,7 +202,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _given_or_picked_worktree(
-    arguments: argparse.Namespace, cwd: Path, drivers: Sequence[SurfaceDriver], registered: Sequence[Repository]
+    arguments: argparse.Namespace,
+    cwd: Path,
+    drivers: Sequence[SurfaceDriver],
+    registered: Sequence[Repository],
 ) -> Worktree | None:
     """Return the worktree of a REGISTERED repository the command's WORKTREE argument names, or, without one, the worktree picked in fzf.
 
@@ -222,7 +268,9 @@ def _caller_app(drivers: Sequence[SurfaceDriver]) -> SurfaceDriver:
     choices = ", ".join(driver.app_id for driver in drivers)
     if len(hosts) == 0:
         apps = _joined([driver.app_name for driver in drivers], "or")
-        raise WorktreeError(f"not running in {apps}; choose an app with --app ({choices})")
+        raise WorktreeError(
+            f"not running in {apps}; choose an app with --app ({choices})"
+        )
     names = " and ".join(driver.app_name for driver in hosts)
     raise WorktreeError(f"running in both {names}; choose one with --app ({choices})")
 
@@ -236,9 +284,15 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     drivers = all_drivers()
     # Help names the apps the commands look in, so it never claims an app they cannot see.
     apps = _joined([driver.app_name for driver in drivers], "or")
-    app_surfaces = [f"{driver.app_name} {driver.surface_noun}" for driver in drivers]  # such as "Rex session"
-    plural_app_surfaces = _joined([f"{app_surface}s" for app_surface in app_surfaces], "and")
-    plural_surface_nouns = _joined([f"{driver.surface_noun}s" for driver in drivers], "or")  # such as "sessions"
+    app_surfaces = [
+        f"{driver.app_name} {driver.surface_noun}" for driver in drivers
+    ]  # such as "Rex session"
+    plural_app_surfaces = _joined(
+        [f"{app_surface}s" for app_surface in app_surfaces], "and"
+    )
+    plural_surface_nouns = _joined(
+        [f"{driver.surface_noun}s" for driver in drivers], "or"
+    )  # such as "sessions"
     parser = argparse.ArgumentParser(
         prog=PROGRAM,
         description=(
@@ -256,18 +310,32 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     worktree_help = "NAME in the current repository, or REPO/NAME as worktrees list shows it; omit to pick with fzf"
 
     new = commands.add_parser(
-        "new", help="create a worktree in the current repository, registering the repository if it is not"
+        "new",
+        help="create a worktree in the current repository, registering the repository if it is not",
     )
-    _ = new.add_argument("name", metavar="NAME", help="the worktree's name, one path component")
+    _ = new.add_argument(
+        "name", metavar="NAME", help="the worktree's name, one path component"
+    )
     _complete_with(
-        new.add_argument("--base", default=TRUNK, metavar="REV", help=f"revision to start on (default: {TRUNK})"),
+        new.add_argument(
+            "--base",
+            default=TRUNK,
+            metavar="REV",
+            help=f"revision to start on (default: {TRUNK})",
+        ),
         _complete_revisions,
     )
 
     open_ = commands.add_parser(
-        "open", help=f"show a worktree in {apps}, creating its {_joined(app_surfaces, 'or')} there if needed"
+        "open",
+        help=f"show a worktree in {apps}, creating its {_joined(app_surfaces, 'or')} there if needed",
     )
-    _complete_with(open_.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help), _complete_worktrees)
+    _complete_with(
+        open_.add_argument(
+            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
+        ),
+        _complete_worktrees,
+    )
     _ = open_.add_argument(
         "--app",
         action="append",
@@ -281,8 +349,15 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         f"rename a worktree and every {_joined(app_surfaces, 'and')} it is open in; "
         + "its folder keeps its path and its name"
     )
-    rename = commands.add_parser("rename", help=rename_help, description=f"{rename_help[0].upper()}{rename_help[1:]}.")
-    _complete_with(rename.add_argument("worktree", nargs="?", metavar="OLD", help=worktree_help), _complete_old_worktree)
+    rename = commands.add_parser(
+        "rename",
+        help=rename_help,
+        description=f"{rename_help[0].upper()}{rename_help[1:]}.",
+    )
+    _complete_with(
+        rename.add_argument("worktree", nargs="?", metavar="OLD", help=worktree_help),
+        _complete_old_worktree,
+    )
     _ = rename.add_argument(
         "new_name",
         metavar="NEW",
@@ -290,7 +365,8 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
 
     list_ = commands.add_parser(
-        "list", help="list every registered repository's worktrees with their state, where they are open, and their task"
+        "list",
+        help="list every registered repository's worktrees with their state, where they are open, and their task",
     )
     list_format = list_.add_mutually_exclusive_group()
     _ = list_format.add_argument(
@@ -306,15 +382,29 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
 
     reset = commands.add_parser(
-        "reset", help=f"move a worktree without unsaved work onto a new change on trunk(); its {plural_app_surfaces} stay"
+        "reset",
+        help=f"move a worktree without unsaved work onto a new change on trunk(); its {plural_app_surfaces} stay",
     )
-    _complete_with(reset.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help), _complete_worktrees)
-    _ = reset.add_argument("--dry-run", action="store_true", help="say what reset would do, and do nothing")
+    _complete_with(
+        reset.add_argument(
+            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
+        ),
+        _complete_worktrees,
+    )
+    _ = reset.add_argument(
+        "--dry-run", action="store_true", help="say what reset would do, and do nothing"
+    )
 
     close = commands.add_parser(
-        "close", help=f"close every {_joined(app_surfaces, 'and')} a worktree is open in; its work stays"
+        "close",
+        help=f"close every {_joined(app_surfaces, 'and')} a worktree is open in; its work stays",
     )
-    _complete_with(close.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help), _complete_worktrees)
+    _complete_with(
+        close.add_argument(
+            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
+        ),
+        _complete_worktrees,
+    )
     _ = close.add_argument(
         "--app",
         action="append",
@@ -323,21 +413,35 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         metavar="APP",
         help=f"close only APP's {plural_surface_nouns}; repeat for several (default: every app; {app_choices})",
     )
-    _ = close.add_argument("--dry-run", action="store_true", help="say what close would close, and do nothing")
+    _ = close.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="say what close would close, and do nothing",
+    )
 
     remove = commands.add_parser(
-        "remove", help=f"delete a worktree's folder; refuses while it is open in {apps}, programs run in it, or it has unsaved work"
+        "remove",
+        help=f"delete a worktree's folder; refuses while it is open in {apps}, programs run in it, or it has unsaved work",
     )
-    _complete_with(remove.add_argument("worktree", nargs="?", metavar="WORKTREE", help=worktree_help), _complete_worktrees)
+    _complete_with(
+        remove.add_argument(
+            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
+        ),
+        _complete_worktrees,
+    )
     _ = remove.add_argument(
-        "--dry-run", action="store_true", help="check that remove would succeed and say what it would delete"
+        "--dry-run",
+        action="store_true",
+        help="check that remove would succeed and say what it would delete",
     )
 
     repo = commands.add_parser(
         "repo",
         help="register, rename, unregister, or list the repositories whose worktrees are managed, or convert the old registry",
     )
-    repo_commands = repo.add_subparsers(dest="repo_command", required=True, metavar="COMMAND")
+    repo_commands = repo.add_subparsers(
+        dest="repo_command", required=True, metavar="COMMAND"
+    )
     repo_add_help = "register a repository under a name, so its worktrees are managed"
     repo_add = repo_commands.add_parser(
         "add",
@@ -374,12 +478,16 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
     _complete_with(
         repo_rename.add_argument(
-            "repository", metavar="OLD", help="the repository's registered name, as worktrees repo list --names prints it"
+            "repository",
+            metavar="OLD",
+            help="the repository's registered name, as worktrees repo list --names prints it",
         ),
         _complete_repositories,
     )
     _ = repo_rename.add_argument(
-        "new_name", metavar="NEW", help="its new name, one path component that does not start with -"
+        "new_name",
+        metavar="NEW",
+        help="its new name, one path component that does not start with -",
     )
     repo_remove = repo_commands.add_parser(
         "remove",
@@ -394,8 +502,12 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         ),
         _complete_repositories,
     )
-    repo_list = repo_commands.add_parser("list", help="print each registered repository's name and main checkout")
-    _ = repo_list.add_argument("--names", action="store_true", help="print only the names, one per line")
+    repo_list = repo_commands.add_parser(
+        "list", help="print each registered repository's name and main checkout"
+    )
+    _ = repo_list.add_argument(
+        "--names", action="store_true", help="print only the names, one per line"
+    )
     migrate_help = (
         "convert the old registry to repositories.json, and relabel sessions and spaces from path-based labels "
         + "to repository names"
@@ -416,7 +528,9 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         ),
     )
     _ = repo_migrate.add_argument(
-        "--dry-run", action="store_true", help="say what migrate would register and relabel, and do nothing"
+        "--dry-run",
+        action="store_true",
+        help="say what migrate would register and relabel, and do nothing",
     )
     return parser, dict(commands.choices)
 
@@ -442,10 +556,14 @@ def _complete_worktrees(action: argparse.Action, **_: object) -> dict[str, str]:
     Failures, such as an unreadable registry, raise: argcomplete then offers
     nothing, and ``_ARC_DEBUG=1`` shows why.
     """
-    return _described_by_help(worktree_references(Path.cwd(), registered_repositories()), action)
+    return _described_by_help(
+        worktree_references(Path.cwd(), registered_repositories()), action
+    )
 
 
-def _complete_old_worktree(action: argparse.Action, parsed_args: argparse.Namespace, **_: object) -> dict[str, str]:
+def _complete_old_worktree(
+    action: argparse.Action, parsed_args: argparse.Namespace, **_: object
+) -> dict[str, str]:
     """Offer rename's OLD only until a word is given.
 
     argparse gives a lone word to NEW, since OLD is optional, so after one word
@@ -458,7 +576,9 @@ def _complete_old_worktree(action: argparse.Action, parsed_args: argparse.Namesp
 
 def _complete_repositories(action: argparse.Action, **_: object) -> dict[str, str]:
     """Offer the registered repositories' names, described by ACTION's help."""
-    return _described_by_help((repository.name for repository in registered_repositories()), action)
+    return _described_by_help(
+        (repository.name for repository in registered_repositories()), action
+    )
 
 
 def _complete_revisions(action: argparse.Action, **_: object) -> dict[str, str]:
@@ -469,7 +589,14 @@ def _complete_revisions(action: argparse.Action, **_: object) -> dict[str, str]:
     """
     revisions = {TRUNK: "Trunk", "@": "Current revision", "@-": "Parent revision"}
     result = subprocess.run(
-        ["jj", "bookmark", "list", "--ignore-working-copy", "-T", 'if(!remote && present, name ++ "\\n")'],
+        [
+            "jj",
+            "bookmark",
+            "list",
+            "--ignore-working-copy",
+            "-T",
+            'if(!remote && present, name ++ "\\n")',
+        ],
         check=False,
         capture_output=True,
         text=True,
@@ -479,13 +606,17 @@ def _complete_revisions(action: argparse.Action, **_: object) -> dict[str, str]:
     return revisions
 
 
-def _described_by_help(candidates: Iterable[str], action: argparse.Action) -> dict[str, str]:
+def _described_by_help(
+    candidates: Iterable[str], action: argparse.Action
+) -> dict[str, str]:
     """Map each of CANDIDATES to ACTION's help, the description shells show beside it."""
     description = "" if action.help is None else action.help
     return dict.fromkeys(candidates, description)
 
 
-def _complete_directories(prefix: str, action: argparse.Action, **_: object) -> dict[str, str]:
+def _complete_directories(
+    prefix: str, action: argparse.Action, **_: object
+) -> dict[str, str]:
     """Offer the directories whose path starts with PREFIX, each ending in / and described by ACTION's help.
 
     As in fish's and default zsh's directory completion, candidates come
@@ -522,7 +653,11 @@ def _joined(words: Sequence[str], conjunction: str) -> str:
 
 
 def new_worktree(
-    name: str, base: str, cwd: Path, drivers: Sequence[SurfaceDriver], registered: Sequence[Repository]
+    name: str,
+    base: str,
+    cwd: Path,
+    drivers: Sequence[SurfaceDriver],
+    registered: Sequence[Repository],
 ) -> Worktree:
     """Create worktree NAME of the repository CWD is in, on BASE, as create_worktree does.
 
@@ -538,7 +673,9 @@ def new_worktree(
     try:
         checkout = main_checkout(cwd)
     except RepositoryNotFoundError as error:
-        raise WorktreeError(f"{error}; run worktrees new inside the repository the worktree belongs to") from None
+        raise WorktreeError(
+            f"{error}; run worktrees new inside the repository the worktree belongs to"
+        ) from None
     repository = registered_repository_at(checkout, registered)
 
     if repository is None:
@@ -555,7 +692,9 @@ def new_worktree(
     return create_worktree(name, base, cwd, repository)
 
 
-def check_label_fits(repository_name: str, name: str, drivers: Sequence[SurfaceDriver]) -> None:
+def check_label_fits(
+    repository_name: str, name: str, drivers: Sequence[SurfaceDriver]
+) -> None:
     """Raise WorktreeError when label ``REPOSITORY_NAME/NAME`` is longer than one of DRIVERS' apps accepts.
 
     The message says how many UTF-8 bytes NAME may have. new and rename run
@@ -567,7 +706,9 @@ def check_label_fits(repository_name: str, name: str, drivers: Sequence[SurfaceD
     raise WorktreeError(_label_limit_message(breach, repository_name, renaming=None))
 
 
-def _label_limit_message(breach: LabelLimitBreach, repository_name: str, *, renaming: str | None) -> str:
+def _label_limit_message(
+    breach: LabelLimitBreach, repository_name: str, *, renaming: str | None
+) -> str:
     """Say that BREACH's label is too long, and how many UTF-8 bytes a worktree NAME of repository REPOSITORY_NAME may have.
 
     RENAMING is the label of the existing worktree to suggest renaming, or
@@ -592,17 +733,29 @@ def open_in_apps(worktree: Worktree, apps: Sequence[SurfaceDriver]) -> None:
     WORKTREE's label is longer than an app it would create a surface in
     accepts.
     """
-    listed = [(driver, driver.surfaces_of([worktree]).get(worktree.label, [])) for driver in apps]
-    breach = label_limit_breach(worktree.label, [driver for driver, surfaces in listed if len(surfaces) == 0])
+    listed = [
+        (driver, driver.surfaces_of([worktree]).get(worktree.label, []))
+        for driver in apps
+    ]
+    breach = label_limit_breach(
+        worktree.label, [driver for driver, surfaces in listed if len(surfaces) == 0]
+    )
     if breach is not None:
-        raise WorktreeError(_label_limit_message(breach, worktree.repository_name, renaming=worktree.label))
+        raise WorktreeError(
+            _label_limit_message(
+                breach, worktree.repository_name, renaming=worktree.label
+            )
+        )
 
     for driver, surfaces in listed:
         if len(surfaces) > 0:
             surface = surfaces[0]
         else:
             surface = driver.create(worktree)
-            print(f"Created {driver.app_name} {driver.surface_noun} {worktree.label}", file=sys.stderr)
+            print(
+                f"Created {driver.app_name} {driver.surface_noun} {worktree.label}",
+                file=sys.stderr,
+            )
 
         if not driver.focus(surface):
             print(
@@ -651,7 +804,9 @@ class OpenSurface:
     surface: Surface
 
 
-def open_surfaces(worktree: Worktree, drivers: Sequence[SurfaceDriver]) -> list[OpenSurface]:
+def open_surfaces(
+    worktree: Worktree, drivers: Sequence[SurfaceDriver]
+) -> list[OpenSurface]:
     """Return every surface WORKTREE is open in, app by app in DRIVERS order. Raises SurfaceError when an app fails."""
     return [
         OpenSurface(driver=driver, surface=surface)
@@ -672,7 +827,9 @@ class WorktreeRow:
     surfaces: tuple[OpenSurface, ...]
 
 
-def surfaces_by_label(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]) -> dict[str, list[OpenSurface]]:
+def surfaces_by_label(
+    drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
+) -> dict[str, list[OpenSurface]]:
     """Return the surfaces each of WORKTREES is open in, by label, app by app in DRIVERS order.
 
     A worktree open nowhere has no entry. An app that fails leaves its
@@ -683,7 +840,10 @@ def surfaces_by_label(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Work
         try:
             found = driver.surfaces_of(worktrees)
         except SurfaceError as error:
-            print(f"{PROGRAM}: warning: {driver.app_name} {driver.surface_noun}s unknown: {error}", file=sys.stderr)
+            print(
+                f"{PROGRAM}: warning: {driver.app_name} {driver.surface_noun}s unknown: {error}",
+                file=sys.stderr,
+            )
             continue
         for label, app_surfaces in found.items():
             surfaces.setdefault(label, []).extend(
@@ -692,7 +852,9 @@ def surfaces_by_label(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Work
     return surfaces
 
 
-def collect_rows(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]) -> list[WorktreeRow]:
+def collect_rows(
+    drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
+) -> list[WorktreeRow]:
     """Return each of WORKTREES' rows, in order.
 
     An app that fails leaves its surfaces out, with a warning, rather than
@@ -706,7 +868,11 @@ def collect_rows(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
         except WorktreeError as error:
             state, task, message = "error", "", str(error)
         else:
-            state, task, message = ("free" if status.is_free else "busy"), status.task, None
+            state, task, message = (
+                ("free" if status.is_free else "busy"),
+                status.task,
+                None,
+            )
         rows.append(
             WorktreeRow(
                 worktree=worktree,
@@ -719,7 +885,13 @@ def collect_rows(drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
     return rows
 
 
-def list_worktrees(drivers: Sequence[SurfaceDriver], cwd: Path, registered: Sequence[Repository], *, as_json: bool) -> None:
+def list_worktrees(
+    drivers: Sequence[SurfaceDriver],
+    cwd: Path,
+    registered: Sequence[Repository],
+    *,
+    as_json: bool,
+) -> None:
     """Print every REGISTERED repository's worktrees as a table, or as a JSON array of objects with AS_JSON.
 
     Each object's ``open`` lists where the worktree is open, as the app's key
@@ -736,7 +908,10 @@ def list_worktrees(drivers: Sequence[SurfaceDriver], cwd: Path, registered: Sequ
                 "state": row.state,
                 "task": row.task,
                 "error": row.error,
-                "open": [{"app": entry.driver.app_id, "id": entry.surface.id} for entry in row.surfaces],
+                "open": [
+                    {"app": entry.driver.app_id, "id": entry.surface.id}
+                    for entry in row.surfaces
+                ],
             }
             for row in rows
         ]
@@ -754,12 +929,26 @@ def _table(rows: Sequence[WorktreeRow]) -> list[str]:
     """Format ROWS as aligned lines under a header line."""
     cells = [("WORKTREE", "STATE", "OPEN", "TASK")]
     for row in rows:
-        apps = [driver.app_name if count == 1 else f"{driver.app_name} ({count})" for driver, count in _per_app(row.surfaces)]
+        apps = [
+            driver.app_name if count == 1 else f"{driver.app_name} ({count})"
+            for driver, count in _per_app(row.surfaces)
+        ]
         task = row.error if row.error is not None else row.task
-        cells.append((row.worktree.label, row.state, ", ".join(apps) if len(apps) > 0 else "-", task))
+        cells.append(
+            (
+                row.worktree.label,
+                row.state,
+                ", ".join(apps) if len(apps) > 0 else "-",
+                task,
+            )
+        )
     widths = [max(len(cell[column]) for cell in cells) for column in range(3)]
     return [
-        ("  ".join(cell.ljust(width) for cell, width in zip(cell_row[:3], widths)) + "  " + cell_row[3]).rstrip()
+        (
+            "  ".join(cell.ljust(width) for cell, width in zip(cell_row[:3], widths))
+            + "  "
+            + cell_row[3]
+        ).rstrip()
         for cell_row in cells
     ]
 
@@ -802,7 +991,9 @@ def pick_worktree(
 
     # Each line carries its label, hidden by --with-nth, ahead of the table line shown.
     header, *lines = _table(rows)
-    choices = "".join(f"{row.worktree.label}\t{line}\n" for row, line in zip(rows, lines))
+    choices = "".join(
+        f"{row.worktree.label}\t{line}\n" for row, line in zip(rows, lines)
+    )
     fzf = os.environ.get("WORKTREES_FZF_PATH", "fzf")
     fzf_command = [
         fzf,
@@ -812,9 +1003,13 @@ def pick_worktree(
         f"--prompt={command.capitalize()} worktree> ",
     ]
     try:
-        result = subprocess.run(fzf_command, input=choices, stdout=subprocess.PIPE, text=True, check=False)
+        result = subprocess.run(
+            fzf_command, input=choices, stdout=subprocess.PIPE, text=True, check=False
+        )
     except OSError as error:
-        raise PickerUnavailableError(f"no WORKTREE given, and fzf could not run to pick one: {error}") from error
+        raise PickerUnavailableError(
+            f"no WORKTREE given, and fzf could not run to pick one: {error}"
+        ) from error
     if result.returncode in (FZF_NO_MATCH, FZF_INTERRUPTED):
         return None
     if result.returncode != 0:
@@ -843,7 +1038,9 @@ def reset_worktree(worktree: Worktree, *, dry_run: bool) -> None:
     start_on_trunk(worktree)
 
 
-def close_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None:
+def close_worktree(
+    worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_run: bool
+) -> None:
     """Close every surface WORKTREE is open in, in every app, ending the programs in them; its folder is left alone.
 
     A worktree open nowhere is already closed: that is reported, and is no
@@ -854,7 +1051,9 @@ def close_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_
     surfaces = open_surfaces(worktree, drivers)
     if len(surfaces) == 0:
         apps = " or ".join(driver.app_name for driver in drivers)
-        print(f"{worktree.label} is not open in {apps}; nothing to close", file=sys.stderr)
+        print(
+            f"{worktree.label} is not open in {apps}; nothing to close", file=sys.stderr
+        )
         return
 
     surfaces.sort(key=lambda entry: entry.driver.holds_caller(entry.surface))
@@ -868,7 +1067,9 @@ def close_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_
         entry.driver.close(entry.surface)
 
 
-def rename_worktree(worktree: Worktree, name: str, drivers: Sequence[SurfaceDriver]) -> None:
+def rename_worktree(
+    worktree: Worktree, name: str, drivers: Sequence[SurfaceDriver]
+) -> None:
     """Rename WORKTREE to ``REPO/NAME``: its jj workspace, then every surface it is open in, in every app in DRIVERS.
 
     NAME has passed check_worktree_name. The folder keeps its path and name.
@@ -889,26 +1090,44 @@ def rename_worktree(worktree: Worktree, name: str, drivers: Sequence[SurfaceDriv
     if name == worktree.name:
         print(f"{worktree.label} already has that name; nothing to rename")
         return
-    repository = Repository(name=worktree.repository_name, checkout=main_checkout(worktree.path))
+    repository = Repository(
+        name=worktree.repository_name, checkout=main_checkout(worktree.path)
+    )
     check_name_unused(name, worktree.path, repository)
 
     new_label = f"{worktree.repository_name}/{name}"
     to_rename: list[OpenSurface] = []
     adopted: list[OpenSurface] = []
     for driver in drivers:
-        found = driver.surfaces_of([worktree, Worktree(label=new_label, path=worktree.path)])
-        _check_surface_ids(driver, [*found.get(worktree.label, []), *found.get(new_label, [])])
-        to_rename.extend(OpenSurface(driver=driver, surface=surface) for surface in found.get(worktree.label, []))
-        adopted.extend(OpenSurface(driver=driver, surface=surface) for surface in found.get(new_label, []))
+        found = driver.surfaces_of(
+            [worktree, Worktree(label=new_label, path=worktree.path)]
+        )
+        _check_surface_ids(
+            driver, [*found.get(worktree.label, []), *found.get(new_label, [])]
+        )
+        to_rename.extend(
+            OpenSurface(driver=driver, surface=surface)
+            for surface in found.get(worktree.label, [])
+        )
+        adopted.extend(
+            OpenSurface(driver=driver, surface=surface)
+            for surface in found.get(new_label, [])
+        )
 
     renamed = rename_workspace(worktree, name)
-    done, failures = relabel_surfaces([Relabel(entry=entry, label=renamed.label) for entry in to_rename])
+    done, failures = relabel_surfaces(
+        [Relabel(entry=entry, label=renamed.label) for entry in to_rename]
+    )
 
-    print(_rename_summary(worktree, renamed, [relabel.entry for relabel in done], adopted))
+    print(
+        _rename_summary(worktree, renamed, [relabel.entry for relabel in done], adopted)
+    )
     if len(failures) > 0:
         _ = sys.stdout.flush()
         them = "it" if len(failures) == 1 else "them"
-        kept = _joined(_surface_counts([relabel.entry for relabel, _ in failures]), "and")
+        kept = _joined(
+            _surface_counts([relabel.entry for relabel, _ in failures]), "and"
+        )
         raise WorktreeError(
             f"{kept} kept the label {worktree.label}, "
             + f"which no worktree has now; rename {them} by hand:\n"
@@ -920,7 +1139,9 @@ def _check_surface_ids(driver: SurfaceDriver, surfaces: Sequence[Surface]) -> No
     """Raise SurfaceError when one of SURFACES, as DRIVER's app listed them, has no ID to relabel it by."""
     for surface in surfaces:
         if surface.id == "":
-            raise SurfaceError(f"{driver.app_name} listed a {driver.surface_noun} {surface.label} without an ID")
+            raise SurfaceError(
+                f"{driver.app_name} listed a {driver.surface_noun} {surface.label} without an ID"
+            )
 
 
 @dataclass(frozen=True)
@@ -931,7 +1152,9 @@ class Relabel:
     label: str
 
 
-def relabel_surfaces(relabels: Sequence[Relabel]) -> tuple[list[Relabel], list[tuple[Relabel, SurfaceError]]]:
+def relabel_surfaces(
+    relabels: Sequence[Relabel],
+) -> tuple[list[Relabel], list[tuple[Relabel, SurfaceError]]]:
     """Give each surface in RELABELS its new label in place; return those relabelled and those that failed, with why.
 
     A failure does not stop the others.
@@ -977,10 +1200,15 @@ def _rename_summary(
 
 def _surface_counts(surfaces: Sequence[OpenSurface]) -> list[str]:
     """Count SURFACES per app, such as ``2 Rex sessions``."""
-    return [_count(count, f"{driver.app_name} {driver.surface_noun}") for driver, count in _per_app(surfaces)]
+    return [
+        _count(count, f"{driver.app_name} {driver.surface_noun}")
+        for driver, count in _per_app(surfaces)
+    ]
 
 
-def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd: Path, dry_run: bool) -> None:
+def remove_worktree(
+    worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd: Path, dry_run: bool
+) -> None:
     """Delete WORKTREE's checkout, refusing while it is open in any app's surface, programs run in it, or it has unsaved work.
 
     Unsaved work is as reset_worktree defines it; programs are those
@@ -995,10 +1223,13 @@ def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd
     surfaces = open_surfaces(worktree, drivers)
     if len(surfaces) > 0:
         places = " and ".join(
-            _count(count, f"{driver.app_name} {driver.surface_noun}") for driver, count in _per_app(surfaces)
+            _count(count, f"{driver.app_name} {driver.surface_noun}")
+            for driver, count in _per_app(surfaces)
         )
         them = "it" if len(surfaces) == 1 else "them"
-        blockers.append(f"it is open in {places}; close {them} with: worktrees close {worktree.label}")
+        blockers.append(
+            f"it is open in {places}; close {them} with: worktrees close {worktree.label}"
+        )
     processes = processes_working_in(worktree.path)
     if len(processes) > 0:
         blockers.append(_processes_blocker(processes))
@@ -1020,7 +1251,10 @@ def remove_worktree(worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd
     checkout = worktree.path.resolve()
     delete_checkout(worktree, dry_run=False)
     if cwd == checkout or checkout in cwd.parents:
-        print(f"This shell's directory was inside {worktree.path}, which is gone; cd elsewhere", file=sys.stderr)
+        print(
+            f"This shell's directory was inside {worktree.path}, which is gone; cd elsewhere",
+            file=sys.stderr,
+        )
 
 
 def _per_app(surfaces: Sequence[OpenSurface]) -> list[tuple[SurfaceDriver, int]]:
@@ -1036,7 +1270,9 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
-def _refusal(command: str, worktree: Worktree, blockers: Sequence[str]) -> WorktreeError:
+def _refusal(
+    command: str, worktree: Worktree, blockers: Sequence[str]
+) -> WorktreeError:
     """The error for COMMAND refusing WORKTREE for BLOCKERS, each a reason with how to clear it."""
     reasons = "\n".join(f"- {blocker}" for blocker in blockers)
     return WorktreeError(
@@ -1046,7 +1282,9 @@ def _refusal(command: str, worktree: Worktree, blockers: Sequence[str]) -> Workt
 
 def _processes_blocker(processes: Sequence[Process]) -> str:
     """Describe the PROCESSES running in a worktree's folder, with how to end them."""
-    listing = "\n".join(f"    {process.pid}  {process.command}  {process.cwd}" for process in processes)
+    listing = "\n".join(
+        f"    {process.pid}  {process.command}  {process.cwd}" for process in processes
+    )
     pids = " ".join(str(process.pid) for process in processes)
     verb, them = ("is", "it") if len(processes) == 1 else ("are", "them")
     return (
@@ -1079,7 +1317,9 @@ def _describe_revision(revision: Revision) -> str:
     return f"{revision.change_id} {summary}{' (empty)' if revision.is_empty else ''}"
 
 
-def add_repository(path: str | None, name: str | None, cwd: Path, drivers: Sequence[SurfaceDriver]) -> None:
+def add_repository(
+    path: str | None, name: str | None, cwd: Path, drivers: Sequence[SurfaceDriver]
+) -> None:
     """Register the repository PATH is in, or CWD is in without PATH, under NAME, by register_repository's rules.
 
     PATH may be the main checkout, one of its worktrees, or a folder inside
@@ -1091,7 +1331,9 @@ def add_repository(path: str | None, name: str | None, cwd: Path, drivers: Seque
     """
     folder = cwd if path is None else cwd / Path(path).expanduser()
     if not folder.is_dir():
-        raise WorktreeError(f"no folder {path}; give a folder in the repository to register")
+        raise WorktreeError(
+            f"no folder {path}; give a folder in the repository to register"
+        )
     try:
         checkout = main_checkout(folder)
     except RepositoryNotFoundError:
@@ -1103,7 +1345,9 @@ def add_repository(path: str | None, name: str | None, cwd: Path, drivers: Seque
         command = f"worktrees repo add --name {repository_name}"
         return command if path is None else f"{command} {shlex.quote(str(checkout))}"
 
-    _, report = register_repository(checkout, name, drivers, suggested_add=suggested_add)
+    _, report = register_repository(
+        checkout, name, drivers, suggested_add=suggested_add
+    )
     print(report)
 
 
@@ -1145,7 +1389,10 @@ def register_repository(
             if new_worktree_name is not None:
                 check_label_fits(existing.name, new_worktree_name, drivers)
             if requested_name is None or requested_name == existing.name:
-                return existing, f"{display_path(checkout)} is already registered as {existing.name}"
+                return (
+                    existing,
+                    f"{display_path(checkout)} is already registered as {existing.name}",
+                )
             raise WorktreeError(
                 f"{display_path(checkout)} is already registered as {existing.name}; "
                 + f"rename it with: worktrees repo rename {existing.name} {shlex.quote(requested_name)}"
@@ -1157,10 +1404,14 @@ def register_repository(
         if not follows_name_rule(name):
             message = f"repository name {name!r} must be one path component that does not start with -"
             if requested_name is None:
-                message += f"; register it under another name with: {suggested_add('NAME')}"
+                message += (
+                    f"; register it under another name with: {suggested_add('NAME')}"
+                )
             raise WorktreeError(message)
 
-        taken = next((repository for repository in registered if repository.name == name), None)
+        taken = next(
+            (repository for repository in registered if repository.name == name), None
+        )
         if taken is not None and taken.checkout.is_dir():
             raise WorktreeError(
                 f"{name} already names the repository {display_path(taken.checkout)}; register this one under "
@@ -1169,16 +1420,29 @@ def register_repository(
         for worktree in repository_worktrees(Repository(name=name, checkout=checkout)):
             breach = label_limit_breach(worktree.label, drivers)
             if breach is not None:
-                raise WorktreeError(f"{breach}; register the repository under a shorter name with: {suggested_add('NAME')}")
+                raise WorktreeError(
+                    f"{breach}; register the repository under a shorter name with: {suggested_add('NAME')}"
+                )
 
         if taken is not None:
             moved = registry.move(name, checkout)
-            return moved, f"Moved {name} from {display_path(taken.checkout)} to {display_path(checkout)}"
+            return (
+                moved,
+                f"Moved {name} from {display_path(taken.checkout)} to {display_path(checkout)}",
+            )
         added = registry.add(name, checkout)
-        return added, f"Registered {display_path(checkout)} as {name}, so its worktrees are managed"
+        return (
+            added,
+            f"Registered {display_path(checkout)} as {name}, so its worktrees are managed",
+        )
 
 
-def rename_repository(old: str, new: str, drivers: Sequence[SurfaceDriver], registered: Sequence[Repository]) -> None:
+def rename_repository(
+    old: str,
+    new: str,
+    drivers: Sequence[SurfaceDriver],
+    registered: Sequence[Repository],
+) -> None:
     """Rename REGISTERED repository OLD to NEW, then relabel every surface of its worktrees, in every app in DRIVERS.
 
     The registry entry keeps its position, path, and other fields; no folder
@@ -1199,17 +1463,27 @@ def rename_repository(old: str, new: str, drivers: Sequence[SurfaceDriver], regi
     each such surface's command to relabel it by hand. The registry rename
     stands.
     """
-    repository = next((repository for repository in registered if repository.name == old), None)
+    repository = next(
+        (repository for repository in registered if repository.name == old), None
+    )
     if repository is None:
-        raise WorktreeError(f"no repository is registered as {old}; see the registered repositories with: worktrees repo list")
+        raise WorktreeError(
+            f"no repository is registered as {old}; see the registered repositories with: worktrees repo list"
+        )
     if not follows_name_rule(new):
-        raise WorktreeError(f"repository name {new!r} must be one path component that does not start with -")
+        raise WorktreeError(
+            f"repository name {new!r} must be one path component that does not start with -"
+        )
     if new == old:
         print(f"Repository {old} already has that name; nothing to rename")
         return
-    taken = next((repository for repository in registered if repository.name == new), None)
+    taken = next(
+        (repository for repository in registered if repository.name == new), None
+    )
     if taken is not None:
-        raise WorktreeError(f"{new} already names the repository {display_path(taken.checkout)}; choose another name")
+        raise WorktreeError(
+            f"{new} already names the repository {display_path(taken.checkout)}; choose another name"
+        )
 
     worktrees = _repository_worktrees_to_relabel(repository)
     if len(worktrees) > 0:
@@ -1227,7 +1501,10 @@ def rename_repository(old: str, new: str, drivers: Sequence[SurfaceDriver], regi
     done, failures = relabel_surfaces(relabels)
 
     # Listed app by app, so the summary names the apps in DRIVERS order.
-    counted = sorted([*(relabel.entry for relabel in done), *kept], key=lambda entry: list(drivers).index(entry.driver))
+    counted = sorted(
+        [*(relabel.entry for relabel in done), *kept],
+        key=lambda entry: list(drivers).index(entry.driver),
+    )
     summary = f"Renamed repository {old} to {new}"
     if len(counted) > 0:
         summary += ", with " + _joined(_surface_counts(counted), "and")
@@ -1237,7 +1514,9 @@ def rename_repository(old: str, new: str, drivers: Sequence[SurfaceDriver], regi
     if len(failures) > 0:
         _ = sys.stdout.flush()
         them = "it" if len(failures) == 1 else "them"
-        unrenamed = _joined(_surface_counts([relabel.entry for relabel, _ in failures]), "and")
+        unrenamed = _joined(
+            _surface_counts([relabel.entry for relabel, _ in failures]), "and"
+        )
         raise WorktreeError(
             f"{unrenamed} kept a label under {old}/, which no worktree has now; rename {them} by hand:\n"
             + _hand_relabel_lines(failures)
@@ -1268,16 +1547,27 @@ def _surfaces_to_relabel(
     kept: list[OpenSurface] = []
     if len(worktrees) == 0:
         return relabels, kept
-    renamed = {worktree.label: Worktree(label=f"{new}/{worktree.name}", path=worktree.path) for worktree in worktrees}
+    renamed = {
+        worktree.label: Worktree(label=f"{new}/{worktree.name}", path=worktree.path)
+        for worktree in worktrees
+    }
     for driver in drivers:
         found = driver.surfaces_of([*worktrees, *renamed.values()])
-        _check_surface_ids(driver, [surface for surfaces in found.values() for surface in surfaces])
+        _check_surface_ids(
+            driver, [surface for surfaces in found.values() for surface in surfaces]
+        )
         for label, worktree in renamed.items():
             relabels.extend(
-                Relabel(entry=OpenSurface(driver=driver, surface=surface), label=worktree.label)
+                Relabel(
+                    entry=OpenSurface(driver=driver, surface=surface),
+                    label=worktree.label,
+                )
                 for surface in found.get(label, [])
             )
-            kept.extend(OpenSurface(driver=driver, surface=surface) for surface in found.get(worktree.label, []))
+            kept.extend(
+                OpenSurface(driver=driver, surface=surface)
+                for surface in found.get(worktree.label, [])
+            )
     return relabels, kept
 
 
@@ -1297,7 +1587,10 @@ def _repository_name_limit_message(breach: LabelLimitBreach, worktree: Worktree)
 
 
 def remove_repository(
-    reference: str | None, cwd: Path, drivers: Sequence[SurfaceDriver], registered: Sequence[Repository]
+    reference: str | None,
+    cwd: Path,
+    drivers: Sequence[SurfaceDriver],
+    registered: Sequence[Repository],
 ) -> None:
     """Unregister the REGISTERED repository REFERENCE names, or CWD is in without it, leaving its worktrees and their surfaces as they are.
 
@@ -1327,13 +1620,16 @@ def remove_repository(
     if len(worktrees) == 1:
         print("Its worktree is no longer managed; it stays on disk with its work:")
     else:
-        print(f"Its {len(worktrees)} worktrees are no longer managed; they stay on disk with their work:")
+        print(
+            f"Its {len(worktrees)} worktrees are no longer managed; they stay on disk with their work:"
+        )
     for worktree in worktrees:
         open_in = surfaces.get(worktree.label, [])
         line = f"  {worktree.label}  {worktree.path}"
         if len(open_in) > 0:
             places = " and ".join(
-                _count(count, f"{driver.app_name} {driver.surface_noun}") for driver, count in _per_app(open_in)
+                _count(count, f"{driver.app_name} {driver.surface_noun}")
+                for driver, count in _per_app(open_in)
             )
             line += f"  (open in {places}, which {'stays' if len(open_in) == 1 else 'stay'} open)"
         print(line)
@@ -1344,7 +1640,9 @@ def remove_repository(
     )
 
 
-def _registered_repository(reference: str | None, cwd: Path, registered: Sequence[Repository]) -> Repository:
+def _registered_repository(
+    reference: str | None, cwd: Path, registered: Sequence[Repository]
+) -> Repository:
     """Return the repository in REGISTERED that REFERENCE names, or that CWD is in without REFERENCE.
 
     A registered name is tried first; otherwise REFERENCE is a path, relative
@@ -1352,7 +1650,10 @@ def _registered_repository(reference: str | None, cwd: Path, registered: Sequenc
     registered repository.
     """
     if reference is not None:
-        named = next((repository for repository in registered if repository.name == reference), None)
+        named = next(
+            (repository for repository in registered if repository.name == reference),
+            None,
+        )
         if named is not None:
             return named
 
@@ -1378,8 +1679,12 @@ def _registered_repository(reference: str | None, cwd: Path, registered: Sequenc
         if repository is not None:
             return repository
     if reference is not None and "/" not in reference and not target.exists():
-        raise WorktreeError(f"no repository is registered as {reference}; see the registered repositories with: worktrees repo list")
-    raise WorktreeError(f"{display_path(target)} is not registered; see the registered repositories with: worktrees repo list")
+        raise WorktreeError(
+            f"no repository is registered as {reference}; see the registered repositories with: worktrees repo list"
+        )
+    raise WorktreeError(
+        f"{display_path(target)} is not registered; see the registered repositories with: worktrees repo list"
+    )
 
 
 def list_repositories(registered: Sequence[Repository], *, names_only: bool) -> None:
@@ -1389,11 +1694,18 @@ def list_repositories(registered: Sequence[Repository], *, names_only: bool) -> 
     stderr says when there are none.
     """
     if len(registered) == 0:
-        print("No repositories registered; register one with: worktrees repo add", file=sys.stderr)
+        print(
+            "No repositories registered; register one with: worktrees repo add",
+            file=sys.stderr,
+        )
         return
     width = max(len(repository.name) for repository in registered)
     for repository in registered:
-        print(repository.name if names_only else f"{repository.name.ljust(width)}  {repository.checkout}")
+        print(
+            repository.name
+            if names_only
+            else f"{repository.name.ljust(width)}  {repository.checkout}"
+        )
 
 
 def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None:
@@ -1428,7 +1740,9 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
         repositories = _converted_repositories(read_old_registry())
         for repository in repositories:
             print(f"Register {display_path(repository.checkout)} as {repository.name}")
-        print(f"Stop reading {display_path(old_registry_path())}, which stays as it is and can be deleted")
+        print(
+            f"Stop reading {display_path(old_registry_path())}, which stays as it is and can be deleted"
+        )
         if not dry_run:
             write_converted_registry(repositories)
     else:
@@ -1436,11 +1750,17 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
 
     inventory = discover_worktrees(repositories)
     warnings = [_unreadable_warning(unreadable) for unreadable in inventory.unreadable]
-    path_based = _worktrees_by_path_based_label(repositories, inventory.worktrees, warnings)
+    path_based = _worktrees_by_path_based_label(
+        repositories, inventory.worktrees, warnings
+    )
     # Conversion warns about every worktree whose label breaks a limit; later runs only about those it then does not relabel.
     breaching: list[Worktree] = []
     if is_converting:
-        breaching = [worktree for worktree in inventory.worktrees if label_limit_breach(worktree.label, drivers) is not None]
+        breaching = [
+            worktree
+            for worktree in inventory.worktrees
+            if label_limit_breach(worktree.label, drivers) is not None
+        ]
 
     # Every app is listed before anything is relabelled, so a surface is relabelled by its ID even after another took its old label.
     listed, not_checked = _surfaces_by_path_based_label(drivers, path_based)
@@ -1448,30 +1768,43 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
     relabels: list[Relabel] = []
     left: dict[str, list[OpenSurface]] = {}
     for driver, found in listed:
-        _check_surface_ids(driver, [surface for surfaces in found.values() for surface in surfaces])
+        _check_surface_ids(
+            driver, [surface for surfaces in found.values() for surface in surfaces]
+        )
         for path_label, surfaces in found.items():
             worktree = path_based[path_label]
-            entries = [OpenSurface(driver=driver, surface=surface) for surface in surfaces]
+            entries = [
+                OpenSurface(driver=driver, surface=surface) for surface in surfaces
+            ]
             if not is_converting and path_label in current:
                 left.setdefault(path_label, []).extend(entries)
             elif label_limit_breach(worktree.label, [driver]) is not None:
                 if worktree not in breaching:
                     breaching.append(worktree)
             else:
-                relabels.extend(Relabel(entry=entry, label=worktree.label) for entry in entries)
+                relabels.extend(
+                    Relabel(entry=entry, label=worktree.label) for entry in entries
+                )
 
     for relabel in relabels:
         driver = relabel.entry.driver
-        print(f"Rename {driver.app_name} {driver.surface_noun} {relabel.entry.surface.label} to {relabel.label}")
+        print(
+            f"Rename {driver.app_name} {driver.surface_noun} {relabel.entry.surface.label} to {relabel.label}"
+        )
     if not is_converting and len(relabels) == 0:
         print("Nothing to migrate")
     _ = sys.stdout.flush()
     for worktree in breaching:
         breach = label_limit_breach(worktree.label, drivers)
         if breach is not None:
-            limit_message = _label_limit_message(breach, worktree.repository_name, renaming=worktree.label)
+            limit_message = _label_limit_message(
+                breach, worktree.repository_name, renaming=worktree.label
+            )
             warnings.append(f"{PROGRAM}: warning: {limit_message}")
-    reports = [_left_label_report(label, entries, current[label], path_based[label]) for label, entries in left.items()]
+    reports = [
+        _left_label_report(label, entries, current[label], path_based[label])
+        for label, entries in left.items()
+    ]
     for line in [*warnings, *reports, *not_checked]:
         print(line, file=sys.stderr)
     if dry_run:
@@ -1481,8 +1814,13 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
     _, failures = relabel_surfaces(relabels)
     if len(failures) > 0:
         them = "it" if len(failures) == 1 else "them"
-        kept = _joined(_surface_counts([relabel.entry for relabel, _ in failures]), "and")
-        raise WorktreeError(f"{kept} kept a path-based label; rename {them} by hand:\n" + _hand_relabel_lines(failures))
+        kept = _joined(
+            _surface_counts([relabel.entry for relabel, _ in failures]), "and"
+        )
+        raise WorktreeError(
+            f"{kept} kept a path-based label; rename {them} by hand:\n"
+            + _hand_relabel_lines(failures)
+        )
 
 
 def _surfaces_by_path_based_label(
@@ -1496,7 +1834,10 @@ def _surfaces_by_path_based_label(
     """
     if len(path_based) == 0:
         return [], []
-    stand_ins = [Worktree(label=label, path=worktree.path) for label, worktree in path_based.items()]
+    stand_ins = [
+        Worktree(label=label, path=worktree.path)
+        for label, worktree in path_based.items()
+    ]
     listed: list[tuple[SurfaceDriver, dict[str, list[Surface]]]] = []
     not_checked: list[str] = []
     for driver in drivers:
@@ -1504,7 +1845,9 @@ def _surfaces_by_path_based_label(
             listed.append((driver, driver.strict_surfaces_of(stand_ins)))
         except SurfaceError as error:
             # A missing window's own message ends by saying to run again, which this line says already.
-            reason = "no window is open" if isinstance(error, NoWindowError) else str(error)
+            reason = (
+                "no window is open" if isinstance(error, NoWindowError) else str(error)
+            )
             not_checked.append(
                 f"{PROGRAM}: {driver.app_name} not checked: {reason}; "
                 + f"run worktrees repo migrate again to relabel its {driver.surface_noun}s"
@@ -1526,11 +1869,17 @@ def _converted_repositories(checkouts: Sequence[Path]) -> list[Repository]:
         name = checkout.name
         if any(repository.name == name for repository in repositories):
             name = f"{checkout.parent.name}-{checkout.name}"
-        taken = next((repository for repository in repositories if repository.name == name), None)
+        taken = next(
+            (repository for repository in repositories if repository.name == name), None
+        )
         if not follows_name_rule(name):
-            problems.append(f"- {display_path(checkout)}: {name!r} is not one path component that does not start with -")
+            problems.append(
+                f"- {display_path(checkout)}: {name!r} is not one path component that does not start with -"
+            )
         elif taken is not None:
-            problems.append(f"- {display_path(checkout)}: {name} already names {display_path(taken.checkout)}")
+            problems.append(
+                f"- {display_path(checkout)}: {name} already names {display_path(taken.checkout)}"
+            )
         else:
             repositories.append(Repository(name=name, checkout=checkout))
     if len(problems) > 0:
@@ -1543,7 +1892,9 @@ def _converted_repositories(checkouts: Sequence[Path]) -> list[Repository]:
 
 
 def _worktrees_by_path_based_label(
-    repositories: Sequence[Repository], worktrees: Sequence[Worktree], warnings: list[str]
+    repositories: Sequence[Repository],
+    worktrees: Sequence[Worktree],
+    warnings: list[str],
 ) -> dict[str, Worktree]:
     """Return each of WORKTREES, of REPOSITORIES, whose path-based label differs from its label, by that path-based label.
 
@@ -1557,23 +1908,34 @@ def _worktrees_by_path_based_label(
         repository = by_name[worktree.repository_name]
         if repository.name not in prefixes:
             try:
-                prefixes[repository.name] = path_based_repository_label(repository.checkout)
+                prefixes[repository.name] = path_based_repository_label(
+                    repository.checkout
+                )
             except WorktreeError as error:
                 prefixes[repository.name] = None
-                warnings.append(_unreadable_warning(UnreadableRepository(repository=repository, reason=str(error))))
+                warnings.append(
+                    _unreadable_warning(
+                        UnreadableRepository(repository=repository, reason=str(error))
+                    )
+                )
         prefix = prefixes[repository.name]
         if prefix is not None and f"{prefix}/{worktree.name}" != worktree.label:
             found[f"{prefix}/{worktree.name}"] = worktree
     return found
 
 
-def _left_label_report(label: str, entries: Sequence[OpenSurface], owner: Worktree, other: Worktree) -> str:
+def _left_label_report(
+    label: str, entries: Sequence[OpenSurface], owner: Worktree, other: Worktree
+) -> str:
     """Say that ENTRIES, carrying LABEL, are left to OWNER, whose label it is, though it is OTHER's path-based label.
 
     The report gives the commands that relabel them for OTHER, in case they were meant for it.
     """
     counts = _joined(_surface_counts(entries), "and")
-    commands = "\n".join(f"  {entry.driver.rename_command(entry.surface, other.label)}" for entry in entries)
+    commands = "\n".join(
+        f"  {entry.driver.rename_command(entry.surface, other.label)}"
+        for entry in entries
+    )
     return (
         f"{PROGRAM}: left {counts} labelled {label} to worktree {owner.label} at {display_path(owner.path)}, "
         + f"whose label it is; if meant for worktree {other.label} at {display_path(other.path)}, "

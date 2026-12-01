@@ -101,7 +101,10 @@ def migrate_repo_config(config_path: Path, old_key: str, new_key: str) -> None:
     except tomllib.TOMLDecodeError:
         new_settings = None
     if new_settings != expected_settings:
-        warn(config_path, "signing.key is not set as a plain line under [signing]; left unchanged")
+        warn(
+            config_path,
+            "signing.key is not set as a plain line under [signing]; left unchanged",
+        )
         return
 
     try:
@@ -119,7 +122,9 @@ def migrated_text(old_text: str, old_key: str, new_key: str) -> str:
     expected ones, which also rejects a match outside ``[signing]``.
     """
     key_line = re.compile(
-        r'^(?P<lead>[ \t]*(?:signing[ \t]*\.[ \t]*)?key[ \t]*=[ \t]*)"' + re.escape(old_key) + '"',
+        r'^(?P<lead>[ \t]*(?:signing[ \t]*\.[ \t]*)?key[ \t]*=[ \t]*)"'
+        + re.escape(old_key)
+        + '"',
         re.MULTILINE,
     )
     return key_line.sub(lambda match: f'{match["lead"]}"{new_key}"', old_text, count=1)
@@ -127,7 +132,9 @@ def migrated_text(old_text: str, old_key: str, new_key: str) -> str:
 
 def write_atomic(path: Path, content: str) -> None:
     """Replace ``path`` with ``content`` atomically, keeping its file mode."""
-    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", dir=path.parent
+    )
     temporary_path = Path(temporary_name)
 
     try:

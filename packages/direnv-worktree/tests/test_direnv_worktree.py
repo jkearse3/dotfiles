@@ -11,7 +11,11 @@ from typing import final, override
 
 
 BIN = Path(os.environ.get("DIRENV_WORKTREE_BIN", Path(__file__).parents[1]))
-PROGRAM = Path(os.environ.get("DIRENV_WORKTREE_PROGRAM", Path(__file__).parents[1] / "direnv-worktree.py"))
+PROGRAM = Path(
+    os.environ.get(
+        "DIRENV_WORKTREE_PROGRAM", Path(__file__).parents[1] / "direnv-worktree.py"
+    )
+)
 
 
 def run(
@@ -101,11 +105,29 @@ esac
             }
         )
         _ = run("git", "init", str(self.primary), env=self.env)
-        _ = run("git", "-C", str(self.primary), "config", "user.name", "Test User", env=self.env)
-        _ = run("git", "-C", str(self.primary), "config", "user.email", "test@example.com", env=self.env)
+        _ = run(
+            "git",
+            "-C",
+            str(self.primary),
+            "config",
+            "user.name",
+            "Test User",
+            env=self.env,
+        )
+        _ = run(
+            "git",
+            "-C",
+            str(self.primary),
+            "config",
+            "user.email",
+            "test@example.com",
+            env=self.env,
+        )
         _ = (self.primary / ".envrc").write_bytes(b"export TEST=value\n")
         _ = (self.primary / "tracked").write_text("initial\n")
-        _ = run("git", "-C", str(self.primary), "add", ".envrc", "tracked", env=self.env)
+        _ = run(
+            "git", "-C", str(self.primary), "add", ".envrc", "tracked", env=self.env
+        )
         _ = run("git", "-C", str(self.primary), "commit", "-m", "initial", env=self.env)
         _ = (self.primary / ".direnv-authorized").touch()
         _ = run(
@@ -145,7 +167,9 @@ esac
             return []
         return self.log.read_text().splitlines()
 
-    def add_worktree(self, name: str, *extra: str, check: bool = True) -> subprocess.CompletedProcess[bytes]:
+    def add_worktree(
+        self, name: str, *extra: str, check: bool = True
+    ) -> subprocess.CompletedProcess[bytes]:
         return run(
             "git",
             "-C",
@@ -164,7 +188,9 @@ esac
 class HookTests(RepositoryFixture):
     def test_primary_checkout_and_clone_are_noops(self) -> None:
         self.enroll()
-        _ = run("git", "-C", str(self.primary), "checkout", "--", "tracked", env=self.env)
+        _ = run(
+            "git", "-C", str(self.primary), "checkout", "--", "tracked", env=self.env
+        )
         clone = self.root / "clone"
         _ = run("git", "clone", str(self.primary), str(clone), env=self.env)
         self.assertEqual(self.calls(), [])
@@ -173,7 +199,9 @@ class HookTests(RepositoryFixture):
         linked = self.root / "ordinary"
         _ = self.add_worktree("ordinary", "--detach")
         self.enroll()
-        _ = run("git", "-C", str(linked), "checkout", "-b", "ordinary-branch", env=self.env)
+        _ = run(
+            "git", "-C", str(linked), "checkout", "-b", "ordinary-branch", env=self.env
+        )
         self.assertEqual(self.calls(), [])
 
     def test_disabled_repository_is_a_noop(self) -> None:
@@ -183,7 +211,9 @@ class HookTests(RepositoryFixture):
     def test_repository_without_envrc_is_a_noop(self) -> None:
         self.enroll()
         _ = run("git", "-C", str(self.primary), "rm", ".envrc", env=self.env)
-        _ = run("git", "-C", str(self.primary), "commit", "-m", "remove envrc", env=self.env)
+        _ = run(
+            "git", "-C", str(self.primary), "commit", "-m", "remove envrc", env=self.env
+        )
         self.log.unlink(missing_ok=True)
         _ = self.add_worktree("no-envrc", "--detach")
         self.assertEqual(self.calls(), [])
@@ -193,13 +223,18 @@ class HookTests(RepositoryFixture):
         target = self.root / "matching"
         _ = self.add_worktree("matching", "-b", "matching")
         self.assertTrue((target / ".direnv-authorized").exists())
-        self.assertEqual(self.calls(), [f"exec {self.primary}", f"allow {target}/.envrc", f"exec {target}"])
+        self.assertEqual(
+            self.calls(),
+            [f"exec {self.primary}", f"allow {target}/.envrc", f"exec {target}"],
+        )
 
     def test_composes_once_with_configured_and_traditional_hooks(self) -> None:
         configured = self.root / "configured-hook"
         traditional = self.primary / ".git" / "hooks" / "post-checkout"
         for script, label in ((configured, "configured"), (traditional, "traditional")):
-            _ = script.write_text(f'#!/bin/sh\nprintf "%s\\n" {label} >>"$HOOK_TEST_LOG"\n')
+            _ = script.write_text(
+                f'#!/bin/sh\nprintf "%s\\n" {label} >>"$HOOK_TEST_LOG"\n'
+            )
             script.chmod(0o755)
         _ = run(
             "git",
@@ -209,7 +244,14 @@ class HookTests(RepositoryFixture):
             str(configured),
             env=self.env,
         )
-        _ = run("git", "config", "--global", "hook.other.event", "post-checkout", env=self.env)
+        _ = run(
+            "git",
+            "config",
+            "--global",
+            "hook.other.event",
+            "post-checkout",
+            env=self.env,
+        )
         events = run(
             "git",
             "config",
@@ -223,14 +265,31 @@ class HookTests(RepositoryFixture):
         self.enroll()
         target = self.root / "composed"
         _ = self.add_worktree("composed", "--detach")
-        self.assertEqual(self.hook_log.read_text().splitlines(), ["configured", "traditional"])
-        self.assertEqual(self.calls(), [f"exec {self.primary}", f"allow {target}/.envrc", f"exec {target}"])
+        self.assertEqual(
+            self.hook_log.read_text().splitlines(), ["configured", "traditional"]
+        )
+        self.assertEqual(
+            self.calls(),
+            [f"exec {self.primary}", f"allow {target}/.envrc", f"exec {target}"],
+        )
 
     def test_mismatched_envrc_fails_and_preserves_registered_worktree(self) -> None:
         self.enroll()
-        first = run("git", "-C", str(self.primary), "rev-parse", "HEAD", env=self.env).stdout.decode().strip()
+        first = (
+            run("git", "-C", str(self.primary), "rev-parse", "HEAD", env=self.env)
+            .stdout.decode()
+            .strip()
+        )
         _ = (self.primary / ".envrc").write_bytes(b"export TEST=changed\n")
-        _ = run("git", "-C", str(self.primary), "commit", "-am", "change envrc", env=self.env)
+        _ = run(
+            "git",
+            "-C",
+            str(self.primary),
+            "commit",
+            "-am",
+            "change envrc",
+            env=self.env,
+        )
         _ = run("git", "-C", str(self.primary), "checkout", first, env=self.env)
         self.log.unlink(missing_ok=True)
         result = run(
@@ -247,7 +306,12 @@ class HookTests(RepositoryFixture):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"target .envrc differs", result.stderr)
-        self.assertIn(str(self.root / "mismatch"), run("git", "-C", str(self.primary), "worktree", "list", env=self.env).stdout.decode())
+        self.assertIn(
+            str(self.root / "mismatch"),
+            run(
+                "git", "-C", str(self.primary), "worktree", "list", env=self.env
+            ).stdout.decode(),
+        )
 
     def test_blocked_and_failed_primary_environment_fail(self) -> None:
         self.enroll()
@@ -259,8 +323,20 @@ class HookTests(RepositoryFixture):
                 setup()
                 result = self.add_worktree(name, "--detach", check=False)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn(b"primary worktree .envrc is not authorized and evaluable", result.stderr)
-                _ = run("git", "-C", str(self.primary), "worktree", "remove", "--force", str(self.root / name), env=self.env)
+                self.assertIn(
+                    b"primary worktree .envrc is not authorized and evaluable",
+                    result.stderr,
+                )
+                _ = run(
+                    "git",
+                    "-C",
+                    str(self.primary),
+                    "worktree",
+                    "remove",
+                    "--force",
+                    str(self.root / name),
+                    env=self.env,
+                )
                 _ = (self.primary / ".direnv-authorized").touch()
                 (self.primary / ".direnv-fail").unlink(missing_ok=True)
 
@@ -277,7 +353,16 @@ class HookTests(RepositoryFixture):
         self.enroll()
         target = self.root / "detached"
         _ = self.add_worktree("detached", "--detach")
-        symbolic = run("git", "-C", str(target), "symbolic-ref", "-q", "HEAD", check=False, env=self.env)
+        symbolic = run(
+            "git",
+            "-C",
+            str(target),
+            "symbolic-ref",
+            "-q",
+            "HEAD",
+            check=False,
+            env=self.env,
+        )
         self.assertNotEqual(symbolic.returncode, 0)
         self.assertTrue((target / ".direnv-authorized").exists())
 
@@ -293,7 +378,14 @@ class PrepareTests(RepositoryFixture):
     @override
     def setUp(self) -> None:
         super().setUp()
-        _ = run("git", "config", "--global", "--unset", "hook.direnv-worktree.event", env=self.env)
+        _ = run(
+            "git",
+            "config",
+            "--global",
+            "--unset",
+            "hook.direnv-worktree.event",
+            env=self.env,
+        )
 
     def test_prepares_worktree_added_without_hooks(self) -> None:
         self.enroll()
@@ -303,7 +395,10 @@ class PrepareTests(RepositoryFixture):
         result = self.invoke("prepare", cwd=target)
         self.assertEqual(result.returncode, 0)
         self.assertTrue((target / ".direnv-authorized").exists())
-        self.assertEqual(self.calls(), [f"exec {self.primary}", f"allow {target}/.envrc", f"exec {target}"])
+        self.assertEqual(
+            self.calls(),
+            [f"exec {self.primary}", f"allow {target}/.envrc", f"exec {target}"],
+        )
 
     def test_prepares_path_argument(self) -> None:
         self.enroll()
@@ -375,7 +470,9 @@ class EnrollmentTests(RepositoryFixture):
             env=secure_env,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b"primary worktree .envrc is not authorized and evaluable", result.stderr)
+        self.assertIn(
+            b"primary worktree .envrc is not authorized and evaluable", result.stderr
+        )
         configured = run(
             "git",
             "-C",
@@ -426,7 +523,9 @@ class EnrollmentTests(RepositoryFixture):
         (self.primary / ".direnv-authorized").unlink()
         result = self.invoke("enable", check=False)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b"primary worktree .envrc is not authorized and evaluable", result.stderr)
+        self.assertIn(
+            b"primary worktree .envrc is not authorized and evaluable", result.stderr
+        )
 
     def test_direnv_diagnostics_preserve_output_order(self) -> None:
         self.env["DIRENV_TEST_INTERLEAVED"] = "1"

@@ -103,7 +103,9 @@ exit "${FAKE_FZF_STATUS:-130}"
 """
 
 
-def app_space(space_id: str, folder: Path, terminal: str, *, shown: bool = False) -> dict[str, object]:
+def app_space(
+    space_id: str, folder: Path, terminal: str, *, shown: bool = False
+) -> dict[str, object]:
     """Return a space on this machine with one tab showing TERMINAL, shaped like one in ``herdr-app ls``."""
     return {
         "id": space_id,
@@ -132,7 +134,9 @@ def app_space(space_id: str, folder: Path, terminal: str, *, shown: bool = False
     }
 
 
-def terminal_record(address: str, start: Path, now: Path | None, space_id: str) -> dict[str, object]:
+def terminal_record(
+    address: str, start: Path, now: Path | None, space_id: str
+) -> dict[str, object]:
     """Return a terminal shaped like ``hc get --json``'s, started in START and now in NOW."""
     record: dict[str, object] = {
         "address": address,
@@ -141,7 +145,12 @@ def terminal_record(address: str, start: Path, now: Path | None, space_id: str) 
         "labels": {"herdr.space": space_id, "herdr.tab": f"tb-{space_id}"},
     }
     if now is not None:
-        record["foreground"] = {"pid": 42, "name": "fish", "argv": ["fish"], "cwd": str(now)}
+        record["foreground"] = {
+            "pid": 42,
+            "name": "fish",
+            "argv": ["fish"],
+            "cwd": str(now),
+        }
     return record
 
 
@@ -170,7 +179,9 @@ class AppHostTests(unittest.TestCase):
         self.fzf_base_arguments = self.root / "fzf-base.arguments"
         self.repo = self.root / "repo"
         # jjx puts a repository outside the home directory under ~/.worktrees/_.
-        self.workspace = home / ".worktrees" / "_" / self.repo.relative_to("/") / "feature"
+        self.workspace = (
+            home / ".worktrees" / "_" / self.repo.relative_to("/") / "feature"
+        )
         gitconfig = self.root / "gitconfig"
         gitconfig.touch()
 
@@ -198,12 +209,20 @@ class AppHostTests(unittest.TestCase):
             "FAKE_FZF_BASE_ARGUMENTS": str(self.fzf_base_arguments),
         }
         _ = subprocess.run(
-            ["git", "init", "--initial-branch=main", str(self.repo)], env=self.env, check=True, capture_output=True
+            ["git", "init", "--initial-branch=main", str(self.repo)],
+            env=self.env,
+            check=True,
+            capture_output=True,
         )
         (self.repo / "tracked").touch()
         (self.repo / "src").mkdir()
-        for command in (["jj", "git", "init", "--colocate"], ["jj", "commit", "-m", "initial"]):
-            _ = subprocess.run(command, cwd=self.repo, env=self.env, check=True, capture_output=True)
+        for command in (
+            ["jj", "git", "init", "--colocate"],
+            ["jj", "commit", "-m", "initial"],
+        ):
+            _ = subprocess.run(
+                command, cwd=self.repo, env=self.env, check=True, capture_output=True
+            )
 
         # Space sp1 shows the primary checkout, its terminal t1 now in a
         # subdirectory; sp2 shows the feature workspace once it exists.
@@ -244,7 +263,11 @@ class AppHostTests(unittest.TestCase):
 
     def jj(self, *arguments: str) -> str:
         return subprocess.run(
-            ["jj", "-R", str(self.repo), *arguments], env=self.env, check=True, capture_output=True, text=True
+            ["jj", "-R", str(self.repo), *arguments],
+            env=self.env,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout
 
     def workspace_names(self) -> list[str]:
@@ -254,7 +277,9 @@ class AppHostTests(unittest.TestCase):
         return self.jj("log", "--no-graph", "-r", revision, "-T", "commit_id")
 
     def change_id(self, revision: str) -> str:
-        return self.jj("log", "--no-graph", "-r", revision, "-T", "change_id.shortest(8)")
+        return self.jj(
+            "log", "--no-graph", "-r", revision, "-T", "change_id.shortest(8)"
+        )
 
     def create_bookmarks_to_stack_on(self) -> None:
         """Bookmark base on the initial commit and newer on a later sibling, so neither is trunk()."""
@@ -265,7 +290,9 @@ class AppHostTests(unittest.TestCase):
             check=True,
             capture_output=True,
         )
-        _ = self.jj("bookmark", "create", "newer", "-r", 'description(substring:"later")')
+        _ = self.jj(
+            "bookmark", "create", "newer", "-r", 'description(substring:"later")'
+        )
 
     def create_bookmark_described(self, name: str, description: str) -> None:
         """Bookmark NAME on a new child of the initial commit whose description is DESCRIPTION."""
@@ -275,7 +302,12 @@ class AppHostTests(unittest.TestCase):
     def push_main_as_trunk(self) -> None:
         """Bookmark main on the initial commit and push it to origin, so trunk() resolves to main@origin."""
         remote = self.root / "remote.git"
-        _ = subprocess.run(["git", "init", "--bare", str(remote)], env=self.env, check=True, capture_output=True)
+        _ = subprocess.run(
+            ["git", "init", "--bare", str(remote)],
+            env=self.env,
+            check=True,
+            capture_output=True,
+        )
         _ = self.jj("git", "remote", "add", "origin", str(remote))
         _ = self.jj("bookmark", "create", "main", "-r", "@-")
         _ = self.jj("git", "push", "--bookmark", "main")
@@ -336,7 +368,11 @@ class AppHostTests(unittest.TestCase):
         result = self.run_cli("add", "feature", "--focus")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            self.calls(), ["herdr-app ls", f'herdr-app do space.new {{"folder": "{self.workspace}"}}']
+            self.calls(),
+            [
+                "herdr-app ls",
+                f'herdr-app do space.new {{"folder": "{self.workspace}"}}',
+            ],
         )
 
     def test_add_from_jj_workspace_uses_primary_checkout_repository(self) -> None:
@@ -351,7 +387,9 @@ class AppHostTests(unittest.TestCase):
         self.add_feature()
         result = self.run_cli("add", "second", "--workspace", "sp2", cwd=self.root)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls()[:3], ["herdr-app ls", "hc get t2 --json", "herdr-app ls"])
+        self.assertEqual(
+            self.calls()[:3], ["herdr-app ls", "hc get t2 --json", "herdr-app ls"]
+        )
         self.assertEqual(self.workspace_names(), ["default", "feature", "second"])
 
     def test_add_falls_back_to_terminal_start_folder(self) -> None:
@@ -380,13 +418,19 @@ class AppHostTests(unittest.TestCase):
             "add", "feature", APP_STUB_FAIL_DO="space.new", APP_STUB_ERROR="no folder"
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"created {self.workspace}, but the Herdr app could not open it", result.stderr)
+        self.assertIn(
+            f"created {self.workspace}, but the Herdr app could not open it",
+            result.stderr,
+        )
         self.assertIn("no folder", result.stderr)
         self.assertEqual(self.workspace_names(), ["default", "feature"])
 
     def test_add_warns_when_the_shown_space_cannot_be_shown_again(self) -> None:
         result = self.run_cli(
-            "add", "feature", APP_STUB_FAIL_DO="space.select", APP_STUB_ERROR="no such space"
+            "add",
+            "feature",
+            APP_STUB_FAIL_DO="space.select",
+            APP_STUB_ERROR="no such space",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.output(result)["workspace_id"], "sp9")
@@ -428,14 +472,20 @@ class AppHostTests(unittest.TestCase):
         self.assertEqual(self.workspace_names(), ["default"])
         self.assertEqual(
             self.calls(),
-            ["herdr-app ls", "hc get t2 --json", 'herdr-app do space.close {"id": "sp2", "confirmed": true}'],
+            [
+                "herdr-app ls",
+                "hc get t2 --json",
+                'herdr-app do space.close {"id": "sp2", "confirmed": true}',
+            ],
         )
 
     def test_remove_defaults_to_the_calling_terminal_space(self) -> None:
         self.add_feature()
         result = self.run_cli("remove", "--dry-run", HC_TERMINAL_ID="t2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls(), ["hc get t2 --json", "herdr-app ls", "hc get t2 --json"])
+        self.assertEqual(
+            self.calls(), ["hc get t2 --json", "herdr-app ls", "hc get t2 --json"]
+        )
 
     def test_remove_with_focus_shows_primary_checkout_space(self) -> None:
         self.add_feature()
@@ -513,16 +563,25 @@ class AppHostTests(unittest.TestCase):
             with self.subTest(command=command):
                 result = self.run_cli(command, stdin="\n")
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("not running in a Herdr app pane; pass --workspace", result.stderr)
+                self.assertIn(
+                    "not running in a Herdr app pane; pass --workspace", result.stderr
+                )
                 self.assertEqual(self.calls(), [])
 
     def test_remove_reports_space_the_app_could_not_close(self) -> None:
         self.add_feature()
         result = self.run_cli(
-            "remove", "--workspace", "sp2", APP_STUB_FAIL_DO="space.close", APP_STUB_ERROR="busy"
+            "remove",
+            "--workspace",
+            "sp2",
+            APP_STUB_FAIL_DO="space.close",
+            APP_STUB_ERROR="busy",
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn("removed the jj workspace, but the Herdr app could not close space sp2", result.stderr)
+        self.assertIn(
+            "removed the jj workspace, but the Herdr app could not close space sp2",
+            result.stderr,
+        )
         self.assertIn("busy", result.stderr)
         self.assertFalse(self.workspace.exists())
 
@@ -538,10 +597,16 @@ class AppHostTests(unittest.TestCase):
         result = self.run_cli("prompt-add", stdin="feature\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("New jj workspace for repo", result.stdout)
-        self.assertLess(result.stdout.index("Base: trunk()"), result.stdout.index("Name: "))
+        self.assertLess(
+            result.stdout.index("Base: trunk()"), result.stdout.index("Name: ")
+        )
         self.assertEqual(self.workspace_names(), ["default", "feature"])
         self.assertEqual(
-            self.calls(), ["herdr-app ls", f'herdr-app do space.new {{"folder": "{self.workspace}"}}']
+            self.calls(),
+            [
+                "herdr-app ls",
+                f'herdr-app do space.new {{"folder": "{self.workspace}"}}',
+            ],
         )
         # Without bookmarks there is no base to choose, so fzf never runs.
         self.assertFalse(self.fzf_base_input.exists())
@@ -561,7 +626,9 @@ class AppHostTests(unittest.TestCase):
         self.create_bookmarks_to_stack_on()
         result = self.run_cli("prompt-add", stdin="feature\n")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertLess(result.stdout.index("Base: trunk()"), result.stdout.index("Name: "))
+        self.assertLess(
+            result.stdout.index("Base: trunk()"), result.stdout.index("Name: ")
+        )
         self.assertEqual(
             self.fzf_base_input.read_text().splitlines(),
             [
@@ -574,7 +641,13 @@ class AppHostTests(unittest.TestCase):
         # and the listed order breaks ties between equal matches.
         self.assertEqual(
             self.fzf_base_arguments.read_text().splitlines(),
-            ["--prompt=Base revision> ", "--delimiter=\t", "--nth=1", "--tiebreak=index", "--tabstop=1"],
+            [
+                "--prompt=Base revision> ",
+                "--delimiter=\t",
+                "--nth=1",
+                "--tiebreak=index",
+                "--tabstop=1",
+            ],
         )
         self.assertEqual(self.commit("feature@-"), self.commit("trunk()"))
 
@@ -584,13 +657,17 @@ class AppHostTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(f"Base: base  {self.change_id('base')}  initial\n", result.stdout)
         self.assertEqual(self.commit("feature@-"), self.commit("base"))
-        self.assertEqual(self.calls()[-1], f'herdr-app do space.new {{"folder": "{self.workspace}"}}')
+        self.assertEqual(
+            self.calls()[-1], f'herdr-app do space.new {{"folder": "{self.workspace}"}}'
+        )
 
     def test_prompt_add_base_closed_without_choosing_creates_nothing(self) -> None:
         self.create_bookmarks_to_stack_on()
         for status in ("1", "130"):
             with self.subTest(status=status):
-                result = self.run_cli("prompt-add", stdin="", FAKE_FZF_BASE_STATUS=status)
+                result = self.run_cli(
+                    "prompt-add", stdin="", FAKE_FZF_BASE_STATUS=status
+                )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertNotIn("Name: ", result.stdout)
                 self.assertEqual(self.workspace_names(), ["default"])
@@ -608,7 +685,12 @@ class AppHostTests(unittest.TestCase):
     def test_prompt_add_base_leaves_out_deleted_bookmarks(self) -> None:
         # A bookmark deleted locally but still on a tracked remote stays listed by jj as deleted.
         remote = self.root / "remote.git"
-        _ = subprocess.run(["git", "init", "--bare", str(remote)], env=self.env, check=True, capture_output=True)
+        _ = subprocess.run(
+            ["git", "init", "--bare", str(remote)],
+            env=self.env,
+            check=True,
+            capture_output=True,
+        )
         _ = self.jj("git", "remote", "add", "origin", str(remote))
         _ = self.jj("bookmark", "create", "gone", "kept", "-r", "@-")
         _ = self.jj("git", "push", "--bookmark", "gone")
@@ -637,8 +719,13 @@ class AppHostTests(unittest.TestCase):
         self.create_bookmark_described("odd", "fix\u2028thing")
         result = self.run_cli("prompt-add", stdin="feature\n", FAKE_FZF_BASE_CHOICE="2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.base_rows(), ["trunk()", f"odd \t{self.change_id('odd')} \tfix\u2028thing"])
-        self.assertIn(f"Base: odd  {self.change_id('odd')}  fix\u2028thing\n", result.stdout)
+        self.assertEqual(
+            self.base_rows(),
+            ["trunk()", f"odd \t{self.change_id('odd')} \tfix\u2028thing"],
+        )
+        self.assertIn(
+            f"Base: odd  {self.change_id('odd')}  fix\u2028thing\n", result.stdout
+        )
         self.assertEqual(self.commit("feature@-"), self.commit("odd"))
 
     def test_prompt_add_base_malformed_bookmark_row_fails_without_fzf(self) -> None:
@@ -675,12 +762,29 @@ class AppHostTests(unittest.TestCase):
     def add_listed_repository(self, name: str) -> Path:
         """Make ~/NAME, a jj repository with bookmark elsewhere on a commit described "other work"."""
         repository = self.root / "home" / name
-        _ = subprocess.run(["jj", "git", "init", str(repository)], env=self.env, check=True, capture_output=True)
         _ = subprocess.run(
-            ["jj", "-R", str(repository), "commit", "-m", "other work"], env=self.env, check=True, capture_output=True
+            ["jj", "git", "init", str(repository)],
+            env=self.env,
+            check=True,
+            capture_output=True,
         )
         _ = subprocess.run(
-            ["jj", "-R", str(repository), "bookmark", "create", "elsewhere", "-r", "@-"],
+            ["jj", "-R", str(repository), "commit", "-m", "other work"],
+            env=self.env,
+            check=True,
+            capture_output=True,
+        )
+        _ = subprocess.run(
+            [
+                "jj",
+                "-R",
+                str(repository),
+                "bookmark",
+                "create",
+                "elsewhere",
+                "-r",
+                "@-",
+            ],
             env=self.env,
             check=True,
             capture_output=True,
@@ -699,7 +803,9 @@ class AppHostTests(unittest.TestCase):
 
     def test_prompt_add_pick_enter_picks_first_repository_on_trunk(self) -> None:
         self.create_bookmarks_to_stack_on()
-        result = self.run_cli("prompt-add", "--pick", stdin="feature\n", FAKE_FZF_CHOICE="1")
+        result = self.run_cli(
+            "prompt-add", "--pick", stdin="feature\n", FAKE_FZF_CHOICE="1"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.picked_rows(),
@@ -713,21 +819,33 @@ class AppHostTests(unittest.TestCase):
         # fields, are searched, and the listed order breaks ties.
         self.assertEqual(
             self.fzf_arguments.read_text().splitlines(),
-            ["--prompt=New jj workspace> ", "--delimiter=\t", "--nth=1,2", "--tiebreak=index", "--tabstop=1"],
+            [
+                "--prompt=New jj workspace> ",
+                "--delimiter=\t",
+                "--nth=1,2",
+                "--tiebreak=index",
+                "--tabstop=1",
+            ],
         )
         self.assertIn("New jj workspace for repo", result.stdout)
-        self.assertLess(result.stdout.index("Base: trunk()\n"), result.stdout.index("Name: "))
+        self.assertLess(
+            result.stdout.index("Base: trunk()\n"), result.stdout.index("Name: ")
+        )
         self.assertEqual(self.commit("feature@-"), self.commit("trunk()"))
 
     def test_prompt_add_pick_bookmark_starts_on_it_without_a_base_picker(self) -> None:
         self.create_bookmarks_to_stack_on()
-        result = self.run_cli("prompt-add", "--pick", stdin="feature\n", FAKE_FZF_CHOICE="2")
+        result = self.run_cli(
+            "prompt-add", "--pick", stdin="feature\n", FAKE_FZF_CHOICE="2"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("New jj workspace for repo", result.stdout)
         self.assertIn(f"Base: newer  {self.change_id('newer')}  later\n", result.stdout)
         self.assertFalse(self.fzf_base_input.exists())
         self.assertEqual(self.commit("feature@-"), self.commit("newer"))
-        self.assertEqual(self.calls()[-1], f'herdr-app do space.new {{"folder": "{self.workspace}"}}')
+        self.assertEqual(
+            self.calls()[-1], f'herdr-app do space.new {{"folder": "{self.workspace}"}}'
+        )
 
     def test_prompt_add_pick_leaves_out_bookmarks_in_trunk(self) -> None:
         self.push_main_as_trunk()
@@ -737,7 +855,10 @@ class AppHostTests(unittest.TestCase):
         # trunk() covers main and base, which share its commit.
         self.assertEqual(
             self.picked_rows(),
-            [f"{self.repo} \ttrunk()", f"{self.repo} \tnewer \t{self.change_id('newer')} \tlater"],
+            [
+                f"{self.repo} \ttrunk()",
+                f"{self.repo} \tnewer \t{self.change_id('newer')} \tlater",
+            ],
         )
 
     def test_prompt_add_pick_lists_each_local_jj_repository_once(self) -> None:
@@ -762,7 +883,9 @@ class AppHostTests(unittest.TestCase):
         self.set_record(terminal_record("t3", plain, plain, "sp3"))
         self.set_record(terminal_record("t4", other, other, "sp4"))
 
-        result = self.run_cli("prompt-add", "--pick", stdin="second\n", FAKE_FZF_CHOICE="1")
+        result = self.run_cli(
+            "prompt-add", "--pick", stdin="second\n", FAKE_FZF_CHOICE="1"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         rows = self.picked_rows()
         self.assertEqual(len(rows), 2)
@@ -803,12 +926,16 @@ class AppHostTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assert_unlisted_row(rows[0], "~/other")
 
-    def test_prompt_add_pick_repository_whose_bookmarks_fail_can_be_picked_on_trunk(self) -> None:
+    def test_prompt_add_pick_repository_whose_bookmarks_fail_can_be_picked_on_trunk(
+        self,
+    ) -> None:
         other = self.add_failing_repository("other")
         self.set_world(app_space("sp4", other, "t4", shown=True))
         self.set_record(terminal_record("t4", other, other, "sp4"))
 
-        result = self.run_cli("prompt-add", "--pick", stdin="second\n\n", FAKE_FZF_CHOICE="1")
+        result = self.run_cli(
+            "prompt-add", "--pick", stdin="second\n\n", FAKE_FZF_CHOICE="1"
+        )
         # The stand-in repository has no store, so creating the workspace fails
         # after the pick, which the name prompt shows went through.
         self.assertIn("New jj workspace for other\nBase: trunk()\n", result.stdout)
@@ -823,11 +950,23 @@ class AppHostTests(unittest.TestCase):
         )
         self.set_record(terminal_record("t4", second, second, "sp4"))
 
-        result = self.run_cli("prompt-add", "--pick", stdin="feature\n", FAKE_FZF_CHOICE="2")
+        result = self.run_cli(
+            "prompt-add", "--pick", stdin="feature\n", FAKE_FZF_CHOICE="2"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         second_label = f"{'~/second':<{len(str(self.repo))}}"
         elsewhere = subprocess.run(
-            ["jj", "-R", str(second), "log", "--no-graph", "-r", "elsewhere", "-T", "change_id.shortest(8)"],
+            [
+                "jj",
+                "-R",
+                str(second),
+                "log",
+                "--no-graph",
+                "-r",
+                "elsewhere",
+                "-T",
+                "change_id.shortest(8)",
+            ],
             env=self.env,
             check=True,
             capture_output=True,
@@ -842,10 +981,14 @@ class AppHostTests(unittest.TestCase):
                 f"{second_label} \telsewhere \t{elsewhere} \tother work",
             ],
         )
-        self.assertIn(f"Base: odd  {self.change_id('odd')}  fix\u2028thing\n", result.stdout)
+        self.assertIn(
+            f"Base: odd  {self.change_id('odd')}  fix\u2028thing\n", result.stdout
+        )
         self.assertEqual(self.commit("feature@-"), self.commit("odd"))
 
-    def test_prompt_add_pick_malformed_bookmark_row_keeps_later_repositories(self) -> None:
+    def test_prompt_add_pick_malformed_bookmark_row_keeps_later_repositories(
+        self,
+    ) -> None:
         # jj keeps the lone carriage return in the first line, and Python's
         # text decoding turns it into a newline that splits the bookmark's row,
         # leaving "thing" a row of its own.
@@ -865,7 +1008,9 @@ class AppHostTests(unittest.TestCase):
         self.assertIn("jj bookmark list printed malformed row 'thing'", rows[0])
         second_label = f"{'~/second':<{len(str(self.repo))}}"
         self.assertEqual(rows[1], f"{second_label} \ttrunk()")
-        self.assertRegex(rows[2], rf"^{re.escape(second_label)} \telsewhere \t\w+ \tother work$")
+        self.assertRegex(
+            rows[2], rf"^{re.escape(second_label)} \telsewhere \t\w+ \tother work$"
+        )
 
     def test_prompt_add_pick_closed_without_choosing_creates_nothing(self) -> None:
         for status in ("1", "130"):
@@ -875,9 +1020,14 @@ class AppHostTests(unittest.TestCase):
                 self.assertEqual(self.picked_rows(), [f"{self.repo} \ttrunk()"])
                 self.assertNotIn("Name: ", result.stdout)
                 self.assertEqual(self.workspace_names(), ["default"])
-                self.assertEqual(self.calls(), ["herdr-app ls", "hc get t1 --json", "hc get t2 --json"])
+                self.assertEqual(
+                    self.calls(),
+                    ["herdr-app ls", "hc get t1 --json", "hc get t2 --json"],
+                )
 
-    def test_prompt_add_pick_choice_before_every_repository_is_listed_creates_it(self) -> None:
+    def test_prompt_add_pick_choice_before_every_repository_is_listed_creates_it(
+        self,
+    ) -> None:
         self.create_bookmarks_to_stack_on()
         other = self.add_failing_repository("other")
         third = self.add_failing_repository("third")
@@ -889,54 +1039,84 @@ class AppHostTests(unittest.TestCase):
         self.set_record(terminal_record("t4", other, other, "sp4"))
         self.set_record(terminal_record("t5", third, third, "sp5"))
 
-        result = self.run_cli("prompt-add", "--pick", stdin="feature\n", FAKE_FZF_EARLY_EXIT="1")
+        result = self.run_cli(
+            "prompt-add", "--pick", stdin="feature\n", FAKE_FZF_EARLY_EXIT="1"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("New jj workspace for repo\nBase: trunk()\n", result.stdout)
         self.assertEqual(self.commit("feature@-"), self.commit("trunk()"))
 
-    def test_prompt_add_pick_opens_fzf_once_the_first_repository_is_listed(self) -> None:
+    def test_prompt_add_pick_opens_fzf_once_the_first_repository_is_listed(
+        self,
+    ) -> None:
         # fzf takes Enter on an empty list as no match, so the first
         # repository's rows must already be ready when fzf opens.
         self.create_bookmarks_to_stack_on()
         other = self.add_failing_repository("other")
-        self.set_world(app_space("sp1", self.repo, "t1", shown=True), app_space("sp4", other, "t4"))
+        self.set_world(
+            app_space("sp1", self.repo, "t1", shown=True), app_space("sp4", other, "t4")
+        )
         self.set_record(terminal_record("t4", other, other, "sp4"))
         events = self.root / "events.log"
         self.hold_back_jj(self.repo, events)
 
         result = self.run_cli(
-            "prompt-add", "--pick", stdin="feature\n", FAKE_FZF_EARLY_EXIT="1", EVENT_LOG=str(events)
+            "prompt-add",
+            "--pick",
+            stdin="feature\n",
+            FAKE_FZF_EARLY_EXIT="1",
+            EVENT_LOG=str(events),
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(events.read_text().splitlines(), ["jj listing", "jj released", "fzf started"])
+        self.assertEqual(
+            events.read_text().splitlines(),
+            ["jj listing", "jj released", "fzf started"],
+        )
         self.assertIn("New jj workspace for repo\nBase: trunk()\n", result.stdout)
 
-    def test_prompt_add_pick_opens_fzf_while_later_repositories_are_listed(self) -> None:
+    def test_prompt_add_pick_opens_fzf_while_later_repositories_are_listed(
+        self,
+    ) -> None:
         # One slow repository must not hold the picker back for the others:
         # second's listing starts before fzf opens and finishes only after.
         self.create_bookmarks_to_stack_on()
         second = self.add_listed_repository("second")
-        self.set_world(app_space("sp1", self.repo, "t1", shown=True), app_space("sp4", second, "t4"))
+        self.set_world(
+            app_space("sp1", self.repo, "t1", shown=True),
+            app_space("sp4", second, "t4"),
+        )
         self.set_record(terminal_record("t4", second, second, "sp4"))
         events = self.root / "events.log"
-        self.hold_back_jj(second, events, label="second jj", release_after="fzf started")
+        self.hold_back_jj(
+            second, events, label="second jj", release_after="fzf started"
+        )
         self.hold_back_jj(self.repo, events, release_after="second jj listing")
 
         result = self.run_cli(
-            "prompt-add", "--pick", stdin="feature\n", FAKE_FZF_EARLY_EXIT="1", EVENT_LOG=str(events)
+            "prompt-add",
+            "--pick",
+            stdin="feature\n",
+            FAKE_FZF_EARLY_EXIT="1",
+            EVENT_LOG=str(events),
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         # Both listings start at once, so either may log "listing" first, and
         # second is released only after fzf started, when the CLI may be done.
         events_until_fzf = events.read_text().split("fzf started\n")[0].splitlines()
         self.assertEqual(
-            [event for event in events_until_fzf if event != "jj listing"], ["second jj listing", "jj released"]
+            [event for event in events_until_fzf if event != "jj listing"],
+            ["second jj listing", "jj released"],
         )
         self.assertIn("New jj workspace for repo\nBase: trunk()\n", result.stdout)
         self.assertEqual(self.commit("feature@-"), self.commit("trunk()"))
 
     def hold_back_jj(
-        self, repository: Path, events: Path, *, label: str = "jj", release_after: str | None = None
+        self,
+        repository: Path,
+        events: Path,
+        *,
+        label: str = "jj",
+        release_after: str | None = None,
     ) -> None:
         """Make the next jj command in REPOSITORY wait until it is released, logging its progress to EVENTS.
 
@@ -1014,7 +1194,10 @@ class AppHostTests(unittest.TestCase):
         self.set_record(terminal_record("t3", plain, plain, "sp3"))
         result = self.run_cli("prompt-add", "--pick", stdin="\n", FAKE_FZF_CHOICE="1")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no space on this machine is in a jj repository; run jjx ensure", result.stderr)
+        self.assertIn(
+            "no space on this machine is in a jj repository; run jjx ensure",
+            result.stderr,
+        )
         self.assertIn("Press enter to close.", result.stderr)
         self.assertFalse(self.fzf_arguments.exists())
 
@@ -1074,7 +1257,9 @@ class AppHostTests(unittest.TestCase):
         self.assert_unlisted_row(rows[1], "~/other")
         second = self.workspace.parent / "second"
         self.assertEqual(self.workspace_names(), ["default", "feature", "second"])
-        self.assertEqual(self.calls()[-1], f'herdr-app do space.new {{"folder": "{second}"}}')
+        self.assertEqual(
+            self.calls()[-1], f'herdr-app do space.new {{"folder": "{second}"}}'
+        )
 
     def test_prompt_add_pick_first_outside_repository_lists_as_before(self) -> None:
         plain = self.root / "plain"
@@ -1108,7 +1293,9 @@ class AppHostTests(unittest.TestCase):
 
     def test_prompt_remove_declined_changes_nothing(self) -> None:
         self.add_feature()
-        result = self.run_cli("prompt-remove", "--workspace", "sp2", stdin="n\n", HC_TERMINAL_ID="")
+        result = self.run_cli(
+            "prompt-remove", "--workspace", "sp2", stdin="n\n", HC_TERMINAL_ID=""
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("closes its Herdr app space", result.stdout)
         self.assertTrue(self.workspace.is_dir())
@@ -1116,16 +1303,23 @@ class AppHostTests(unittest.TestCase):
 
     def test_prompt_remove_confirmed_removes_and_shows_primary_space(self) -> None:
         self.add_feature()
-        result = self.run_cli("prompt-remove", "--workspace", "sp2", stdin="y\n", HC_TERMINAL_ID="")
+        result = self.run_cli(
+            "prompt-remove", "--workspace", "sp2", stdin="y\n", HC_TERMINAL_ID=""
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(self.workspace.exists())
         self.assertEqual(
             self.calls()[-2:],
-            ['herdr-app do space.close {"id": "sp2", "confirmed": true}', 'herdr-app do space.select {"id": "sp1"}'],
+            [
+                'herdr-app do space.close {"id": "sp2", "confirmed": true}',
+                'herdr-app do space.select {"id": "sp1"}',
+            ],
         )
 
     def test_prompt_remove_refusal_waits_for_enter(self) -> None:
-        result = self.run_cli("prompt-remove", "--workspace", "sp1", stdin="\n", HC_TERMINAL_ID="")
+        result = self.run_cli(
+            "prompt-remove", "--workspace", "sp1", stdin="\n", HC_TERMINAL_ID=""
+        )
         self.assertEqual(result.returncode, 1)
         self.assertIn("not a removable jj workspace", result.stderr)
         self.assertIn("Press enter to close.", result.stderr)

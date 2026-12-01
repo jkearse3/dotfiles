@@ -69,7 +69,9 @@ class WorkspaceRemoveTests(unittest.TestCase):
         _ = run("jj", "git", "init", "--colocate", cwd=self.primary, env=self.env)
         _ = run("jj", "commit", "-m", "initial", cwd=self.primary, env=self.env)
 
-    def jjx(self, *arguments: str, cwd: Path | None = None) -> subprocess.CompletedProcess[bytes]:
+    def jjx(
+        self, *arguments: str, cwd: Path | None = None
+    ) -> subprocess.CompletedProcess[bytes]:
         return run(
             sys.executable,
             "-m",
@@ -118,11 +120,20 @@ class WorkspaceRemoveTests(unittest.TestCase):
         )
         self.assertFalse(workspace.exists())
         self.assertEqual(self.workspace_names(), ["default"])
-        worktrees = run("git", "-C", str(self.primary), "worktree", "list", env=self.env)
+        worktrees = run(
+            "git", "-C", str(self.primary), "worktree", "list", env=self.env
+        )
         self.assertNotIn(os.fsencode(workspace), worktrees.stdout)
         edited = run(
-            "jj", "log", "-r", 'files("nested/edited")', "--no-graph", "-T", "change_id",
-            cwd=self.primary, env=self.env,
+            "jj",
+            "log",
+            "-r",
+            'files("nested/edited")',
+            "--no-graph",
+            "-T",
+            "change_id",
+            cwd=self.primary,
+            env=self.env,
         )
         self.assertNotEqual(edited.stdout, b"")
 
@@ -137,14 +148,24 @@ class WorkspaceRemoveTests(unittest.TestCase):
         result = self.jjx("workspace", "remove", "--dry-run", str(workspace))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            result.stdout, f"would remove jj workspace feature at {workspace}\n".encode()
+            result.stdout,
+            f"would remove jj workspace feature at {workspace}\n".encode(),
         )
         self.assertTrue(workspace.is_dir())
         self.assertEqual(self.workspace_names(), ["default", "feature"])
 
     def test_removes_workspace_owned_by_linked_worktree(self) -> None:
         linked = self.root / "linked"
-        _ = run("git", "-C", str(self.primary), "worktree", "add", "--detach", str(linked), env=self.env)
+        _ = run(
+            "git",
+            "-C",
+            str(self.primary),
+            "worktree",
+            "add",
+            "--detach",
+            str(linked),
+            env=self.env,
+        )
         _ = self.jjx("ensure", str(linked))
         workspace = self.add_workspace("feature", owner=linked)
 
@@ -156,7 +177,16 @@ class WorkspaceRemoveTests(unittest.TestCase):
 
     def test_refuses_checkouts_not_created_by_jj_workspace_add(self) -> None:
         linked = self.root / "linked"
-        _ = run("git", "-C", str(self.primary), "worktree", "add", "--detach", str(linked), env=self.env)
+        _ = run(
+            "git",
+            "-C",
+            str(self.primary),
+            "worktree",
+            "add",
+            "--detach",
+            str(linked),
+            env=self.env,
+        )
         _ = self.jjx("ensure", str(linked))
         plain = self.root / "plain"
         plain.mkdir()

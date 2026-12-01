@@ -291,5 +291,7 @@ class InteractiveIntegrationTests(unittest.TestCase):
 
         selected = self.jjx("worktree", "select", filter_expression="linked")
         self.assertEqual(0, selected.returncode, selected.stderr)
-        self.assertEqual(str(linked.resolve()), os.path.realpath(selected.stdout.removesuffix("\n")))
+        self.assertEqual(
+            str(linked.resolve()), os.path.realpath(selected.stdout.removesuffix("\n"))
+        )
         self.assertTrue(selected.stdout.endswith("\n"))

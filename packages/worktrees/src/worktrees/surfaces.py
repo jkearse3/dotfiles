@@ -73,7 +73,9 @@ class SurfaceDriver(Protocol):
         """
         ...
 
-    def strict_surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
+    def strict_surfaces_of(
+        self, worktrees: Sequence[Worktree]
+    ) -> dict[str, list[Surface]]:
         """Return what surfaces_of does, but raise SurfaceError where it reports none because the app has nowhere to show surfaces.
 
         repo migrate uses it to tell an app it could not check, such as Herdr
@@ -133,7 +135,9 @@ class LabelLimitBreach:
         )
 
 
-def label_limit_breach(label: str, drivers: Sequence[SurfaceDriver]) -> LabelLimitBreach | None:
+def label_limit_breach(
+    label: str, drivers: Sequence[SurfaceDriver]
+) -> LabelLimitBreach | None:
     """Return how LABEL breaks the label limit of one of DRIVERS' apps, or None when every one of them accepts it.
 
     Lengths are UTF-8 bytes, which are never fewer than characters, so a
@@ -143,7 +147,9 @@ def label_limit_breach(label: str, drivers: Sequence[SurfaceDriver]) -> LabelLim
     """
     label_bytes = len(label.encode())
     breaches = [
-        LabelLimitBreach(driver=driver, label=label, label_bytes=label_bytes, max_label_bytes=limit)
+        LabelLimitBreach(
+            driver=driver, label=label, label_bytes=label_bytes, max_label_bytes=limit
+        )
         for driver in drivers
         if (limit := driver.max_label_bytes) is not None and label_bytes > limit
     ]

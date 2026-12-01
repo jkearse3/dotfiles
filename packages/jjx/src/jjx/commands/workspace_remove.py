@@ -67,7 +67,9 @@ def find(start: Path) -> SharedWorkspace:
     )
     fields = output.split(b"\0")
     for name, workspace_root in zip(fields[0:-1:2], fields[1::2]):
-        if workspace_root != b"" and _is_same_path(Path(os.fsdecode(workspace_root)), root):
+        if workspace_root != b"" and _is_same_path(
+            Path(os.fsdecode(workspace_root)), root
+        ):
             return SharedWorkspace(os.fsdecode(name), root)
     raise WorkspaceRemoveError(f"jj lists no workspace rooted at {root}")
 
@@ -87,7 +89,9 @@ def remove(workspace: SharedWorkspace) -> None:
         stdout=sys.stderr,
     ).returncode
     if status != 0:
-        raise WorkspaceRemoveError(f"jj workspace remove failed with exit status {status}")
+        raise WorkspaceRemoveError(
+            f"jj workspace remove failed with exit status {status}"
+        )
 
 
 def _is_same_path(first: Path, second: Path) -> bool:

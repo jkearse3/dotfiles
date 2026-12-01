@@ -62,15 +62,24 @@ class WorktreeIncludeTests(unittest.TestCase):
         return path
 
     def include(self, *patterns: str) -> None:
-        _ = self.write(".worktreeinclude", "".join(f"{pattern}\n" for pattern in patterns))
+        _ = self.write(
+            ".worktreeinclude", "".join(f"{pattern}\n" for pattern in patterns)
+        )
 
     def worktree_include(
         self, *arguments: str, cwd: Path | None = None, check: bool = True
     ) -> subprocess.CompletedProcess[str]:
-        return run(str(PROGRAM), *arguments, cwd=cwd if cwd is not None else self.linked, check=check)
+        return run(
+            str(PROGRAM),
+            *arguments,
+            cwd=cwd if cwd is not None else self.linked,
+            check=check,
+        )
 
     def test_copies_only_files_both_included_and_ignored(self) -> None:
-        self.include(".env", ".dev.vars", "local/", "untracked.txt", "tracked.env.example")
+        self.include(
+            ".env", ".dev.vars", "local/", "untracked.txt", "tracked.env.example"
+        )
         _ = self.write(".env", "SECRET=1\n")
         _ = self.write("local/nested/settings.json", "{}\n")
         _ = self.write("untracked.txt", "not ignored\n")
@@ -79,9 +88,13 @@ class WorktreeIncludeTests(unittest.TestCase):
 
         result = self.worktree_include()
 
-        self.assertEqual("copied .env\ncopied local/nested/settings.json\n", result.stdout)
+        self.assertEqual(
+            "copied .env\ncopied local/nested/settings.json\n", result.stdout
+        )
         self.assertEqual("SECRET=1\n", (self.linked / ".env").read_text())
-        self.assertEqual("{}\n", (self.linked / "local/nested/settings.json").read_text())
+        self.assertEqual(
+            "{}\n", (self.linked / "local/nested/settings.json").read_text()
+        )
         self.assertFalse((self.linked / "untracked.txt").exists())
         self.assertFalse((self.linked / "debug.log").exists())
         self.assertEqual("tracked\n", (self.linked / "tracked.env.example").read_text())
@@ -208,7 +221,9 @@ class WorktreeIncludeTests(unittest.TestCase):
     def test_refuses_a_destination_parent_that_is_not_a_directory(self) -> None:
         _ = self.write("local/settings.json", "{}\n")
         _ = self.write(".env.d/settings", "SECRET=1\n")
-        _ = self.write("local", "a file where a directory is needed\n", root=self.linked)
+        _ = self.write(
+            "local", "a file where a directory is needed\n", root=self.linked
+        )
         (self.linked / ".env.d").symlink_to("missing")
 
         for blocked in ("local", ".env.d"):
@@ -272,7 +287,6 @@ class WorktreeIncludeTests(unittest.TestCase):
         self.assertEqual("SECRET=2\n", (self.linked / ".env").read_text())
 
 
-
 @final
 class PostCheckoutHookTests(unittest.TestCase):
     """Drive `--post-checkout` through real Git commands with the hook
@@ -291,7 +305,7 @@ class PostCheckoutHookTests(unittest.TestCase):
 
         global_config = self.root / "global.gitconfig"
         _ = global_config.write_text(
-            "[hook \"worktree-include\"]\n"
+            '[hook "worktree-include"]\n'
             f"\tcommand = {PROGRAM} --post-checkout\n"
             "\tevent = post-checkout\n"
             "[user]\n"

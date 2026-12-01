@@ -55,7 +55,9 @@ class WorkspaceError(Exception):
 def validate_name(name: str) -> None:
     """Require NAME to be one path component usable as a jj workspace name."""
     if name in ("", ".", "..") or name.startswith("-") or "/" in name:
-        raise WorkspaceError("the name must be one path component that does not start with -")
+        raise WorkspaceError(
+            "the name must be one path component that does not start with -"
+        )
 
 
 def _add_jj_workspace(repo_root: Path, name: str, revision: str) -> str:
@@ -79,7 +81,9 @@ def _add_jj_workspace(repo_root: Path, name: str, revision: str) -> str:
 
     root = result.stdout.removesuffix("\n")
     if not Path(root).is_absolute():
-        raise WorkspaceError(f"jjx workspace add printed no workspace root: {result.stdout!r}")
+        raise WorkspaceError(
+            f"jjx workspace add printed no workspace root: {result.stdout!r}"
+        )
     return root
 
 
@@ -90,9 +94,13 @@ def describe_removal(checkout: Path) -> str:
     worktrees, which the app's Remove worktree menu item handles instead, and
     primary checkouts.
     """
-    result = _run(["jjx", "workspace", "remove", "--dry-run", str(checkout)], stderr=None)
+    result = _run(
+        ["jjx", "workspace", "remove", "--dry-run", str(checkout)], stderr=None
+    )
     if result.returncode != 0:
-        raise WorkspaceError(f"{checkout} is not a removable jj workspace; see the output above")
+        raise WorkspaceError(
+            f"{checkout} is not a removable jj workspace; see the output above"
+        )
     return result.stdout.removesuffix("\n")
 
 
@@ -122,7 +130,13 @@ def _run(
     _ = sys.stdout.flush()
     try:
         return subprocess.run(
-            command, cwd=cwd, input=stdin_text, check=False, stdout=subprocess.PIPE, stderr=stderr, text=True
+            command,
+            cwd=cwd,
+            input=stdin_text,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+            text=True,
         )
     except OSError as error:
         raise WorkspaceError(f"could not run {command[0]}: {error}") from error
@@ -181,7 +195,9 @@ def resolve_app_source(folder: Path) -> JjCheckout:
     """
     checkout = find_jj_checkout(folder)
     if checkout is None:
-        raise WorkspaceError(f"{folder} is not in a jj repository; run jjx ensure in its repository first")
+        raise WorkspaceError(
+            f"{folder} is not in a jj repository; run jjx ensure in its repository first"
+        )
     return checkout
 
 
@@ -191,7 +207,9 @@ FZF_NO_MATCH = 1
 FZF_INTERRUPTED = 130
 
 
-def pick_app_source_and_base(first: Path | None = None) -> tuple[JjCheckout, Base] | None:
+def pick_app_source_and_base(
+    first: Path | None = None,
+) -> tuple[JjCheckout, Base] | None:
     """Ask in one fzf search which repository of the app's spaces, and which base in it, a new jj workspace starts from.
 
     Each fzf row pairs a repository with a base. The repositories come in
@@ -220,7 +238,9 @@ def pick_app_source_and_base(first: Path | None = None) -> tuple[JjCheckout, Bas
     """
     repositories = _app_jj_repositories(first)
     if len(repositories) == 0:
-        raise WorkspaceError("no space on this machine is in a jj repository; run jjx ensure in one first")
+        raise WorkspaceError(
+            "no space on this machine is in a jj repository; run jjx ensure in one first"
+        )
     label_width = max(len(label) for label in repositories)
 
     choices: dict[str, tuple[JjCheckout, Base]] = {}
@@ -256,7 +276,13 @@ def pick_app_source_and_base(first: Path | None = None) -> tuple[JjCheckout, Bas
         command = [_fzf(), "--prompt=New jj workspace> ", "--delimiter=\t", "--nth=1,2"]
         command += ["--tiebreak=index", "--tabstop=1"]
         try:
-            fzf = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None, text=True)
+            fzf = subprocess.Popen(
+                command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=None,
+                text=True,
+            )
         except OSError as error:
             raise WorkspaceError(f"could not run {command[0]}: {error}") from error
         _ = cleanup.enter_context(fzf)
@@ -267,7 +293,13 @@ def pick_app_source_and_base(first: Path | None = None) -> tuple[JjCheckout, Bas
         stopped = threading.Event()
         writer = threading.Thread(
             target=_write_fused_rows,
-            args=(cast(IO[str], fzf.stdin), list(first_rows), later_listings, choices, stopped),
+            args=(
+                cast(IO[str], fzf.stdin),
+                list(first_rows),
+                later_listings,
+                choices,
+                stopped,
+            ),
             daemon=True,
         )
         writer.start()
@@ -284,7 +316,9 @@ def pick_app_source_and_base(first: Path | None = None) -> tuple[JjCheckout, Bas
         raise WorkspaceError(f"fzf exited with status {status}")
     chosen = choices.get(printed.removesuffix("\n"))
     if chosen is None:
-        raise WorkspaceError(f"fzf printed {printed!r}, which is not a listed repository and base")
+        raise WorkspaceError(
+            f"fzf printed {printed!r}, which is not a listed repository and base"
+        )
     return chosen
 
 
@@ -343,7 +377,10 @@ def _start_bookmark_list(repo_root: Path) -> subprocess.Popen[str] | OSError:
 def _kill_bookmark_lists(listings: Sequence[_BookmarkListing]) -> None:
     """Kill each listing's jj that is still running, so nothing waits on output no one will show."""
     for listing in listings:
-        if isinstance(listing.process, subprocess.Popen) and listing.process.poll() is None:
+        if (
+            isinstance(listing.process, subprocess.Popen)
+            and listing.process.poll() is None
+        ):
             listing.process.kill()
 
 
@@ -381,7 +418,9 @@ def _write_fused_rows(
             pass
 
 
-def _fused_rows(prefix: str, process: subprocess.Popen[str] | OSError) -> dict[str, Base]:
+def _fused_rows(
+    prefix: str, process: subprocess.Popen[str] | OSError
+) -> dict[str, Base]:
     """Return a repository's fused fzf rows, each mapped to its base, once its bookmark list PROCESS finishes.
 
     Each row is PREFIX followed by a base picker line (see
@@ -393,10 +432,15 @@ def _fused_rows(prefix: str, process: subprocess.Popen[str] | OSError) -> dict[s
         bases = _finished_bookmark_bases(process)
     except WorkspaceError as error:
         return {f"{trunk_row} \t(bookmarks not listed: {error})": TRUNK_BASE}
-    return {trunk_row: TRUNK_BASE, **{f"{prefix}{line}": base for line, base in bases.items()}}
+    return {
+        trunk_row: TRUNK_BASE,
+        **{f"{prefix}{line}": base for line, base in bases.items()},
+    }
 
 
-def _finished_bookmark_bases(process: subprocess.Popen[str] | OSError) -> dict[str, Base]:
+def _finished_bookmark_bases(
+    process: subprocess.Popen[str] | OSError,
+) -> dict[str, Base]:
     """Wait for the bookmark list PROCESS and return its base picker lines, each mapped to its base.
 
     Raises WorkspaceError, with one line saying why, when jj could not start,
@@ -406,7 +450,10 @@ def _finished_bookmark_bases(process: subprocess.Popen[str] | OSError) -> dict[s
         raise WorkspaceError(f"could not run jj: {process}")
     stdout, stderr = process.communicate()
     if process.returncode != 0:
-        detail = next(iter(stderr.strip().splitlines()), f"jj exited with status {process.returncode}")
+        detail = next(
+            iter(stderr.strip().splitlines()),
+            f"jj exited with status {process.returncode}",
+        )
         raise WorkspaceError(detail)
     return _parse_bookmark_bases(stdout)
 
@@ -448,8 +495,17 @@ def pick_base(repo_root: Path) -> Base | None:
     # _bookmark_bases): --nth=1 searches that field alone, --tiebreak=index
     # keeps the listed order among equal matches, and --tabstop=1 renders each
     # tab as one column so the fields stay aligned.
-    command = [_fzf(), "--prompt=Base revision> ", "--delimiter=\t", "--nth=1", "--tiebreak=index", "--tabstop=1"]
-    result = _run(command, stdin_text="".join(f"{line}\n" for line in bases), stderr=None)
+    command = [
+        _fzf(),
+        "--prompt=Base revision> ",
+        "--delimiter=\t",
+        "--nth=1",
+        "--tiebreak=index",
+        "--tabstop=1",
+    ]
+    result = _run(
+        command, stdin_text="".join(f"{line}\n" for line in bases), stderr=None
+    )
     if result.returncode in (FZF_NO_MATCH, FZF_INTERRUPTED):
         return None
     if result.returncode != 0:
@@ -457,7 +513,9 @@ def pick_base(repo_root: Path) -> Base | None:
 
     chosen = bases.get(result.stdout.removesuffix("\n"))
     if chosen is None:
-        raise WorkspaceError(f"fzf printed {result.stdout!r}, which is not a listed base revision")
+        raise WorkspaceError(
+            f"fzf printed {result.stdout!r}, which is not a listed base revision"
+        )
     return chosen
 
 
@@ -495,7 +553,9 @@ def _bookmark_bases(repo_root: Path) -> dict[str, Base]:
     result = _run(_BOOKMARK_LIST_COMMAND, cwd=repo_root)
     if result.returncode != 0:
         detail = result.stderr.strip()
-        raise WorkspaceError("jj bookmark list failed" + (f": {detail}" if detail != "" else ""))
+        raise WorkspaceError(
+            "jj bookmark list failed" + (f": {detail}" if detail != "" else "")
+        )
     return _parse_bookmark_bases(result.stdout)
 
 
@@ -522,9 +582,13 @@ def _parse_bookmark_bases(listing: str) -> dict[str, Base]:
         try:
             name = cast(object, json.loads(encoded_name))
         except json.JSONDecodeError as error:
-            raise WorkspaceError(f"jj bookmark list printed malformed name {encoded_name!r}") from error
+            raise WorkspaceError(
+                f"jj bookmark list printed malformed name {encoded_name!r}"
+            ) from error
         if not isinstance(name, str):
-            raise WorkspaceError(f"jj bookmark list printed malformed name {encoded_name!r}")
+            raise WorkspaceError(
+                f"jj bookmark list printed malformed name {encoded_name!r}"
+            )
         if "\t" in name or "\n" in name:
             continue
         bookmarks.append((name, encoded_name, change_id, description))
@@ -553,7 +617,9 @@ def _fzf() -> str:
     return fzf if fzf != "" else "fzf"
 
 
-def app_create(source: JjCheckout, name: str, *, revision: str, focus: bool) -> dict[str, str]:
+def app_create(
+    source: JjCheckout, name: str, *, revision: str, focus: bool
+) -> dict[str, str]:
     """Create jj workspace NAME of SOURCE's repository on REVISION and open it as a new app space.
 
     REVISION is a jj revset naming the commit the workspace's @ starts on top
@@ -563,7 +629,9 @@ def app_create(source: JjCheckout, name: str, *, revision: str, focus: bool) -> 
     anything, when no app window is open.
     """
     # The window is asked first, so a missing window fails before jjx runs.
-    shown_space_id = next((space.space_id for space in _app_spaces() if space.is_shown), "")
+    shown_space_id = next(
+        (space.space_id for space in _app_spaces() if space.is_shown), ""
+    )
     primary_root = source.primary_root
     root = _add_jj_workspace(primary_root, name, revision)
 
@@ -573,7 +641,9 @@ def app_create(source: JjCheckout, name: str, *, revision: str, focus: bool) -> 
     try:
         opened = _app_json("herdr-app", "do", "space.new", json.dumps({"folder": root}))
     except WorkspaceError as error:
-        raise WorkspaceError(f"created {root}, but the Herdr app could not open it: {error}") from error
+        raise WorkspaceError(
+            f"created {root}, but the Herdr app could not open it: {error}"
+        ) from error
     space_id = _string(opened.get("space"))
 
     # space.new shows the new space; showing the previous one again is a
@@ -606,7 +676,9 @@ def resolve_app_target(space_id: str) -> AppTarget:
     checkout = find_jj_checkout(folder)
     if checkout is None:
         return AppTarget(space_id=space_id, checkout=folder, primary_root=folder)
-    return AppTarget(space_id=space_id, checkout=checkout.root, primary_root=checkout.primary_root)
+    return AppTarget(
+        space_id=space_id, checkout=checkout.root, primary_root=checkout.primary_root
+    )
 
 
 def app_remove(target: AppTarget, *, focus: bool) -> str:
@@ -618,7 +690,12 @@ def app_remove(target: AppTarget, *, focus: bool) -> str:
     primary_space_id = _app_primary_space_id(target.primary_root) if focus else ""
     report = _remove_jj_workspace(target.checkout)
     try:
-        _ = _app_json("herdr-app", "do", "space.close", json.dumps({"id": target.space_id, "confirmed": True}))
+        _ = _app_json(
+            "herdr-app",
+            "do",
+            "space.close",
+            json.dumps({"id": target.space_id, "confirmed": True}),
+        )
     except WorkspaceError as error:
         raise WorkspaceError(
             f"removed the jj workspace, but the Herdr app could not close space {target.space_id}: {error}"
@@ -657,7 +734,9 @@ def app_space_folder(space_id: str) -> Path:
 
     folder = _terminal_folder(space.first_terminal)
     if folder == "":
-        raise WorkspaceError(f"hc reported no folder for terminal {space.first_terminal}")
+        raise WorkspaceError(
+            f"hc reported no folder for terminal {space.first_terminal}"
+        )
     return Path(folder)
 
 
@@ -762,11 +841,15 @@ def _app_json(program: str, *arguments: str) -> dict[str, object]:
     result = _run(command)
     if result.returncode != 0:
         detail = _app_failure_detail(result)
-        raise WorkspaceError(f"{shlex.join(command)} failed" + (f": {detail}" if detail != "" else ""))
+        raise WorkspaceError(
+            f"{shlex.join(command)} failed" + (f": {detail}" if detail != "" else "")
+        )
     try:
         return _object(cast(object, json.loads(result.stdout)))
     except json.JSONDecodeError as error:
-        raise WorkspaceError(f"{shlex.join(command)} returned malformed JSON") from error
+        raise WorkspaceError(
+            f"{shlex.join(command)} returned malformed JSON"
+        ) from error
 
 
 def _app_failure_detail(result: subprocess.CompletedProcess[str]) -> str:
@@ -784,13 +867,21 @@ def _app_failure_detail(result: subprocess.CompletedProcess[str]) -> str:
     except json.JSONDecodeError:
         return output
     error = reply.get("error")
-    message = _string(error) if isinstance(error, str) else _string(_object(error).get("message"))
+    message = (
+        _string(error)
+        if isinstance(error, str)
+        else _string(_object(error).get("message"))
+    )
     return message if message != "" else output
 
 
 def _objects(value: object) -> list[dict[str, object]]:
     """Return VALUE's objects when it is a list, each non-object as empty; else no objects."""
-    return [_object(item) for item in cast(list[object], value)] if isinstance(value, list) else []
+    return (
+        [_object(item) for item in cast(list[object], value)]
+        if isinstance(value, list)
+        else []
+    )
 
 
 def _command_add(arguments: argparse.Namespace) -> int:
@@ -800,7 +891,11 @@ def _command_add(arguments: argparse.Namespace) -> int:
     revision = cast(str, arguments.revision)
     focus = cast(bool, arguments.focus)
     folder = app_space_folder(workspace_id) if workspace_id is not None else Path.cwd()
-    print(json.dumps(app_create(resolve_app_source(folder), name, revision=revision, focus=focus)))
+    print(
+        json.dumps(
+            app_create(resolve_app_source(folder), name, revision=revision, focus=focus)
+        )
+    )
     return 0
 
 
@@ -808,7 +903,9 @@ def _command_remove(arguments: argparse.Namespace) -> int:
     workspace_id = cast(str | None, arguments.workspace)
     dry_run = cast(bool, arguments.dry_run)
     focus = cast(bool, arguments.focus)
-    target = resolve_app_target(workspace_id if workspace_id is not None else app_caller_space())
+    target = resolve_app_target(
+        workspace_id if workspace_id is not None else app_caller_space()
+    )
     summary = describe_removal(target.checkout)
     print(summary if dry_run else app_remove(target, focus=focus))
     return 0
@@ -847,7 +944,9 @@ def _ask_name(repo_name: str, base: Base) -> str:
 
 def _command_prompt_remove(arguments: argparse.Namespace) -> int:
     workspace_id = cast(str | None, arguments.workspace)
-    target = resolve_app_target(workspace_id if workspace_id is not None else app_caller_space())
+    target = resolve_app_target(
+        workspace_id if workspace_id is not None else app_caller_space()
+    )
     if _confirm_removal(target.checkout):
         _ = app_remove(target, focus=True)
     return 0
@@ -857,7 +956,9 @@ def _confirm_removal(checkout: Path) -> bool:
     """Show jjx's description of removing CHECKOUT and ask whether to go ahead."""
     print(describe_removal(checkout) + "\n")
     print("This deletes the directory and closes its Herdr app space.")
-    print("jj snapshots its working copy into a commit first; ignored files are lost.\n")
+    print(
+        "jj snapshots its working copy into a commit first; ignored files are lost.\n"
+    )
     return input("Remove? [y/N] ") in ("y", "Y")
 
 
@@ -889,7 +990,9 @@ def _parser() -> argparse.ArgumentParser:
         default=DEFAULT_REVISION,
         help=f"jj revision the workspace starts on top of, such as a bookmark (default: {DEFAULT_REVISION})",
     )
-    _add_workspace_option(add, "space whose repository to use", "the working directory's repository")
+    _add_workspace_option(
+        add, "space whose repository to use", "the working directory's repository"
+    )
     _add_focus_option(add)
     add.set_defaults(handler=_command_add)
 
@@ -906,7 +1009,9 @@ def _parser() -> argparse.ArgumentParser:
     _add_workspace_option(remove_parser, "space to remove", _CALLER_SPACE)
     _add_focus_option(remove_parser)
     _ = remove_parser.add_argument(
-        "--dry-run", action="store_true", help="report what would be removed and change nothing"
+        "--dry-run",
+        action="store_true",
+        help="report what would be removed and change nothing",
     )
     remove_parser.set_defaults(handler=_command_remove)
 
@@ -949,7 +1054,9 @@ def _parser() -> argparse.ArgumentParser:
 _CALLER_SPACE = "the space of the calling app terminal, $HC_TERMINAL_ID"
 
 
-def _add_workspace_option(parser: argparse.ArgumentParser, space_help: str, default_help: str) -> None:
+def _add_workspace_option(
+    parser: argparse.ArgumentParser, space_help: str, default_help: str
+) -> None:
     _ = parser.add_argument(
         "--workspace",
         metavar="ID",

@@ -21,7 +21,9 @@ class HookError(Exception):
 
 
 def run(*arguments: str, cwd: Path | None = None) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(arguments, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return subprocess.run(
+        arguments, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
 
 
 def git(*arguments: str, cwd: Path | None = None) -> subprocess.CompletedProcess[bytes]:
@@ -56,7 +58,9 @@ def repository_root(start: Path | None = None) -> Path:
 
 
 def primary_root(checkout: Path) -> Path:
-    common_dir = git_path("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=checkout)
+    common_dir = git_path(
+        "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=checkout
+    )
     result = git("worktree", "list", "--porcelain", "-z", cwd=checkout)
     if result.returncode != 0:
         write_stderr(result.stderr)
@@ -70,7 +74,11 @@ def primary_root(checkout: Path) -> Path:
     primary = Path(os.fsdecode(entry.removeprefix(b"worktree ")))
     try:
         primary_common = git_path(
-            "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=primary, quiet=True
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-common-dir",
+            cwd=primary,
+            quiet=True,
         )
     except (HookError, FileNotFoundError):
         raise HookError(f"primary Git worktree is unavailable: {primary}") from None
@@ -93,7 +101,8 @@ def validate_primary(primary: Path) -> None:
     result = direnv("exec", os.fspath(primary), "true")
     if result.returncode != 0:
         raise HookError(
-            f"primary worktree .envrc is not authorized and evaluable: {primary}", result.stdout
+            f"primary worktree .envrc is not authorized and evaluable: {primary}",
+            result.stdout,
         )
 
 
@@ -121,8 +130,12 @@ def prepare(target: Path) -> None:
     fails to evaluate, in which case its new authorization is revoked.
     """
     try:
-        git_dir = git_path("rev-parse", "--path-format=absolute", "--absolute-git-dir", cwd=target)
-        common_dir = git_path("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=target)
+        git_dir = git_path(
+            "rev-parse", "--path-format=absolute", "--absolute-git-dir", cwd=target
+        )
+        common_dir = git_path(
+            "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=target
+        )
     except HookError:
         return
     if git_dir.samefile(common_dir):
@@ -136,7 +149,9 @@ def prepare(target: Path) -> None:
     primary = primary_root(target)
     validate_primary(primary)
     if not filecmp.cmp(primary / ".envrc", target / ".envrc", shallow=False):
-        raise HookError(f"target .envrc differs from the authorized primary worktree: {target}")
+        raise HookError(
+            f"target .envrc differs from the authorized primary worktree: {target}"
+        )
 
     result = direnv("allow", os.fspath(target / ".envrc"))
     if result.returncode != 0:
@@ -171,7 +186,9 @@ def disable() -> None:
     checkout = repository_root()
     result = git("config", "--local", "--unset-all", OPT_IN_KEY, cwd=checkout)
     if result.returncode not in (0, 5):
-        raise HookError("could not disable repository-local worktree preparation", result.returncode)
+        raise HookError(
+            "could not disable repository-local worktree preparation", result.returncode
+        )
     print("Disabled automatic direnv preparation for this repository")
 
 
@@ -201,7 +218,10 @@ def parse_arguments() -> tuple[str, list[str], argparse.Namespace]:
         "prepare", help="prepare a new linked worktree as the post-checkout hook does"
     )
     _ = prepare_parser.add_argument(
-        "path", nargs="?", default=".", help="worktree to prepare (default: the current directory)"
+        "path",
+        nargs="?",
+        default=".",
+        help="worktree to prepare (default: the current directory)",
     )
     namespace = parser.parse_args()
     return sys.argv[1], sys.argv[2:], namespace
@@ -233,7 +253,11 @@ def main() -> int:
             write_stderr(error.args[1])
             if not error.args[1].endswith(b"\n"):
                 write_stderr(b"\n")
-        return error.args[1] if len(error.args) > 1 and isinstance(error.args[1], int) else 1
+        return (
+            error.args[1]
+            if len(error.args) > 1 and isinstance(error.args[1], int)
+            else 1
+        )
     return 0
 
 

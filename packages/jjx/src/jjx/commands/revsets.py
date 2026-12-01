@@ -23,6 +23,7 @@ def decode_json_string(
         raise error_type(f"jj returned an invalid {context}")
     return value
 
+
 def exact_string_pattern(value: str) -> str:
     """Return a jj string pattern that matches VALUE literally and exactly."""
     return f"exact:{json.dumps(value, ensure_ascii=False)}"

@@ -382,7 +382,9 @@ def _is_shared_workspace(root: Path) -> bool:
     except FileNotFoundError:
         return False
     except OSError as error:
-        raise EnsureError(f"could not inspect jj repository pointer: {error}") from error
+        raise EnsureError(
+            f"could not inspect jj repository pointer: {error}"
+        ) from error
     return stat.S_ISREG(mode)
 
 
@@ -1037,7 +1039,9 @@ def plan(start: Path | None = None) -> Plan:
         else None
     )
     git_identity = (
-        None if inspection.action is Action.SHARED_WORKSPACE else _git_identity(checkout)
+        None
+        if inspection.action is Action.SHARED_WORKSPACE
+        else _git_identity(checkout)
     )
     return Plan(
         checkout,

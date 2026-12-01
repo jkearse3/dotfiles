@@ -79,7 +79,9 @@ class LandTests(RepositoryFixture):
 
     def bookmark_state(self) -> str:
         """Return every local and remote bookmark with its target."""
-        return run("jj", "bookmark", "list", "--all", cwd=self.repository).stdout.decode()
+        return run(
+            "jj", "bookmark", "list", "--all", cwd=self.repository
+        ).stdout.decode()
 
     def short_change_id(self, revision: str) -> str:
         """Return the short change ID jj shows for REVISION."""
@@ -101,7 +103,9 @@ class LandTests(RepositoryFixture):
         self.addCleanup(origin_directory.cleanup)
         origin = Path(origin_directory.name) / "origin.git"
         _ = run("git", "clone", "--bare", ".", str(origin), cwd=self.repository)
-        _ = run("jj", "git", "remote", "add", "origin", str(origin), cwd=self.repository)
+        _ = run(
+            "jj", "git", "remote", "add", "origin", str(origin), cwd=self.repository
+        )
         _ = run("jj", "git", "fetch", "--remote", "origin", cwd=self.repository)
 
     def test_lands_a_complete_stack_and_deletes_its_bookmarks(self) -> None:
@@ -210,9 +214,7 @@ class LandTests(RepositoryFixture):
         self.add_stack_commit("one")
         _ = run("jj", "bookmark", "create", "alias", "-r", "one", cwd=self.repository)
 
-        self.assertEqual(
-            cli.land("one", "main", cwd=self.repository), ["alias", "one"]
-        )
+        self.assertEqual(cli.land("one", "main", cwd=self.repository), ["alias", "one"])
 
         self.assertEqual(self.bookmark_names(), ["main"])
 
@@ -291,7 +293,9 @@ class LandTests(RepositoryFixture):
 
     def test_moves_the_onto_bookmark_instead_of_trunk(self) -> None:
         """--onto selects the bookmark that moves; trunk stays where it was."""
-        _ = run("jj", "bookmark", "create", "release", "-r", "main", cwd=self.repository)
+        _ = run(
+            "jj", "bookmark", "create", "release", "-r", "main", cwd=self.repository
+        )
         trunk = cli._resolve("main", cwd=self.repository)
         self.add_stack_commit("one")
         tip = cli._resolve("one", cwd=self.repository)

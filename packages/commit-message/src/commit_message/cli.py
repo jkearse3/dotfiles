@@ -244,7 +244,9 @@ def open_paragraph(line: str) -> Paragraph | None:
     if trailer_match is not None:
         prefix = trailer_match.group("prefix")
         continuation_prefix = (
-            "" if prefix.startswith(BREAKING_CHANGE_PREFIX) else TRAILER_CONTINUATION_INDENT
+            ""
+            if prefix.startswith(BREAKING_CHANGE_PREFIX)
+            else TRAILER_CONTINUATION_INDENT
         )
         return Paragraph(
             first_prefix=prefix,
@@ -576,10 +578,7 @@ def footer_candidate_indices(lines: list[str]) -> list[int]:
     for index, line in enumerate(lines[1:], start=1):
         if fence is not None:
             closing_marker = line.strip()
-            if (
-                len(closing_marker) >= len(fence)
-                and set(closing_marker) == {fence[0]}
-            ):
+            if len(closing_marker) >= len(fence) and set(closing_marker) == {fence[0]}:
                 fence = None
             continue
 
@@ -636,7 +635,9 @@ def locate_final_block(lines: list[str], candidate_indices: list[int]) -> FinalB
     )
 
 
-def validate_footer_lines(lines: list[str], *, required_footers: list[str]) -> list[str]:
+def validate_footer_lines(
+    lines: list[str], *, required_footers: list[str]
+) -> list[str]:
     """Return structural footer errors and missing required-footer errors.
 
     Recognized issue references and trailers form one final, contiguous block
@@ -673,10 +674,9 @@ def validate_footer_lines(lines: list[str], *, required_footers: list[str]) -> l
             line = lines[index]
             if footer_fence is not None:
                 closing_marker = line.strip()
-                if (
-                    len(closing_marker) >= len(footer_fence)
-                    and set(closing_marker) == {footer_fence[0]}
-                ):
+                if len(closing_marker) >= len(footer_fence) and set(closing_marker) == {
+                    footer_fence[0]
+                }:
                     footer_fence = None
                 continue
 
@@ -753,7 +753,9 @@ def validate_body_presence(lines: list[str]) -> list[str]:
     if len(lines) < 2:
         return ["body is required"]
 
-    footer_start = locate_final_block(lines, footer_candidate_indices(lines)).footer_start
+    footer_start = locate_final_block(
+        lines, footer_candidate_indices(lines)
+    ).footer_start
     body_end = footer_start if footer_start is not None else len(lines)
     if any(line.strip() != "" for line in lines[1:body_end]):
         return []
@@ -798,7 +800,8 @@ def create_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     formatter = subparsers.add_parser(
-        "format", description="Mechanically format a commit description read from stdin."
+        "format",
+        description="Mechanically format a commit description read from stdin.",
     )
     _ = formatter.add_argument(
         "--body-width",
@@ -863,7 +866,9 @@ def main(argv: list[str] | None = None) -> int:
     errors = validate_subject(subject, subject_width=cast(int, namespace.subject_width))
     if cast(bool, namespace.conventional):
         errors.extend(validate_conventional_subject(subject))
-    errors.extend(validate_body_lines(lines, body_width=cast(int, namespace.body_width)))
+    errors.extend(
+        validate_body_lines(lines, body_width=cast(int, namespace.body_width))
+    )
     errors.extend(
         validate_footer_lines(
             lines,

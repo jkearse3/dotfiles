@@ -193,7 +193,6 @@ class ReformatTests(RepositoryFixture):
         self.assertIsNone(cast("int | None", arguments.body_width))
 
 
-
 @final
 class StableTargetTests(unittest.TestCase):
     def test_reformat_writes_the_commit_resolved_before_formatting(self) -> None:
@@ -214,6 +213,7 @@ class StableTargetTests(unittest.TestCase):
             stdin=b"Subject\n",
             cwd=None,
         )
+
 
 if __name__ == "__main__":
     _ = unittest.main()

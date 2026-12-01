@@ -75,9 +75,18 @@ class Repository:
     checkout: Path
 
 
-def registered_repository_at(checkout: Path, registered: Sequence[Repository]) -> Repository | None:
+def registered_repository_at(
+    checkout: Path, registered: Sequence[Repository]
+) -> Repository | None:
     """Return the repository in REGISTERED whose main checkout is the folder CHECKOUT, or None when none is."""
-    return next((repository for repository in registered if is_same_folder(repository.checkout, checkout)), None)
+    return next(
+        (
+            repository
+            for repository in registered
+            if is_same_folder(repository.checkout, checkout)
+        ),
+        None,
+    )
 
 
 def follows_name_rule(name: str) -> bool:
@@ -122,13 +131,17 @@ def path_based_repository_label(cwd: Path) -> str:
     result = _run(["jjx", "workspace", "path"], cwd=cwd)
     if result.returncode != 0:
         message = result.stderr.strip().removeprefix("error: ")
-        raise RepositoryNotFoundError(f"could not find this repository's worktrees: {message}")
+        raise RepositoryNotFoundError(
+            f"could not find this repository's worktrees: {message}"
+        )
 
     folder = Path(result.stdout.removesuffix("\n"))
     try:
         return folder.relative_to(worktrees_root()).as_posix()
     except ValueError:
-        raise WorktreeError(f"jjx puts this repository's workspaces in {folder}, outside {worktrees_root()}") from None
+        raise WorktreeError(
+            f"jjx puts this repository's workspaces in {folder}, outside {worktrees_root()}"
+        ) from None
 
 
 @dataclass(frozen=True)
@@ -159,12 +172,16 @@ def discover_worktrees(repositories: Sequence[Repository]) -> Inventory:
         try:
             found = repository_worktrees(repository)
         except WorktreeError as error:
-            unreadable.append(UnreadableRepository(repository=repository, reason=str(error)))
+            unreadable.append(
+                UnreadableRepository(repository=repository, reason=str(error))
+            )
             continue
         for worktree in found:
             _ = worktrees.setdefault(worktree.label, worktree)
     return Inventory(
-        worktrees=tuple(sorted(worktrees.values(), key=lambda worktree: worktree.label)),
+        worktrees=tuple(
+            sorted(worktrees.values(), key=lambda worktree: worktree.label)
+        ),
         unreadable=tuple(unreadable),
     )
 
@@ -198,11 +215,24 @@ def _holds_added_workspace(root: Path) -> bool:
 
 def _workspaces(cwd: Path) -> list[tuple[str, Path | None]]:
     """Return each workspace of the repository CWD is in with the root jj records for it, None when it records none."""
-    result = _run(["jj", "--ignore-working-copy", "workspace", "list", "-T", 'name ++ "\\0" ++ if(root, root) ++ "\\0"'], cwd=cwd)
+    result = _run(
+        [
+            "jj",
+            "--ignore-working-copy",
+            "workspace",
+            "list",
+            "-T",
+            'name ++ "\\0" ++ if(root, root) ++ "\\0"',
+        ],
+        cwd=cwd,
+    )
     if result.returncode != 0:
         raise WorktreeError(f"jj workspace list failed: {result.stderr.strip()}")
     fields = result.stdout.split("\0")
-    return [(name, Path(root) if root != "" else None) for name, root in zip(fields[0:-1:2], fields[1::2])]
+    return [
+        (name, Path(root) if root != "" else None)
+        for name, root in zip(fields[0:-1:2], fields[1::2])
+    ]
 
 
 def is_same_folder(first: Path, second: Path) -> bool:
@@ -231,7 +261,9 @@ class UnregisteredRepositoryError(WorktreeError):
         )
 
 
-def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered: Sequence[Repository]) -> Worktree:
+def resolve_worktree(
+    reference: str, cwd: Path, inventory: Inventory, registered: Sequence[Repository]
+) -> Worktree:
     """Return the worktree in INVENTORY that REFERENCE names.
 
     REFERENCE is ``REPO/NAME``, or a bare NAME in the repository CWD is in.
@@ -248,7 +280,9 @@ def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered
         try:
             checkout = main_checkout(cwd)
         except RepositoryNotFoundError as error:
-            raise WorktreeError(f"{error}; outside a repository, give REPO/NAME") from None
+            raise WorktreeError(
+                f"{error}; outside a repository, give REPO/NAME"
+            ) from None
         repository = registered_repository_at(checkout, registered)
         if repository is None:
             raise UnregisteredRepositoryError(checkout)
@@ -264,10 +298,14 @@ def resolve_worktree(reference: str, cwd: Path, inventory: Inventory, registered
 def check_worktree_name(name: str) -> None:
     """Raise WorktreeError unless NAME can name a new worktree: one path component that does not start with -."""
     if not follows_name_rule(name):
-        raise WorktreeError("the name must be one path component that does not start with -")
+        raise WorktreeError(
+            "the name must be one path component that does not start with -"
+        )
 
 
-def create_worktree(name: str, base: str, cwd: Path, repository: Repository) -> Worktree:
+def create_worktree(
+    name: str, base: str, cwd: Path, repository: Repository
+) -> Worktree:
     """Create worktree NAME of REPOSITORY, which CWD is in, its working copy a new change on BASE.
 
     jjx makes the checkout in its path-based folder, ``~/.worktrees/<path>/NAME``,
@@ -305,10 +343,18 @@ def check_name_unused(name: str, cwd: Path, repository: Repository) -> None:
         if workspace != name:
             continue
         if root is not None and (root / ".jj" / "repo").is_dir():
-            raise WorktreeError(f"{name} names this repository's main checkout; choose another name")
+            raise WorktreeError(
+                f"{name} names this repository's main checkout; choose another name"
+            )
         if root is not None and _holds_added_workspace(root):
-            raise WorktreeError(f"{label} already exists; open it with: worktrees open {label}")
-        missing = "jj records no folder for it" if root is None else f"its folder, {display_path(root)}, no longer holds it"
+            raise WorktreeError(
+                f"{label} already exists; open it with: worktrees open {label}"
+            )
+        missing = (
+            "jj records no folder for it"
+            if root is None
+            else f"its folder, {display_path(root)}, no longer holds it"
+        )
         raise WorktreeError(
             f"jj still records workspace {name}, but {missing}; "
             + f"to create it again, first run: {_forget_workspace_command(name, repository.checkout)}"
@@ -418,10 +464,14 @@ def read_status(worktree: Worktree) -> WorktreeStatus:
     Raises WorktreeError when jj fails, such as for a stale working copy, with
     jj's message.
     """
-    result = _jj(worktree, "log", "--no-graph", "-r", f"{TRUNK}..@", "-T", _STATUS_TEMPLATE)
+    result = _jj(
+        worktree, "log", "--no-graph", "-r", f"{TRUNK}..@", "-T", _STATUS_TEMPLATE
+    )
     revisions: list[Revision] = []
     for record in result.split(_RECORD)[:-1]:
-        change_id, working_copy, empty, described, bookmarked, bookmarks, summary = record.split(_FIELD)
+        change_id, working_copy, empty, described, bookmarked, bookmarks, summary = (
+            record.split(_FIELD)
+        )
         revisions.append(
             Revision(
                 change_id=change_id,
@@ -454,7 +504,14 @@ def delete_checkout(worktree: Worktree, *, dry_run: bool) -> None:
     that. jjx's and jj's messages go to stderr. Raises WorktreeError when jjx
     fails.
     """
-    command = ["jjx", "workspace", "remove", *(["--dry-run"] if dry_run else []), "--", os.fspath(worktree.path)]
+    command = [
+        "jjx",
+        "workspace",
+        "remove",
+        *(["--dry-run"] if dry_run else []),
+        "--",
+        os.fspath(worktree.path),
+    ]
     # jjx's stdout repeats what the caller reports, so it is captured and dropped.
     result = _run(command, cwd=worktree.path.parent, stderr=None)
     if result.returncode != 0:
@@ -476,6 +533,13 @@ def _run(
 ) -> subprocess.CompletedProcess[str]:
     """Run COMMAND in CWD capturing stdout, and stderr unless STDERR is None."""
     try:
-        return subprocess.run(command, cwd=cwd, check=False, stdout=subprocess.PIPE, stderr=stderr, text=True)
+        return subprocess.run(
+            command,
+            cwd=cwd,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=stderr,
+            text=True,
+        )
     except OSError as error:
         raise WorktreeError(f"could not run {command[0]}: {error}") from error

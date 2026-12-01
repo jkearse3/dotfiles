@@ -116,7 +116,13 @@ class WorkspaceAddTests(unittest.TestCase):
 
     def workspace_names(self) -> list[str]:
         output = run(
-            "jj", "workspace", "list", "-T", 'name ++ "\\n"', cwd=self.primary, env=self.env
+            "jj",
+            "workspace",
+            "list",
+            "-T",
+            'name ++ "\\n"',
+            cwd=self.primary,
+            env=self.env,
         ).stdout
         return sorted(output.decode().splitlines())
 
@@ -130,7 +136,9 @@ class WorkspaceAddTests(unittest.TestCase):
             [f"worktree-include {workspace}", f"direnv-worktree prepare {workspace}"],
         )
         self.assertIn(b"stdout from worktree-include", result.stderr)
-        top_level = run("git", "-C", str(workspace), "rev-parse", "--show-toplevel", env=self.env)
+        top_level = run(
+            "git", "-C", str(workspace), "rev-parse", "--show-toplevel", env=self.env
+        )
         self.assertEqual(top_level.stdout, os.fsencode(workspace) + b"\n")
 
     def test_passes_arguments_to_jj_workspace_add(self) -> None:
@@ -139,8 +147,15 @@ class WorkspaceAddTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.workspace_names(), ["custom", "default"])
         description = run(
-            "jj", "log", "-r", "custom@", "--no-graph", "-T", "description",
-            cwd=self.primary, env=self.env,
+            "jj",
+            "log",
+            "-r",
+            "custom@",
+            "--no-graph",
+            "-T",
+            "description",
+            cwd=self.primary,
+            env=self.env,
         ).stdout
         self.assertEqual(description, b"started\n")
 
@@ -164,7 +179,9 @@ class WorkspaceAddTests(unittest.TestCase):
         result = self.workspace_add(str(workspace))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((workspace / ".git").exists())
-        top_level = run("git", "-C", str(workspace), "rev-parse", "--show-toplevel", env=self.env)
+        top_level = run(
+            "git", "-C", str(workspace), "rev-parse", "--show-toplevel", env=self.env
+        )
         self.assertEqual(top_level.stdout, os.fsencode(workspace) + b"\n")
         self.assertEqual(len(self.follow_ups()), 2)
 
@@ -198,10 +215,22 @@ class WorkspaceAddTests(unittest.TestCase):
 
     def test_rejects_unsupported_options_and_prints_help_without_creating(self) -> None:
         for arguments, stream, expected in (
-            (("-R", str(self.primary), "x"), "stderr", b"-R/--repository is not supported"),
-            ((f"--repository={self.primary}", "x"), "stderr", b"-R/--repository is not supported"),
+            (
+                ("-R", str(self.primary), "x"),
+                "stderr",
+                b"-R/--repository is not supported",
+            ),
+            (
+                (f"--repository={self.primary}", "x"),
+                "stderr",
+                b"-R/--repository is not supported",
+            ),
             (("--no-colocate", "x"), "stderr", b"--no-colocate is not supported"),
-            (("--name", "n", "--no-colocate", "x"), "stderr", b"--no-colocate is not supported"),
+            (
+                ("--name", "n", "--no-colocate", "x"),
+                "stderr",
+                b"--no-colocate is not supported",
+            ),
             (("x", "--help"), "stdout", b"usage: jjx workspace add"),
         ):
             with self.subTest(arguments=arguments):
@@ -257,32 +286,68 @@ class DefaultDestinationTests(unittest.TestCase):
         _ = run("jj", "commit", "-m", "initial", cwd=path, env=self.env)
         return path
 
-    def workspace_add(self, *arguments: str, cwd: Path) -> subprocess.CompletedProcess[bytes]:
+    def workspace_add(
+        self, *arguments: str, cwd: Path
+    ) -> subprocess.CompletedProcess[bytes]:
         return run(
-            sys.executable, "-m", "jjx", "workspace", "add", *arguments,
-            check=False, cwd=cwd, env=self.env,
+            sys.executable,
+            "-m",
+            "jjx",
+            "workspace",
+            "add",
+            *arguments,
+            check=False,
+            cwd=cwd,
+            env=self.env,
         )
 
     def workspace_names(self, repository: Path) -> list[str]:
         output = run(
-            "jj", "workspace", "list", "-T", 'name ++ "\\n"', cwd=repository, env=self.env
+            "jj",
+            "workspace",
+            "list",
+            "-T",
+            'name ++ "\\n"',
+            cwd=repository,
+            env=self.env,
         ).stdout
         return sorted(output.decode().splitlines())
 
-    def assert_created(self, result: subprocess.CompletedProcess[bytes], expected: Path) -> None:
+    def assert_created(
+        self, result: subprocess.CompletedProcess[bytes], expected: Path
+    ) -> None:
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(os.path.samefile(os.fsdecode(result.stdout.removesuffix(b"\n")), expected))
-        top_level = run("git", "-C", str(expected), "rev-parse", "--show-toplevel", env=self.env)
-        self.assertTrue(os.path.samefile(os.fsdecode(top_level.stdout.removesuffix(b"\n")), expected))
+        self.assertTrue(
+            os.path.samefile(os.fsdecode(result.stdout.removesuffix(b"\n")), expected)
+        )
+        top_level = run(
+            "git", "-C", str(expected), "rev-parse", "--show-toplevel", env=self.env
+        )
+        self.assertTrue(
+            os.path.samefile(
+                os.fsdecode(top_level.stdout.removesuffix(b"\n")), expected
+            )
+        )
 
     def test_creates_under_repository_path_from_home(self) -> None:
         primary = self.repository(self.root / "real-home" / "projects" / "app")
-        result = self.workspace_add("--name", "feature", "-r", "@-", "-m", "started", cwd=primary)
-        self.assert_created(result, self.home / ".worktrees" / "projects" / "app" / "feature")
+        result = self.workspace_add(
+            "--name", "feature", "-r", "@-", "-m", "started", cwd=primary
+        )
+        self.assert_created(
+            result, self.home / ".worktrees" / "projects" / "app" / "feature"
+        )
         self.assertEqual(self.workspace_names(primary), ["default", "feature"])
         description = run(
-            "jj", "log", "-r", "feature@", "--no-graph", "-T", "description",
-            cwd=primary, env=self.env,
+            "jj",
+            "log",
+            "-r",
+            "feature@",
+            "--no-graph",
+            "-T",
+            "description",
+            cwd=primary,
+            env=self.env,
         ).stdout
         self.assertEqual(description, b"started\n")
 
@@ -296,10 +361,19 @@ class DefaultDestinationTests(unittest.TestCase):
         self.assert_created(second, self.home / ".worktrees" / "app" / "second")
         self.assertEqual(self.workspace_names(primary), ["default", "first", "second"])
 
-    def workspace_path(self, *arguments: str, cwd: Path) -> subprocess.CompletedProcess[bytes]:
+    def workspace_path(
+        self, *arguments: str, cwd: Path
+    ) -> subprocess.CompletedProcess[bytes]:
         return run(
-            sys.executable, "-m", "jjx", "workspace", "path", *arguments,
-            check=False, cwd=cwd, env=self.env,
+            sys.executable,
+            "-m",
+            "jjx",
+            "workspace",
+            "path",
+            *arguments,
+            check=False,
+            cwd=cwd,
+            env=self.env,
         )
 
     def test_path_prints_where_add_creates_the_workspace(self) -> None:
@@ -310,17 +384,28 @@ class DefaultDestinationTests(unittest.TestCase):
 
         self.assertEqual(path.returncode, 0, path.stderr)
         # add prints the root jj reports, with symlinks resolved; path keeps $HOME's spelling.
-        self.assertEqual(path.stdout, os.fsencode(self.home / ".worktrees" / "app" / "feature") + b"\n")
+        self.assertEqual(
+            path.stdout,
+            os.fsencode(self.home / ".worktrees" / "app" / "feature") + b"\n",
+        )
         self.assert_created(added, Path(os.fsdecode(path.stdout.removesuffix(b"\n"))))
 
     def test_path_without_name_prints_the_folder_from_any_workspace(self) -> None:
         primary = self.repository(self.home / "app")
-        workspace = Path(os.fsdecode(self.workspace_add("--name", "first", cwd=primary).stdout.removesuffix(b"\n")))
+        workspace = Path(
+            os.fsdecode(
+                self.workspace_add("--name", "first", cwd=primary).stdout.removesuffix(
+                    b"\n"
+                )
+            )
+        )
 
         for cwd in (primary, workspace):
             with self.subTest(cwd=cwd):
                 result = self.workspace_path(cwd=cwd)
-                self.assertEqual(result.stdout, os.fsencode(self.home / ".worktrees" / "app") + b"\n")
+                self.assertEqual(
+                    result.stdout, os.fsencode(self.home / ".worktrees" / "app") + b"\n"
+                )
 
     def test_path_outside_home_uses_absolute_path(self) -> None:
         primary = self.repository(self.root / "srv" / "app")
@@ -328,7 +413,10 @@ class DefaultDestinationTests(unittest.TestCase):
         result = self.workspace_path("feature", cwd=primary)
 
         relative = primary.relative_to(primary.anchor)
-        self.assertEqual(result.stdout, os.fsencode(self.home / ".worktrees" / "_" / relative / "feature") + b"\n")
+        self.assertEqual(
+            result.stdout,
+            os.fsencode(self.home / ".worktrees" / "_" / relative / "feature") + b"\n",
+        )
 
     def test_path_rejects_a_name_that_is_not_one_folder(self) -> None:
         primary = self.repository(self.home / "app")
@@ -350,7 +438,9 @@ class DefaultDestinationTests(unittest.TestCase):
         primary = self.repository(self.root / "srv" / "app")
         result = self.workspace_add("--name", "feature", cwd=primary)
         relative = primary.relative_to(primary.anchor)
-        self.assert_created(result, self.home / ".worktrees" / "_" / relative / "feature")
+        self.assert_created(
+            result, self.home / ".worktrees" / "_" / relative / "feature"
+        )
 
     def test_given_destination_is_used_as_is(self) -> None:
         primary = self.repository(self.home / "app")
@@ -360,7 +450,9 @@ class DefaultDestinationTests(unittest.TestCase):
             (("-m", "-", "--name", "three", "../three"), self.home / "three"),
         ):
             with self.subTest(arguments=arguments):
-                self.assert_created(self.workspace_add(*arguments, cwd=primary), expected)
+                self.assert_created(
+                    self.workspace_add(*arguments, cwd=primary), expected
+                )
         self.assertFalse((self.home / ".worktrees").exists())
 
     def test_existing_destination_fails_without_creating(self) -> None:
@@ -371,7 +463,8 @@ class DefaultDestinationTests(unittest.TestCase):
         result = self.workspace_add("--name", "feature", cwd=primary)
         self.assertEqual(result.returncode, 1)
         self.assertIn(
-            os.fsencode(existing) + b" is not empty and holds no workspace of this repository; "
+            os.fsencode(existing)
+            + b" is not empty and holds no workspace of this repository; "
             + b"choose another name or remove the folder",
             result.stderr,
         )
@@ -389,7 +482,10 @@ class DefaultDestinationTests(unittest.TestCase):
         result = self.workspace_add("--name", "feature", cwd=primary)
 
         self.assertEqual(result.returncode, 1)
-        self.assertIn(os.fsencode(kept) + b" holds workspace renamed; choose another name", result.stderr)
+        self.assertIn(
+            os.fsencode(kept) + b" holds workspace renamed; choose another name",
+            result.stderr,
+        )
         self.assertEqual(self.workspace_names(primary), ["default", "renamed"])
 
     def test_existing_empty_destination_is_used(self) -> None:
@@ -433,7 +529,11 @@ class DestinationArgumentsTests(unittest.TestCase):
             (["-r", "@", "--name", "x"], "x", False),
             (["-r@", "dest"], None, True),
             (["-r=@", "--name", "x"], "x", False),
-            (["-m", "message", "--revision", "@", "--sparse-patterns", "full"], None, False),
+            (
+                ["-m", "message", "--revision", "@", "--sparse-patterns", "full"],
+                None,
+                False,
+            ),
             (["--message=m", "--sparse-patterns=copy", "--name", "x"], "x", False),
             (["--config", "a=b", "--color", "never", "--name", "x"], "x", False),
             (["--at-op", "@", "--ignore-working-copy", "--name", "x"], "x", False),

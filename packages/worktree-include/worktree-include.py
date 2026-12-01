@@ -90,7 +90,9 @@ def populate(destination: Path, *, dry_run: bool) -> None:
     if not include_patterns.is_file():
         return
     for relative_path in included_ignored_files(source_root, include_patterns):
-        outcome = copy_included_file(source_root, destination_root, relative_path, dry_run=dry_run)
+        outcome = copy_included_file(
+            source_root, destination_root, relative_path, dry_run=dry_run
+        )
         report(outcome, relative_path)
 
 
@@ -120,7 +122,9 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         help="run as Git's post-checkout hook, populating newly added linked worktrees",
     )
     arguments = parser.parse_args(argv)
-    if arguments.post_checkout is not None and (arguments.destination is not None or arguments.dry_run):
+    if arguments.post_checkout is not None and (
+        arguments.destination is not None or arguments.dry_run
+    ):
         parser.error("--post-checkout cannot be combined with other arguments")
     return arguments
 
@@ -128,7 +132,14 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
 def worktree_root(start: Path) -> Path:
     if not start.is_dir():
         raise IncludeError(f"not a directory: {start}")
-    return Path(git_line("rev-parse", "--show-toplevel", cwd=start, failure=f"not inside a Git worktree: {start}"))
+    return Path(
+        git_line(
+            "rev-parse",
+            "--show-toplevel",
+            cwd=start,
+            failure=f"not inside a Git worktree: {start}",
+        )
+    )
 
 
 def is_primary_checkout(checkout: Path) -> bool:
@@ -175,15 +186,26 @@ def included_ignored_files(source: Path, include_patterns: Path) -> list[str]:
     if matching == b"":
         return []
 
-    ignored = git("check-ignore", "-z", "--stdin", cwd=source, stdin=matching, allowed_codes=(0, 1))
+    ignored = git(
+        "check-ignore",
+        "-z",
+        "--stdin",
+        cwd=source,
+        stdin=matching,
+        allowed_codes=(0, 1),
+    )
     return [
         os.fsdecode(path)
         for path in ignored.split(b"\0")
-        if path != b"" and not path.endswith(b"/") and not path.startswith(JJ_METADATA_PREFIX)
+        if path != b""
+        and not path.endswith(b"/")
+        and not path.startswith(JJ_METADATA_PREFIX)
     ]
 
 
-def copy_included_file(source_root: Path, destination_root: Path, relative_path: str, *, dry_run: bool) -> CopyOutcome:
+def copy_included_file(
+    source_root: Path, destination_root: Path, relative_path: str, *, dry_run: bool
+) -> CopyOutcome:
     """Copy one selected file, preserving symlinks as symlinks and never
     replacing an existing destination path. Any filesystem failure, including
     one while comparing with an existing destination, raises IncludeError."""
@@ -203,11 +225,15 @@ def copy_included_file(source_root: Path, destination_root: Path, relative_path:
         try:
             destination_path.parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:
-            raise IncludeError(f"could not create {destination_path.parent}: {error}") from None
+            raise IncludeError(
+                f"could not create {destination_path.parent}: {error}"
+            ) from None
         copy_atomically(source_path, destination_path)
         return CopyOutcome.COPIED
     except OSError as error:
-        raise IncludeError(f"could not copy {source_path} to {destination_path}: {error}") from None
+        raise IncludeError(
+            f"could not copy {source_path} to {destination_path}: {error}"
+        ) from None
 
 
 def is_same_file_content(source_path: Path, destination_path: Path) -> bool:
@@ -217,7 +243,9 @@ def is_same_file_content(source_path: Path, destination_path: Path) -> bool:
             and destination_path.is_symlink()
             and os.readlink(source_path) == os.readlink(destination_path)
         )
-    return destination_path.is_file() and filecmp.cmp(source_path, destination_path, shallow=False)
+    return destination_path.is_file() and filecmp.cmp(
+        source_path, destination_path, shallow=False
+    )
 
 
 def require_creatable_directory(root: Path, directory: Path) -> None:
@@ -229,15 +257,21 @@ def require_creatable_directory(root: Path, directory: Path) -> None:
     while not os.path.lexists(nearest_existing):
         nearest_existing = nearest_existing.parent
     if not nearest_existing.is_dir():
-        raise IncludeError(f"cannot create {directory}: {nearest_existing} is not a directory")
+        raise IncludeError(
+            f"cannot create {directory}: {nearest_existing} is not a directory"
+        )
     if not nearest_existing.resolve().is_relative_to(root.resolve()):
-        raise IncludeError(f"refusing to write outside the destination worktree: {directory}")
+        raise IncludeError(
+            f"refusing to write outside the destination worktree: {directory}"
+        )
 
 
 def copy_atomically(source_path: Path, destination_path: Path) -> None:
     """Copy into a staged sibling, symlinks as symlinks, and rename it into
     place, so a failed copy never leaves a partial file behind."""
-    descriptor, staged = tempfile.mkstemp(prefix=f".{destination_path.name}.", dir=destination_path.parent)
+    descriptor, staged = tempfile.mkstemp(
+        prefix=f".{destination_path.name}.", dir=destination_path.parent
+    )
     os.close(descriptor)
     staged_path = Path(staged)
     try:
@@ -288,7 +322,9 @@ def git_line(*arguments: str, cwd: Path, failure: str | None = None) -> str:
 def clear_git_environment() -> None:
     """Drop repository-scoped variables such as GIT_DIR that a calling Git hook
     may export, so every command resolves its repository from its own cwd."""
-    result = subprocess.run((GIT, "rev-parse", "--local-env-vars"), stdout=subprocess.PIPE)
+    result = subprocess.run(
+        (GIT, "rev-parse", "--local-env-vars"), stdout=subprocess.PIPE
+    )
     for variable in os.fsdecode(result.stdout).splitlines():
         _ = os.environ.pop(variable, None)
 

@@ -131,7 +131,10 @@ def add(arguments: Sequence[str]) -> Path:
     _reject_no_colocate(arguments)
 
     destination_arguments = _parse_destination_arguments(arguments)
-    if not destination_arguments.has_destination and destination_arguments.name is not None:
+    if (
+        not destination_arguments.has_destination
+        and destination_arguments.name is not None
+    ):
         try:
             destination = default_destination(destination_arguments.name)
         except WorkspaceNameError as error:
@@ -140,7 +143,9 @@ def add(arguments: Sequence[str]) -> Path:
         try:
             destination.parent.mkdir(parents=True, exist_ok=True)
         except OSError as error:
-            raise WorkspaceAddError(f"could not create {destination.parent}: {error}") from error
+            raise WorkspaceAddError(
+                f"could not create {destination.parent}: {error}"
+            ) from error
         arguments = [*arguments, os.fspath(destination)]
 
     existing = _workspace_names()
@@ -214,7 +219,10 @@ def _parse_destination_arguments(arguments: Sequence[str]) -> _DestinationArgume
         elif _is_option(argument):
             for position, letter in enumerate(argument[1:], start=1):
                 if letter in SHORT_OPTIONS_WITH_VALUES:
-                    if position == len(argument) - 1 and _next_value(arguments, index) is not None:
+                    if (
+                        position == len(argument) - 1
+                        and _next_value(arguments, index) is not None
+                    ):
                         index += 1
                     break
         else:
@@ -333,7 +341,9 @@ def _reject_occupied_destination(destination: Path) -> None:
 
     holder = _workspace_with_root(destination)
     if holder is not None:
-        raise WorkspaceAddError(f"{destination} holds workspace {holder}; choose another name")
+        raise WorkspaceAddError(
+            f"{destination} holds workspace {holder}; choose another name"
+        )
     raise WorkspaceAddError(
         f"{destination} is not empty and holds no workspace of this repository; "
         "choose another name or remove the folder"
@@ -346,7 +356,9 @@ def _workspace_with_root(folder: Path) -> str | None:
     jj reports roots with symlinks resolved, so both sides are compared
     resolved; a workspace jj records no root for never matches.
     """
-    output = os.fsdecode(_jj("workspace", "list", "-T", 'name ++ "\\0" ++ if(root, root) ++ "\\0"'))
+    output = os.fsdecode(
+        _jj("workspace", "list", "-T", 'name ++ "\\0" ++ if(root, root) ++ "\\0"')
+    )
     fields = output.split("\0")
     target = os.path.realpath(folder)
     for name, root in zip(fields[0:-1:2], fields[1::2]):
@@ -419,7 +431,9 @@ def path_main(arguments: Sequence[str], *, prog: str) -> int:
     parsed = parser.parse_args(arguments)
     name = cast(str | None, parsed.name)
     try:
-        print(default_destinations_folder() if name is None else default_destination(name))
+        print(
+            default_destinations_folder() if name is None else default_destination(name)
+        )
     except WorkspaceAddError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

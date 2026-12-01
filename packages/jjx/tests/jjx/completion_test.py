@@ -103,22 +103,44 @@ class CompletionTests(unittest.TestCase):
             "bookmark nearest": {"--help"},
             "bookmark previous": {"--help"},
             "bookmark push": {
-                "--allow-conflicts", "--allow-empty-description", "--allow-private",
-                "--at-op", "--at-operation", "--color", "--config", "--config-file",
-                "--debug", "--dry-run", "--help", "--ignore-immutable",
-                "--ignore-working-copy", "--no-integrate-operation", "--no-pager",
-                "--option", "--quiet", "--remote", "--repository",
+                "--allow-conflicts",
+                "--allow-empty-description",
+                "--allow-private",
+                "--at-op",
+                "--at-operation",
+                "--color",
+                "--config",
+                "--config-file",
+                "--debug",
+                "--dry-run",
+                "--help",
+                "--ignore-immutable",
+                "--ignore-working-copy",
+                "--no-integrate-operation",
+                "--no-pager",
+                "--option",
+                "--quiet",
+                "--remote",
+                "--repository",
             },
             "bookmark rebase": {"--help"},
             "bookmark select": {"--help"},
             "bookmark stacked": {"--help"},
             "change select": {"--help"},
             "description format": {
-                "--body-width", "--dry-run", "--help", "--revision", "--subject-width",
+                "--body-width",
+                "--dry-run",
+                "--help",
+                "--revision",
+                "--subject-width",
             },
             "ensure": {"--dry-run", "--help"},
             "workspace add": {
-                "--help", "--message", "--name", "--revision", "--sparse-patterns",
+                "--help",
+                "--message",
+                "--name",
+                "--revision",
+                "--sparse-patterns",
             },
             "workspace path": {"--help"},
             "workspace remove": {"--dry-run", "--help"},
@@ -142,8 +164,14 @@ class CompletionTests(unittest.TestCase):
 
         push_candidates = fish_candidates("jjx bookmark push --")
         selectors = {
-            "--all", "--bookmark", "--change", "--deleted", "--named",
-            "--revision", "--tag", "--tracked",
+            "--all",
+            "--bookmark",
+            "--change",
+            "--deleted",
+            "--named",
+            "--revision",
+            "--tag",
+            "--tracked",
         }
         self.assertFalse(selectors & push_candidates)
 
@@ -155,7 +183,9 @@ class CompletionTests(unittest.TestCase):
         self.assertNotIn("package.nix", fish_candidates("jjx ensure . "))
 
     def test_every_zsh_subcommand_has_its_cli_description(self) -> None:
-        grouped_commands = {command.path[0] for command in COMMANDS if len(command.path) > 1}
+        grouped_commands = {
+            command.path[0] for command in COMMANDS if len(command.path) > 1
+        }
         for group in grouped_commands:
             script = (
                 "function _arguments { :; }; function _describe { :; }; "
@@ -184,7 +214,6 @@ class CompletionTests(unittest.TestCase):
             }
             with self.subTest(group=group):
                 self.assertTrue(expected <= values)
-
 
     def test_zsh_leaf_declares_options(self) -> None:
         script = (
@@ -229,7 +258,9 @@ class CompletionTests(unittest.TestCase):
                 ["jj", "git", "init", "."],
                 ["jj", "bookmark", "create", "release", "-r", "@"],
             ):
-                _ = subprocess.run(command, cwd=repository, check=True, capture_output=True)
+                _ = subprocess.run(
+                    command, cwd=repository, check=True, capture_output=True
+                )
 
             for onto in ("--onto", "-o"):
                 with self.subTest(onto=onto):

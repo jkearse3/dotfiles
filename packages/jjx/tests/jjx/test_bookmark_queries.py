@@ -23,7 +23,9 @@ class BookmarkQueryTests(unittest.TestCase):
         )
 
     def test_current_prefers_descendants_before_ancestors(self) -> None:
-        with patch.object(bookmark_queries, "nearest", side_effect=[[], ["base"]]) as nearest:
+        with patch.object(
+            bookmark_queries, "nearest", side_effect=[[], ["base"]]
+        ) as nearest:
             self.assertEqual("base", bookmark_queries.current())
         self.assertEqual(
             [
@@ -36,7 +38,9 @@ class BookmarkQueryTests(unittest.TestCase):
     def test_current_rejects_multiple_nearest_bookmarks(self) -> None:
         with (
             patch.object(bookmark_queries, "nearest", return_value=["one", "two"]),
-            self.assertRaisesRegex(bookmark_queries.BookmarkQueryError, "multiple descendant"),
+            self.assertRaisesRegex(
+                bookmark_queries.BookmarkQueryError, "multiple descendant"
+            ),
         ):
             _ = bookmark_queries.current()
 

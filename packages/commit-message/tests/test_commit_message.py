@@ -185,7 +185,9 @@ class CommitMessageTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_require_body_counts_body_above_an_unseparated_footer(self) -> None:
-        result = validate_message("subject\n\nBody text.\nCloses #1\n", "--require-body")
+        result = validate_message(
+            "subject\n\nBody text.\nCloses #1\n", "--require-body"
+        )
         self.assertEqual(result.returncode, 1)
         self.assertEqual(
             validation_errors(result),
@@ -421,7 +423,9 @@ class CommitMessageTests(unittest.TestCase):
                 self.assertEqual(output, message + "\n")
                 self.assertEqual(validate_message(output).returncode, 1)
 
-    def test_validator_requires_footer_block_separation_and_final_position(self) -> None:
+    def test_validator_requires_footer_block_separation_and_final_position(
+        self,
+    ) -> None:
         for message in (
             "fix: validate footer\n\nBody.\nRefs PROJ-4\n",
             "fix: validate footer\n\nRefs PROJ-4\n\nBody.\n",
@@ -477,9 +481,13 @@ class CommitMessageTests(unittest.TestCase):
         self.assertEqual(missing.returncode, 1)
         self.assertIn("required footer is missing: Fixes PROJ-4", missing.stderr)
         self.assertEqual(malformed.returncode, 1)
-        self.assertIn("required footer is not canonical: Refs PROJ-4.", malformed.stderr)
+        self.assertIn(
+            "required footer is not canonical: Refs PROJ-4.", malformed.stderr
+        )
         self.assertEqual(colon_form.returncode, 1)
-        self.assertIn("required footer is not canonical: Refs: PROJ-4", colon_form.stderr)
+        self.assertIn(
+            "required footer is not canonical: Refs: PROJ-4", colon_form.stderr
+        )
 
     def test_validator_ignores_footer_examples_inside_fences(self) -> None:
         message = (
@@ -530,9 +538,13 @@ class CommitMessageTests(unittest.TestCase):
         )
         self.assertEqual(format_message(message).stdout, message + "\n")
 
-    def test_urls_and_inline_code_are_not_split_and_validator_accepts_them(self) -> None:
+    def test_urls_and_inline_code_are_not_split_and_validator_accepts_them(
+        self,
+    ) -> None:
         url = "https://example.com/" + "a" * 80
-        code = "`command --with a value that is intentionally far too long for one line`"
+        code = (
+            "`command --with a value that is intentionally far too long for one line`"
+        )
         message = f"docs: explain formatter\n\nSee {url}\n\nUse {code} when testing."
         output = format_message(message).stdout
         self.assertIn(url, output)
@@ -565,10 +577,13 @@ class CommitMessageTests(unittest.TestCase):
         ):
             with self.subTest(body=body):
                 lines = format_message(f"feat: demo\n\n{body}").stdout.splitlines()
-                self.assertEqual(lines[2:], [
-                    "BREAKING CHANGE: This trailer value has enough words that it must wrap",
-                    "onto a second line here.",
-                ])
+                self.assertEqual(
+                    lines[2:],
+                    [
+                        "BREAKING CHANGE: This trailer value has enough words that it must wrap",
+                        "onto a second line here.",
+                    ],
+                )
 
     @unittest.skipIf(shutil.which("git") is None, "git is unavailable")
     def test_wrapped_trailer_value_survives_git_trailer_parsing(self) -> None:
@@ -596,10 +611,13 @@ class CommitMessageTests(unittest.TestCase):
             + "  onto a second line that is long enough to need rewrapping here"
         )
         lines = format_message(message).stdout.splitlines()
-        self.assertEqual(lines[2:], [
-            "- this list item was hand wrapped by the author onto a second line that",
-            "  is long enough to need rewrapping here",
-        ])
+        self.assertEqual(
+            lines[2:],
+            [
+                "- this list item was hand wrapped by the author onto a second line that",
+                "  is long enough to need rewrapping here",
+            ],
+        )
 
     def test_ambiguous_marker_does_not_absorb_an_unindented_line(self) -> None:
         for body in (

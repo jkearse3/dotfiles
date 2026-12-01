@@ -42,7 +42,9 @@ def merge_missing_top_level_defaults(
 def write_atomic(path: Path, content: str, mode: int) -> None:
     """Atomically replace a regular config while preserving its file mode."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", dir=path.parent
+    )
     temporary_path = Path(temporary_name)
 
     try:
