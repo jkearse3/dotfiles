@@ -1,4 +1,4 @@
-"""The Rex driver: a worktree's surfaces are the Rex sessions labeled with the worktree's label.
+"""The Rex driver: a worktree's surfaces are the Rex sessions labeled with its label.
 
 It drives the Rex server through the ``rex`` command on PATH. Sessions carry
 no metadata but their label, so a session belongs to a worktree only by
@@ -139,17 +139,21 @@ def _rename_arguments(surface: Surface, label: str) -> list[str]:
 
 
 def _session_view(surface: Surface) -> dict[str, object]:
-    """Return what SURFACE's session shows: its windows (tabs), each with layers of blocks (panes)."""
+    """Return what SURFACE's session shows: its windows, each with layers of blocks.
+
+    Windows are tabs, and blocks are panes.
+    """
     return _rex_json(
         "api", "call", "session.view", json.dumps({"session_id": surface.id})
     )
 
 
 def _local_app_client() -> str | None:
-    """Return the Rex Mac app connected to the server over its local socket, the newest if several.
+    """Return the Rex Mac app connected to the server over its local socket.
 
-    An app connected over Tailscale runs on another machine, where showing the
-    session would not reach the user at this one.
+    When several are, the newest is returned. An app connected over Tailscale
+    runs on another machine, where showing the session would not reach the user
+    at this one.
     """
     clients = _list_of(_rex_json("api", "call", "client.list", "{}").get("clients"))
     local_apps = [

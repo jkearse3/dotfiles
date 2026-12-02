@@ -55,14 +55,15 @@ from worktrees.worktree import (
 def add_repository(
     path: str | None, name: str | None, cwd: Path, drivers: Sequence[SurfaceDriver]
 ) -> None:
-    """Register the repository PATH is in, or CWD is in without PATH, under NAME, by register_repository's rules.
+    """Register the repository PATH is in, or CWD is in without PATH, under NAME.
 
-    PATH may be the main checkout, one of its worktrees, or a folder inside
-    either, relative to CWD or starting with ``~``. NAME defaults to the main
-    checkout's folder name. What happened is printed: registering a
-    repository already registered under NAME, or without NAME, says so and
-    succeeds. Raises WorktreeError when the folder is missing or outside a jj
-    repository, and when register_repository refuses.
+    Registering follows register_repository's rules. PATH may be the main
+    checkout, one of its worktrees, or a folder inside either, relative to CWD
+    or starting with ``~``. NAME defaults to the main checkout's folder name.
+    What happened is printed: registering a repository already registered under
+    NAME, or without NAME, says so and succeeds. Raises WorktreeError when the
+    folder is missing or outside a jj repository, and when register_repository
+    refuses.
     """
     folder = cwd if path is None else cwd / Path(path).expanduser()
     if not folder.is_dir():
@@ -94,14 +95,15 @@ def register_repository(
     suggested_add: Callable[[str], str],
     new_worktree_name: str | None = None,
 ) -> tuple[Repository, str]:
-    """Register the main checkout CHECKOUT under REQUESTED_NAME, or its folder name without one.
+    """Register the main checkout CHECKOUT under REQUESTED_NAME.
 
-    Returns the registered repository and a line saying what happened. Under
-    the registry's lock, NEW_WORKTREE_NAME, the name of a worktree new is
-    about to create, is checked first when given: a label
-    ``<name>/NEW_WORKTREE_NAME`` longer than one of DRIVERS' apps accepts is
-    refused with check_label_fits's message, measured with the name CHECKOUT
-    is, or is to be, registered under. Then these rules apply in order:
+    Without REQUESTED_NAME, it is registered under its folder name. Returns the
+    registered repository and a line saying what happened. Under the registry's
+    lock, NEW_WORKTREE_NAME, the name of a worktree new is about to create, is
+    checked first when given: a label ``<name>/NEW_WORKTREE_NAME`` longer than
+    one of DRIVERS' apps accepts is refused with check_label_fits's message,
+    measured with the name CHECKOUT is, or is to be, registered under. Then
+    these rules apply in order:
 
     1. A CHECKOUT already registered is returned as it is when
        REQUESTED_NAME is None or its name; another REQUESTED_NAME is refused.
@@ -178,12 +180,13 @@ def rename_repository(
     drivers: Sequence[SurfaceDriver],
     registered: Sequence[Repository],
 ) -> None:
-    """Rename REGISTERED repository OLD to NEW, then relabel every surface of its worktrees, in every app in DRIVERS.
+    """Rename REGISTERED repository OLD to NEW, then relabel its worktrees' surfaces.
 
-    The registry entry keeps its position, path, and other fields; no folder
-    moves. A surface labelled ``OLD/<worktree name>`` is relabelled
-    ``NEW/<worktree name>`` in place, and one already labelled so is left as
-    it is and counted with them. NEW equal to OLD changes nothing.
+    Every surface of its worktrees is relabelled, in every app in DRIVERS. The
+    registry entry keeps its position, path, and other fields; no folder moves.
+    A surface labelled ``OLD/<worktree name>`` is relabelled
+    ``NEW/<worktree name>`` in place, and one already labelled so is left as it
+    is and counted with them. NEW equal to OLD changes nothing.
 
     Raises WorktreeError, changing nothing, when OLD is not registered, NEW
     breaks the NAME rule or names another repository, a worktree's new label
@@ -222,13 +225,15 @@ def rename_repository(
 
     worktrees = _repository_worktrees_to_relabel(repository)
     if len(worktrees) > 0:
-        # A label grows with its worktree's name, so the longest name breaks a limit whenever any does.
+        # A label grows with its worktree's name, so the longest name breaks a
+        # limit whenever any does.
         longest = max(worktrees, key=lambda worktree: len(worktree.name.encode()))
         breach = label_limit_breach(f"{new}/{longest.name}", drivers)
         if breach is not None:
             raise WorktreeError(_repository_name_limit_message(breach, longest))
 
-    # Every app is listed, and its surfaces checked for IDs, before the registry changes, so a refusal changes nothing.
+    # Every app is listed, and its surfaces checked for IDs, before the
+    # registry changes, so a refusal changes nothing.
     relabels, kept = _surfaces_to_relabel(drivers, worktrees, new)
 
     with editing_registry() as registry:
@@ -259,7 +264,11 @@ def rename_repository(
 
 
 def _repository_worktrees_to_relabel(repository: Repository) -> list[Worktree]:
-    """Return REPOSITORY's worktrees, none when its folder is gone; raise WorktreeError when its existing folder's cannot be listed."""
+    """Return REPOSITORY's worktrees, none when its folder is gone.
+
+    Raises WorktreeError when the worktrees of its existing folder cannot be
+    listed.
+    """
     try:
         return repository_worktrees(repository)
     except WorktreeError as error:
@@ -273,10 +282,11 @@ def _repository_worktrees_to_relabel(repository: Repository) -> list[Worktree]:
 def _surfaces_to_relabel(
     drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree], new: str
 ) -> tuple[list[Relabel], list[OpenSurface]]:
-    """List each of WORKTREES' surfaces to relabel for repository name NEW, and those already labelled for it, app by app in DRIVERS order.
+    """List each of WORKTREES' surfaces to relabel for repository name NEW.
 
-    Raises SurfaceError when an app cannot be listed or lists a surface
-    without an ID. With no worktrees, no app is asked.
+    Those already labelled for NEW are listed too; both go app by app in
+    DRIVERS order. Raises SurfaceError when an app cannot be listed or lists a
+    surface without an ID. With no worktrees, no app is asked.
     """
     relabels: list[Relabel] = []
     kept: list[OpenSurface] = []
@@ -307,10 +317,12 @@ def _surfaces_to_relabel(
 
 
 def _repository_name_limit_message(breach: LabelLimitBreach, worktree: Worktree) -> str:
-    """Say that BREACH's label, WORKTREE's under a new repository name, is too long, and how many UTF-8 bytes the name may have.
+    """Say that a repository name makes BREACH's label too long, and how long it may be.
 
-    When WORKTREE's own name fills the limit, no repository name fits, and
-    the message says to rename the worktree first instead.
+    BREACH's label is WORKTREE's under the new repository name, and the length
+    the name may have is counted in UTF-8 bytes. When WORKTREE's own name fills
+    the limit, no repository name fits, and the message says to rename the
+    worktree first instead.
     """
     room = breach.max_label_bytes - len(f"/{worktree.name}".encode())
     if room < 1:
@@ -327,15 +339,15 @@ def remove_repository(
     drivers: Sequence[SurfaceDriver],
     registered: Sequence[Repository],
 ) -> None:
-    """Unregister the REGISTERED repository REFERENCE names, or CWD is in without it, leaving its worktrees and their surfaces as they are.
+    """Unregister the REGISTERED repository REFERENCE names, or CWD is in without it.
 
-    REFERENCE is a registered name, tried first, or a registered main
-    checkout as ``repo list`` prints it, which need not exist any more, or a
-    folder in a registered repository. The worktrees the repository still
-    has are listed, with the surfaces each is open in, since they then
-    disappear from every other command, followed by the command that manages
-    them again under the same labels. Raises WorktreeError when the
-    repository is not registered.
+    Its worktrees and their surfaces are left as they are. REFERENCE is a
+    registered name, tried first, or a registered main checkout as
+    ``repo list`` prints it, which need not exist any more, or a folder in a
+    registered repository. The worktrees the repository still has are listed,
+    with the surfaces each is open in, since they then disappear from every
+    other command, followed by the command that manages them again under the
+    same labels. Raises WorktreeError when the repository is not registered.
     """
     repository = _registered_repository(reference, cwd, registered)
     try:
@@ -378,7 +390,7 @@ def remove_repository(
 def _registered_repository(
     reference: str | None, cwd: Path, registered: Sequence[Repository]
 ) -> Repository:
-    """Return the repository in REGISTERED that REFERENCE names, or that CWD is in without REFERENCE.
+    """Return the REGISTERED repository REFERENCE names, or CWD is in without it.
 
     A registered name is tried first; otherwise REFERENCE is a path, relative
     to CWD or starting with ``~``. Raises WorktreeError when it names no
@@ -404,7 +416,8 @@ def _registered_repository(
 
     candidates = [target]
     if reference is not None and target.is_dir():
-        # A folder inside the repository, such as one of its worktrees, names its main checkout.
+        # A folder inside the repository, such as one of its worktrees, names
+        # its main checkout.
         try:
             candidates.append(main_checkout(target))
         except RepositoryNotFoundError:
@@ -423,10 +436,11 @@ def _registered_repository(
 
 
 def list_repositories(registered: Sequence[Repository], *, names_only: bool) -> None:
-    """Print each REGISTERED repository's name and main checkout, with ``~`` expanded, in aligned columns.
+    """Print each REGISTERED repository's name and main checkout in aligned columns.
 
-    With NAMES_ONLY, only the names are printed, one per line, for scripts.
-    stderr says when there are none.
+    The main checkout is printed with ``~`` expanded. With NAMES_ONLY, only the
+    names are printed, one per line, for scripts. stderr says when there are
+    none.
     """
     if len(registered) == 0:
         print(
@@ -444,7 +458,9 @@ def list_repositories(registered: Sequence[Repository], *, names_only: bool) -> 
 
 
 def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None:
-    """Convert the old plain registry to repositories.json, then relabel surfaces from path-based labels to registry names.
+    """Convert the old plain registry to repositories.json, then relabel surfaces.
+
+    Relabelling moves surfaces from path-based labels to registry names.
 
     Conversion runs while repositories.json does not exist and the old
     registry does, and needs no app: it registers the old registry's
@@ -488,7 +504,8 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
     path_based = _worktrees_by_path_based_label(
         repositories, inventory.worktrees, warnings
     )
-    # Conversion warns about every worktree whose label breaks a limit; later runs only about those it then does not relabel.
+    # Conversion warns about every worktree whose label breaks a limit; later
+    # runs only about those it then does not relabel.
     breaching: list[Worktree] = []
     if is_converting:
         breaching = [
@@ -497,7 +514,8 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
             if label_limit_breach(worktree.label, drivers) is not None
         ]
 
-    # Every app is listed before anything is relabelled, so a surface is relabelled by its ID even after another took its old label.
+    # Every app is listed before anything is relabelled, so a surface is
+    # relabelled by its ID even after another took its old label.
     listed, not_checked = _surfaces_by_path_based_label(drivers, path_based)
     current = {worktree.label: worktree for worktree in inventory.worktrees}
     relabels: list[Relabel] = []
@@ -577,7 +595,8 @@ def _surfaces_by_path_based_label(
         try:
             listed.append((driver, driver.strict_surfaces_of(stand_ins)))
         except SurfaceError as error:
-            # A missing window's own message ends by saying to run again, which this line says already.
+            # A missing window's own message ends by saying to run again, which
+            # this line says already.
             reason = (
                 "no window is open" if isinstance(error, NoWindowError) else str(error)
             )
@@ -589,12 +608,12 @@ def _surfaces_by_path_based_label(
 
 
 def _converted_repositories(checkouts: Sequence[Path]) -> list[Repository]:
-    """Name each of CHECKOUTS, the old registry's main checkouts in order, as conversion registers them.
+    """Name each of CHECKOUTS as conversion registers them.
 
-    Each is named after its folder, or ``<parent folder>-<folder>`` when an
-    earlier one took that name. Raises WorktreeError, naming every checkout
-    that cannot be named so, when a name breaks the NAME rule or is still
-    taken.
+    CHECKOUTS are the old registry's main checkouts, in order. Each is named
+    after its folder, or ``<parent folder>-<folder>`` when an earlier one took
+    that name. Raises WorktreeError, naming every checkout that cannot be named
+    so, when a name breaks the NAME rule or is still taken.
     """
     repositories: list[Repository] = []
     problems: list[str] = []
@@ -629,10 +648,11 @@ def _worktrees_by_path_based_label(
     worktrees: Sequence[Worktree],
     warnings: list[str],
 ) -> dict[str, Worktree]:
-    """Return each of WORKTREES, of REPOSITORIES, whose path-based label differs from its label, by that path-based label.
+    """Return each of WORKTREES whose path-based label differs from its label.
 
-    A repository whose path-based REPO jjx cannot report is skipped, with a
-    warning appended to WARNINGS.
+    WORKTREES are of REPOSITORIES, and the result keys each by that path-based
+    label. A repository whose path-based REPO jjx cannot report is skipped,
+    with a warning appended to WARNINGS.
     """
     by_name = {repository.name: repository for repository in repositories}
     prefixes: dict[str, str | None] = {}
@@ -660,9 +680,10 @@ def _worktrees_by_path_based_label(
 def _left_label_report(
     label: str, entries: Sequence[OpenSurface], owner: Worktree, other: Worktree
 ) -> str:
-    """Say that ENTRIES, carrying LABEL, are left to OWNER, whose label it is, though it is OTHER's path-based label.
+    """Say that ENTRIES, carrying LABEL, are left to OWNER, whose label it is.
 
-    The report gives the commands that relabel them for OTHER, in case they were meant for it.
+    LABEL is OTHER's path-based label too. The report gives the commands that
+    relabel them for OTHER, in case they were meant for it.
     """
     counts = joined(surface_counts(entries), "and")
     commands = "\n".join(

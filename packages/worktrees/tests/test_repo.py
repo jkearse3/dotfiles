@@ -1,4 +1,8 @@
-"""repo: its add, remove, list, rename, and migrate subcommands, and how other commands treat registered and unregistered repositories."""
+"""repo: its add, remove, list, rename, and migrate subcommands.
+
+The tests also cover how other commands treat registered and unregistered
+repositories.
+"""
 
 from __future__ import annotations
 
@@ -188,14 +192,16 @@ class RepoTests(WorktreesTestCase):
             )
             self.addCleanup(waiting.wait)
             self.addCleanup(waiting.kill)
-            # Unlocked, repo add finishes well within this; a slow start only makes the check weaker, never fail.
+            # Unlocked, repo add finishes well within this; a slow start only
+            # makes the check weaker, never fail.
             with self.assertRaises(
                 subprocess.TimeoutExpired,
                 msg="repo add finished while the registry was locked",
             ):
                 _ = waiting.wait(timeout=3)
             self.assertEqual(self.registry().read_text(), before)
-            # Another edit lands while repo add waits; repo add must read the registry only once it holds the lock.
+            # Another edit lands while repo add waits; repo add must read the
+            # registry only once it holds the lock.
             document = json.loads(before)
             document["repositories"]["other"] = {"path": "~/other"}
             self.write_registry(json.dumps(document))
@@ -561,9 +567,10 @@ class RepoTests(WorktreesTestCase):
     def old_registry_repository(
         self, relative: str, worktree: str
     ) -> tuple[Path, Path]:
-        """Create repository ~/RELATIVE with a worktree WORKTREE where jjx would put it, and list it in the old registry.
+        """Create repository ~/RELATIVE with a worktree WORKTREE where jjx would put it.
 
-        Returns the main checkout and the worktree's folder.
+        The repository is listed in the old registry. Returns the main checkout
+        and the worktree's folder.
         """
         checkout = self.init_repository(self.root / "home" / relative)
         folder = self.root / "home" / ".worktrees" / relative / worktree
@@ -671,7 +678,8 @@ class RepoTests(WorktreesTestCase):
             [("session:deep", "foo/w"), ("session:top", "home-foo/w")],
         )
 
-        # A session left under foo/w by an older worktrees now belongs to ~/projects/foo's worktree.
+        # A session left under foo/w by an older worktrees now belongs to
+        # ~/projects/foo's worktree.
         self.set_rex(
             sessions=[
                 *self.sessions(),
@@ -863,7 +871,7 @@ class RepoTests(WorktreesTestCase):
     # repo rename
 
     def relabel_calls(self) -> list[object]:
-        """Return the last command's calls that relabel a Rex session or a Herdr space."""
+        """Return the last command's calls relabelling a Rex session or Herdr space."""
         rex = [call for call in self.rex_calls() if call[:2] == ["session", "rename"]]
         herdr = [
             action for action in self.herdr_actions() if action[0] == "space.rename"
@@ -1029,7 +1037,8 @@ class RepoTests(WorktreesTestCase):
                 self.assertEqual(self.registry().read_text(), registry)
         self.set_rex(sessions=sessions, clients=[LOCAL_APP])
 
-        # A folder that exists but holds no jj repository may still have worktrees whose labels would go stale.
+        # A folder that exists but holds no jj repository may still have
+        # worktrees whose labels would go stale.
         jj_store = self.repo / ".jj"
         hidden_store = self.root / "hidden-jj"
         _ = jj_store.rename(hidden_store)

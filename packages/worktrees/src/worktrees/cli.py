@@ -85,7 +85,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         is_migrate: bool = (
             arguments.command == "repo" and arguments.repo_command == "migrate"
         )
-        # Loaded first, so a registry in the old format or breaking its rules fails every other command alike.
+        # Loaded first, so a registry in the old format or breaking its rules
+        # fails every other command alike.
         registered = [] if is_migrate else registered_repositories()
         match arguments.command:
             case "new":
@@ -106,7 +107,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     open_in_apps(worktree, apps)
                     print(worktree.path)
             case "rename":
-                # NEW is checked before the picker opens, so a bad NEW never asks for a worktree.
+                # NEW is checked before the picker opens, so a bad NEW never
+                # asks for a worktree.
                 check_worktree_name(arguments.new_name)
                 if (
                     worktree := _given_or_picked_worktree(
@@ -186,9 +188,11 @@ def _given_or_picked_worktree(
     drivers: Sequence[SurfaceDriver],
     registered: Sequence[Repository],
 ) -> Worktree | None:
-    """Return the worktree of a REGISTERED repository the command's WORKTREE argument names, or, without one, the worktree picked in fzf.
+    """Return the worktree the command's WORKTREE argument names, or one picked in fzf.
 
-    None means the picker closed without a pick, and the command does nothing.
+    WORKTREE names a worktree of a REGISTERED repository; without it, the
+    worktree is picked in fzf. None means the picker closed without a pick, and
+    the command does nothing.
     """
     inventory = registered_inventory(registered)
     if arguments.worktree is not None:
@@ -202,14 +206,19 @@ def _chosen_apps(
     *,
     default: Callable[[], Sequence[SurfaceDriver]],
 ) -> list[SurfaceDriver]:
-    """Return the drivers for the apps ``--app`` named (APP_IDS), in DRIVERS order, or DEFAULT's when it was not given."""
+    """Return the drivers for the apps ``--app`` named (APP_IDS), in DRIVERS order.
+
+    When ``--app`` was not given, it returns DEFAULT's.
+    """
     if app_ids is None:
         return list(default())
     return [driver for driver in drivers if driver.app_id in app_ids]
 
 
 def _caller_app(drivers: Sequence[SurfaceDriver]) -> SurfaceDriver:
-    """Return the driver for the terminal app this process runs in, which open acts in without ``--app``.
+    """Return the driver for the terminal app this process runs in.
+
+    This is the app open acts in without ``--app``.
 
     Raises WorktreeError, naming the ``--app`` values, when it runs in none of
     them or in more than one.
@@ -234,7 +243,8 @@ USAGE_ERROR = 2
 def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParser]]:
     """Return the command-line parser and each command's own parser, by command name."""
     drivers = all_drivers()
-    # Help names the apps the commands look in, so it never claims an app they cannot see.
+    # Help names the apps the commands look in, so it never claims an app they
+    # cannot see.
     apps = joined([driver.app_name for driver in drivers], "or")
     app_surfaces = [
         f"{driver.app_name} {driver.surface_noun}" for driver in drivers
@@ -540,10 +550,11 @@ def _complete_repositories(action: argparse.Action, **_: object) -> dict[str, st
 
 
 def _complete_revisions(action: argparse.Action, **_: object) -> dict[str, str]:
-    """Offer ``--base`` revisions: trunk(), @, and @-, then the current repository's local bookmarks.
+    """Offer ``--base`` revisions: trunk(), @, and @-, then local bookmarks.
 
-    The bookmarks are described by ACTION's help. Outside a jj repository, or
-    when jj fails, only the first three are offered.
+    The bookmarks are the current repository's local ones, described by
+    ACTION's help. Outside a jj repository, or when jj fails, only the first
+    three are offered.
     """
     revisions = {TRUNK: "Trunk", "@": "Current revision", "@-": "Parent revision"}
     result = subprocess.run(
@@ -567,7 +578,10 @@ def _complete_revisions(action: argparse.Action, **_: object) -> dict[str, str]:
 def _described_by_help(
     candidates: Iterable[str], action: argparse.Action
 ) -> dict[str, str]:
-    """Map each of CANDIDATES to ACTION's help, the description shells show beside it."""
+    """Map each of CANDIDATES to ACTION's help.
+
+    The help is the description shells show beside each candidate.
+    """
     description = "" if action.help is None else action.help
     return dict.fromkeys(candidates, description)
 
@@ -575,7 +589,9 @@ def _described_by_help(
 def _complete_directories(
     prefix: str, action: argparse.Action, **_: object
 ) -> dict[str, str]:
-    """Offer the directories whose path starts with PREFIX, each ending in / and described by ACTION's help.
+    """Offer the directories whose path starts with PREFIX.
+
+    Each candidate ends in / and is described by ACTION's help.
 
     As in fish's and default zsh's directory completion, candidates come
     sorted by name, and hidden directories, whose names start with ``.``, are

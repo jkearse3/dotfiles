@@ -1,4 +1,7 @@
-"""remove: delete a worktree's folder once it is open nowhere, idle, and its work is safe."""
+"""remove: delete a worktree's folder once nothing uses it and its work is safe.
+
+Nothing uses it once it is open nowhere and idle.
+"""
 
 from __future__ import annotations
 
@@ -16,15 +19,16 @@ from worktrees.worktree import Worktree, delete_checkout, read_status
 def remove_worktree(
     worktree: Worktree, drivers: Sequence[SurfaceDriver], *, cwd: Path, dry_run: bool
 ) -> None:
-    """Delete WORKTREE's checkout, refusing while it is open in any app's surface, programs run in it, or it has unsaved work.
+    """Delete WORKTREE's checkout, refusing while it is in use or has unsaved work.
 
+    It is in use while it is open in any app's surface or programs run in it.
     Unsaved work is as reset_worktree defines it; programs are those
     ``processes_working_in`` finds, which also catches apps with no driver.
     When the programs cannot be listed, nothing is deleted. Every reason to
-    refuse is reported at once, each with the commands that clear it. The worktree's
-    revisions stay in the repository; ignored files in its checkout, such as
-    build output, are deleted with it. When CWD is inside the checkout, the
-    caller is told to leave the deleted directory.
+    refuse is reported at once, each with the commands that clear it. The
+    worktree's revisions stay in the repository; ignored files in its checkout,
+    such as build output, are deleted with it. When CWD is inside the checkout,
+    the caller is told to leave the deleted directory.
     """
     blockers: list[str] = []
     surfaces = open_surfaces(worktree, drivers)

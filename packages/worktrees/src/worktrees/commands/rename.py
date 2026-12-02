@@ -28,16 +28,17 @@ from worktrees.worktree import (
 def rename_worktree(
     worktree: Worktree, name: str, drivers: Sequence[SurfaceDriver]
 ) -> None:
-    """Rename WORKTREE to ``REPO/NAME``: its jj workspace, then every surface it is open in, in every app in DRIVERS.
+    """Rename WORKTREE to ``REPO/NAME``: its jj workspace, then its surfaces.
 
-    NAME has passed check_worktree_name. The folder keeps its path and name.
-    A new label longer than one app in DRIVERS accepts is refused first, even
-    when NAME is WORKTREE's own name; otherwise NAME equal to WORKTREE's name
-    changes nothing. Before anything changes, NAME is checked against the
-    workspaces of WORKTREE's repository, as new checks it, and every app's
-    surfaces are listed, so a refusal or an app that cannot be read leaves
-    no surface under a label nothing matches. A surface already labelled
-    ``REPO/NAME`` is left as it is and belongs to the worktree from then on.
+    The surfaces are every one it is open in, in every app in DRIVERS. NAME has
+    passed check_worktree_name. The folder keeps its path and name. A new label
+    longer than one app in DRIVERS accepts is refused first, even when NAME is
+    WORKTREE's own name; otherwise NAME equal to WORKTREE's name changes
+    nothing. Before anything changes, NAME is checked against the workspaces of
+    WORKTREE's repository, as new checks it, and every app's surfaces are
+    listed, so a refusal or an app that cannot be read leaves no surface under
+    a label nothing matches. A surface already labelled ``REPO/NAME`` is left
+    as it is and belongs to the worktree from then on.
 
     A surface that fails to rename after jj renamed the workspace does not
     stop the others; the summary is printed, and the WorktreeError raised
@@ -97,7 +98,10 @@ def _rename_summary(
     done: Sequence[OpenSurface],
     adopted: Sequence[OpenSurface],
 ) -> str:
-    """Say that WORKTREE became RENAMED, with the surfaces renamed (DONE) and already labelled for it (ADOPTED)."""
+    """Say that WORKTREE became RENAMED, listing the surfaces renamed and adopted.
+
+    DONE holds the surfaces renamed, and ADOPTED those already labelled for it.
+    """
     summary = f"Renamed {worktree.label} to {renamed.label}"
     if len(done) > 0:
         summary += ", with " + joined(surface_counts(done), "and")

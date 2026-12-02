@@ -1,4 +1,7 @@
-"""Relabelling surfaces in place, shared by renaming a worktree or a repository and migrating the registry."""
+"""Relabelling surfaces in place.
+
+Renaming a worktree or a repository and migrating the registry share it.
+"""
 
 from __future__ import annotations
 
@@ -9,7 +12,10 @@ from worktrees.surfaces import OpenSurface, Surface, SurfaceDriver, SurfaceError
 
 
 def check_surface_ids(driver: SurfaceDriver, surfaces: Sequence[Surface]) -> None:
-    """Raise SurfaceError when one of SURFACES, as DRIVER's app listed them, has no ID to relabel it by."""
+    """Raise SurfaceError when one of SURFACES has no ID to relabel it by.
+
+    SURFACES are as DRIVER's app listed them.
+    """
     for surface in surfaces:
         if surface.id == "":
             raise SurfaceError(
@@ -28,9 +34,10 @@ class Relabel:
 def relabel_surfaces(
     relabels: Sequence[Relabel],
 ) -> tuple[list[Relabel], list[tuple[Relabel, SurfaceError]]]:
-    """Give each surface in RELABELS its new label in place; return those relabelled and those that failed, with why.
+    """Give each surface in RELABELS its new label in place.
 
-    A failure does not stop the others.
+    Returns those relabelled and those that failed, with why. A failure does
+    not stop the others.
     """
     done: list[Relabel] = []
     failures: list[tuple[Relabel, SurfaceError]] = []
@@ -45,7 +52,10 @@ def relabel_surfaces(
 
 
 def hand_relabel_lines(failures: Sequence[tuple[Relabel, SurfaceError]]) -> str:
-    """List each of FAILURES with why it failed and the command that relabels it by hand."""
+    """List each of FAILURES with why it failed.
+
+    Each also gets the command that relabels it by hand.
+    """
     return "\n".join(
         f"- {relabel.entry.driver.app_name} {relabel.entry.driver.surface_noun} {relabel.entry.surface.id}: {error}\n"
         + f"  rename it with: {relabel.entry.driver.rename_command(relabel.entry.surface, relabel.label)}"

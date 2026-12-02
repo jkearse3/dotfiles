@@ -12,12 +12,12 @@ from worktrees.worktree import Worktree
 def close_worktree(
     worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_run: bool
 ) -> None:
-    """Close every surface WORKTREE is open in, in every app, ending the programs in them; its folder is left alone.
+    """Close every surface WORKTREE is open in, in every app, ending their programs.
 
-    A worktree open nowhere is already closed: that is reported, and is no
-    failure. Every surface is listed before any closes, and one holding this
-    process closes last, so the list is seen and the other surfaces close
-    even when close runs inside one of them.
+    WORKTREE's folder is left alone. A worktree open nowhere is already closed:
+    that is reported, and is no failure. Every surface is listed before any
+    closes, and one holding this process closes last, so the list is seen and
+    the other surfaces close even when close runs inside one of them.
     """
     surfaces = open_surfaces(worktree, drivers)
     if len(surfaces) == 0:

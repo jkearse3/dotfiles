@@ -18,7 +18,11 @@ from .support import (
 @final
 class LabelLimitTests(WorktreesTestCase):
     def name_for_label_bytes(self, label_bytes: int, *, fill: str = "n") -> str:
-        """Return a worktree NAME, of FILL characters padded with n, whose label in this repository is LABEL_BYTES UTF-8 bytes."""
+        """Return a worktree NAME whose label in this repository is LABEL_BYTES long.
+
+        NAME is FILL characters padded with n, and the length counts UTF-8
+        bytes.
+        """
         room = label_bytes - len(f"{self.repo_name}/".encode())
         fill_bytes = len(fill.encode())
         self.assertGreater(
@@ -27,7 +31,7 @@ class LabelLimitTests(WorktreesTestCase):
         return fill * (room // fill_bytes) + "n" * (room % fill_bytes)
 
     def label_limit_refusal(self, name: str) -> str:
-        """Return what new and rename say when NAME makes a label longer than Rex accepts."""
+        """Return what new and rename say when NAME makes a label too long for Rex."""
         label = f"{self.repo_name}/{name}"
         room = 128 - len(f"{self.repo_name}/".encode())
         return f"{label} is {len(label.encode())} bytes; Rex session labels hold at most 128, so give a name of at most {room} bytes"
@@ -128,7 +132,8 @@ class LabelLimitTests(WorktreesTestCase):
     def test_a_repository_name_filling_the_limit_leaves_no_room_for_a_name(
         self,
     ) -> None:
-        # new registers the repository under its folder name; 127 bytes, so REPO/ fills Rex's 128.
+        # new registers the repository under its folder name; 127 bytes, so
+        # REPO/ fills Rex's 128.
         long_name = "l" * 127
         long_repo = self.init_repository(self.root / long_name)
 

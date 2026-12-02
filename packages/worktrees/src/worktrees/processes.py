@@ -1,4 +1,4 @@
-"""Programs running inside a worktree's folder, which remove must not delete from under them.
+"""Programs in a worktree's folder, which remove must not delete from under them.
 
 A program counts when its working directory is the folder or inside it,
 whichever terminal app, or none, started it, so the check covers apps that
@@ -18,7 +18,7 @@ from worktrees.worktree import WorktreeError
 
 @dataclass(frozen=True)
 class Process:
-    """A running program: its process ID, its command name, and its working directory."""
+    """A running program: its process ID, command name, and working directory."""
 
     pid: int
     command: str
@@ -26,12 +26,12 @@ class Process:
 
 
 def processes_working_in(folder: Path) -> list[Process]:
-    """Return every process whose working directory is FOLDER or inside it, by process ID.
+    """Return every process whose working directory is FOLDER or inside it.
 
-    This process and the processes that started it, such as the shell that
-    ran the command, are left out, so a command run from inside FOLDER does
-    not count itself. Raises WorktreeError when lsof, $WORKTREES_LSOF_PATH
-    else lsof on PATH, cannot list the processes.
+    They are sorted by process ID. This process and the processes that started
+    it, such as the shell that ran the command, are left out, so a command run
+    from inside FOLDER does not count itself. Raises WorktreeError when lsof,
+    $WORKTREES_LSOF_PATH else lsof on PATH, cannot list the processes.
     """
     processes, parents = _list_processes()
     callers = _ancestors(os.getpid(), parents)
@@ -45,7 +45,10 @@ def processes_working_in(folder: Path) -> list[Process]:
 
 
 def _list_processes() -> tuple[list[Process], dict[int, int]]:
-    """Return every process lsof can see with its working directory, and each process's parent ID."""
+    """Return every process lsof can see with its working directory.
+
+    Each process's parent ID is returned too.
+    """
     lsof = os.environ.get("WORKTREES_LSOF_PATH", "lsof")
     # +c 0 keeps whole command names; -w, -n, and -P skip warnings and name lookups.
     command = [lsof, "-w", "-n", "-P", "+c", "0", "-d", "cwd", "-F", "pcRn"]
@@ -66,7 +69,11 @@ def _list_processes() -> tuple[list[Process], dict[int, int]]:
 
 
 def _parse_lsof_fields(output: str) -> tuple[list[Process], dict[int, int]]:
-    """Parse lsof's -F pcRn output: per process, ``p`` its ID, ``R`` its parent's, ``c`` its command, ``n`` its cwd."""
+    """Parse lsof's -F pcRn output.
+
+    Per process, ``p`` gives its ID, ``R`` its parent's, ``c`` its command, and
+    ``n`` its cwd.
+    """
     processes: list[Process] = []
     parents: dict[int, int] = {}
     pid = -1

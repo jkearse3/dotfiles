@@ -1,7 +1,8 @@
-"""The fish and zsh completions, run in real shells against the installed worktrees on PATH.
+"""The fish and zsh completions, run in real shells against the installed worktrees.
 
-Both scripts are argcomplete's generic ones, which run worktrees to complete
-from its argparse parser, so every test checks the same candidates in each shell.
+The installed worktrees is the one on PATH. Both scripts are argcomplete's
+generic ones, which run worktrees to complete from its argparse parser, so
+every test checks the same candidates in each shell.
 """
 
 from __future__ import annotations
@@ -20,11 +21,15 @@ SHELLS = ("fish", "zsh")
 
 
 def installed_completion(relative: str) -> Path:
-    """Return the completion script at RELATIVE under the share folder beside the worktrees on PATH."""
+    """Return the completion script at RELATIVE under the share folder.
+
+    The share folder is the one beside the worktrees on PATH.
+    """
     executable = shutil.which("worktrees")
     if executable is None:
         raise RuntimeError("worktrees is not on PATH")
-    # Not resolved, so a profile's bin/worktrees symlink leads to the profile's share folder.
+    # Not resolved, so a profile's bin/worktrees symlink leads to the profile's
+    # share folder.
     return Path(executable).parent.parent / "share" / relative
 
 
@@ -32,7 +37,8 @@ def installed_completion(relative: str) -> Path:
 class CompletionTests(unittest.TestCase):
     @override
     def setUp(self) -> None:
-        # Resolved, so paths the CLI resolves compare equal on macOS's /var -> /private/var.
+        # Resolved, so paths the CLI resolves compare equal on macOS's
+        # /var -> /private/var.
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root)
         home = self.root / "home"
@@ -81,13 +87,19 @@ class CompletionTests(unittest.TestCase):
     def candidates(
         self, shell: str, commandline: str, *, cwd: Path | None = None
     ) -> set[str]:
-        """Return what SHELL offers to complete COMMANDLINE's last word, without descriptions."""
+        """Return what SHELL offers to complete COMMANDLINE's last word.
+
+        Descriptions are left out.
+        """
         return set(self.described_candidates(shell, commandline, cwd=cwd))
 
     def described_candidates(
         self, shell: str, commandline: str, *, cwd: Path | None = None
     ) -> dict[str, str]:
-        """Return what SHELL offers to complete COMMANDLINE's last word, each mapped to its description."""
+        """Return what SHELL offers to complete COMMANDLINE's last word.
+
+        Each candidate is mapped to its description.
+        """
         if shell == "fish":
             return self.fish_candidates(commandline, cwd=cwd)
         return self.zsh_candidates(commandline, cwd=cwd)
@@ -118,14 +130,15 @@ class CompletionTests(unittest.TestCase):
     def zsh_candidates(
         self, commandline: str, *, cwd: Path | None = None
     ) -> dict[str, str]:
-        """Source the zsh completion and run it on COMMANDLINE as zle would, printing what it hands _describe.
+        """Source the zsh completion and run it on COMMANDLINE as zle would.
+
+        The run prints what the completion hands _describe. _describe receives
+        VALUE:DESCRIPTION entries whose VALUE is escaped as a shell word, such
+        as trunk\\(\\), with its colons escaped too.
 
         As in zle, BUFFER and CURSOR hold the whole line, while words, CURRENT,
         and PREFIX cover only the command being completed: the words after the
         line's last command separator, ending in an empty word after a space.
-
-        _describe receives VALUE:DESCRIPTION entries whose VALUE is escaped as
-        a shell word, such as trunk\\(\\), with its colons escaped too.
         """
         script = """
             function compdef { :; }

@@ -31,11 +31,12 @@ def list_worktrees(
     *,
     as_json: bool,
 ) -> None:
-    """Print every REGISTERED repository's worktrees as a table, or as a JSON array of objects with AS_JSON.
+    """Print every REGISTERED repository's worktrees as a table, or JSON with AS_JSON.
 
-    Each object's ``open`` lists where the worktree is open, as the app's key
-    and its ID for the surface; an empty list means it is open nowhere. When
-    CWD is in a repository that is not registered, stderr says so.
+    The JSON is an array of objects. Each object's ``open`` lists where the
+    worktree is open, as the app's key and its ID for the surface; an empty
+    list means it is open nowhere. When CWD is in a repository that is not
+    registered, stderr says so.
     """
     rows = collect_rows(drivers, registered_inventory(registered).worktrees)
     note_if_unregistered(cwd, registered)

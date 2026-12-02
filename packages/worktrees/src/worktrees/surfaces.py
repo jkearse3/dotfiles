@@ -33,7 +33,10 @@ class SurfaceError(Exception):
 
 
 class NoWindowError(SurfaceError):
-    """The app has no window open on this machine to ask or act in; the message also says how to open one."""
+    """The app has no window open on this machine to ask or act in.
+
+    The message also says how to open one.
+    """
 
 
 @dataclass(frozen=True)
@@ -45,11 +48,17 @@ class Surface:
 
 
 class SurfaceDriver(Protocol):
-    """What the commands need from a terminal app. Each method raises SurfaceError when the app fails."""
+    """What the commands need from a terminal app.
+
+    Each method raises SurfaceError when the app fails.
+    """
 
     @property
     def app_id(self) -> str:
-        """The terminal app's stable key for scripts, such as ``rex``, as ``list --json`` reports it."""
+        """The terminal app's stable key for scripts, such as ``rex``.
+
+        It is the key ``list --json`` reports.
+        """
         ...
 
     @property
@@ -64,46 +73,65 @@ class SurfaceDriver(Protocol):
 
     @property
     def max_label_bytes(self) -> int | None:
-        """The longest label the app accepts for a surface, in UTF-8 bytes, or None when it accepts any length."""
+        """The longest label the app accepts for a surface, in UTF-8 bytes.
+
+        It is None when the app accepts any length.
+        """
         ...
 
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
-        """Return the surfaces belonging to each of WORKTREES, keyed by label; a worktree with none is absent.
+        """Return the surfaces belonging to each of WORKTREES, keyed by label.
 
-        An app with nowhere to show surfaces, such as Herdr with no window
-        open, has none.
+        A worktree with none is absent. An app with nowhere to show surfaces,
+        such as Herdr with no window open, has none.
         """
         ...
 
     def strict_surfaces_of(
         self, worktrees: Sequence[Worktree]
     ) -> dict[str, list[Surface]]:
-        """Return what surfaces_of does, but raise SurfaceError where it reports none because the app has nowhere to show surfaces.
+        """Return what surfaces_of does, unless the app has nowhere to show surfaces.
 
-        repo migrate uses it to tell an app it could not check, such as Herdr
-        with no window open, which raises NoWindowError, from one with no
-        surfaces to relabel.
+        Where surfaces_of reports none because the app has nowhere to show
+        surfaces, this raises SurfaceError instead. repo migrate uses it to
+        tell an app it could not check, such as Herdr with no window open,
+        which raises NoWindowError, from one with no surfaces to relabel.
         """
         ...
 
     def create(self, worktree: Worktree) -> Surface:
-        """Create a surface for WORKTREE whose first terminal starts in its path, without necessarily showing it."""
+        """Create a surface for WORKTREE whose first terminal starts in its path.
+
+        The surface is not necessarily shown.
+        """
         ...
 
     def focus(self, surface: Surface) -> bool:
-        """Show SURFACE in the app on this machine; return False when no app window here can show it."""
+        """Show SURFACE in the app on this machine.
+
+        Returns False when no app window here can show it.
+        """
         ...
 
     def describe(self, surface: Surface) -> str:
-        """Return one line saying what closing SURFACE closes, such as its tabs and panes."""
+        """Return one line saying what closing SURFACE closes.
+
+        What it closes includes, for example, its tabs and panes.
+        """
         ...
 
     def hosts_caller(self) -> bool:
-        """Whether this process runs in one of the app's terminals, making it the app open acts in by default."""
+        """Whether this process runs in one of the app's terminals.
+
+        If so, the app is the one open acts in by default.
+        """
         ...
 
     def holds_caller(self, surface: Surface) -> bool:
-        """Whether this process runs in a terminal of SURFACE, so closing SURFACE ends it."""
+        """Whether this process runs in a terminal of SURFACE.
+
+        If so, closing SURFACE ends it.
+        """
         ...
 
     def close(self, surface: Surface) -> None:
@@ -111,17 +139,26 @@ class SurfaceDriver(Protocol):
         ...
 
     def rename(self, surface: Surface, label: str) -> None:
-        """Give SURFACE the label LABEL in place, keeping its ID, terminals, and the programs running in them."""
+        """Give SURFACE the label LABEL in place.
+
+        SURFACE keeps its ID, terminals, and the programs running in them.
+        """
         ...
 
     def rename_command(self, surface: Surface, label: str) -> str:
-        """Return the shell command that does what ``rename(SURFACE, LABEL)`` does, for someone to run by hand."""
+        """Return the shell command that does what ``rename(SURFACE, LABEL)`` does.
+
+        The command is for someone to run by hand.
+        """
         ...
 
 
 @dataclass(frozen=True)
 class LabelLimitBreach:
-    """A label longer than a terminal app accepts: the app's driver, the label, and both lengths in UTF-8 bytes."""
+    """A label longer than a terminal app accepts.
+
+    It holds the app's driver, the label, and both lengths in UTF-8 bytes.
+    """
 
     driver: SurfaceDriver
     label: str
@@ -130,7 +167,11 @@ class LabelLimitBreach:
 
     @override
     def __str__(self) -> str:
-        """Say what is too long, such as ``dotfiles/x is 140 bytes; Rex session labels hold at most 128``."""
+        """Say what is too long.
+
+        For example,
+        ``dotfiles/x is 140 bytes; Rex session labels hold at most 128``.
+        """
         return (
             f"{self.label} is {self.label_bytes} bytes; "
             + f"{self.driver.app_name} {self.driver.surface_noun} labels hold at most {self.max_label_bytes}"
@@ -140,12 +181,12 @@ class LabelLimitBreach:
 def label_limit_breach(
     label: str, drivers: Sequence[SurfaceDriver]
 ) -> LabelLimitBreach | None:
-    """Return how LABEL breaks the label limit of one of DRIVERS' apps, or None when every one of them accepts it.
+    """Return how LABEL breaks the label limit of one of DRIVERS' apps.
 
-    Lengths are UTF-8 bytes, which are never fewer than characters, so a
-    label within an app's limit fits whether the app counts bytes or
-    characters. Where LABEL is too long for several apps, the one with the
-    smallest limit is named.
+    Returns None when every one of them accepts it. Lengths are UTF-8 bytes,
+    which are never fewer than characters, so a label within an app's limit
+    fits whether the app counts bytes or characters. Where LABEL is too long
+    for several apps, the one with the smallest limit is named.
     """
     label_bytes = len(label.encode())
     breaches = [
@@ -182,7 +223,10 @@ class OpenSurface:
 def open_surfaces(
     worktree: Worktree, drivers: Sequence[SurfaceDriver]
 ) -> list[OpenSurface]:
-    """Return every surface WORKTREE is open in, app by app in DRIVERS order. Raises SurfaceError when an app fails."""
+    """Return every surface WORKTREE is open in, app by app in DRIVERS order.
+
+    Raises SurfaceError when an app fails.
+    """
     return [
         OpenSurface(driver=driver, surface=surface)
         for driver in drivers
@@ -193,10 +237,11 @@ def open_surfaces(
 def surfaces_by_label(
     drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
 ) -> dict[str, list[OpenSurface]]:
-    """Return the surfaces each of WORKTREES is open in, by label, app by app in DRIVERS order.
+    """Return the surfaces each of WORKTREES is open in, by label.
 
-    A worktree open nowhere has no entry. An app that fails leaves its
-    surfaces out, with a warning, rather than failing the caller.
+    They come app by app in DRIVERS order. A worktree open nowhere has no
+    entry. An app that fails leaves its surfaces out, with a warning, rather
+    than failing the caller.
     """
     surfaces: dict[str, list[OpenSurface]] = {}
     for driver in drivers:

@@ -11,7 +11,10 @@ from worktrees.worktree import TRUNK, Revision, Worktree, WorktreeError
 
 
 def refusal(command: str, worktree: Worktree, blockers: Sequence[str]) -> WorktreeError:
-    """The error for COMMAND refusing WORKTREE for BLOCKERS, each a reason with how to clear it."""
+    """The error for COMMAND refusing WORKTREE for BLOCKERS.
+
+    Each blocker is a reason with how to clear it.
+    """
     reasons = "\n".join(f"- {blocker}" for blocker in blockers)
     return WorktreeError(
         f"refusing to {command} {worktree.label}:\n{reasons}\nthen run again: worktrees {command} {worktree.label}"
@@ -32,13 +35,14 @@ def processes_blocker(processes: Sequence[Process]) -> str:
 
 
 def unsaved_work_blocker(worktree: Worktree, unsaved: Sequence[Revision]) -> str:
-    """Describe WORKTREE's UNSAVED revisions, newest first, with the jj commands that keep or drop them.
+    """Describe WORKTREE's UNSAVED revisions, newest first.
 
-    A bookmark on the newest revision keeps every unsaved revision, since
-    each one beneath it is then under a bookmark too. The commands run jj in
-    WORKTREE's own workspace, so they work from any directory, and so a jj
-    configuration that makes other workspaces' working copies immutable does
-    not refuse abandoning the worktree's.
+    It gives the jj commands that keep or drop them. A bookmark on the newest
+    revision keeps every unsaved revision, since each one beneath it is then
+    under a bookmark too. The commands run jj in WORKTREE's own workspace, so
+    they work from any directory, and so a jj configuration that makes other
+    workspaces' working copies immutable does not refuse abandoning the
+    worktree's.
     """
     revisions = "\n".join(f"    {_describe_revision(revision)}" for revision in unsaved)
     jj = f"jj -R {shlex.quote(str(worktree.path))}"

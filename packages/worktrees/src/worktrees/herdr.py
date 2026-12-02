@@ -1,4 +1,4 @@
-"""The Herdr driver: a worktree's surfaces are the Herdr app spaces on this machine named with the worktree's label.
+"""The Herdr driver: a worktree's surfaces are Herdr app spaces named with its label.
 
 It drives the Herdr desktop app's window through ``herdr-app`` and asks
 herdr-core's ``hc`` which space the calling terminal is in. A space belongs
@@ -63,7 +63,8 @@ class HerdrDriver(SurfaceDriver):
     @property
     @override
     def max_label_bytes(self) -> int | None:
-        # No limit on Herdr space names is known; the app accepts names longer than Rex does.
+        # No limit on Herdr space names is known; the app accepts names longer
+        # than Rex does.
         return None
 
     @override
@@ -151,7 +152,10 @@ def _rename_arguments(surface: Surface, label: str) -> list[str]:
 
 @dataclass(frozen=True)
 class _Tab:
-    """A tab of a Herdr space: its name, as the app shows it, and how many terminals it holds."""
+    """A tab of a Herdr space: its name and how many terminals it holds.
+
+    The name is as the app shows it.
+    """
 
     name: str
     terminal_count: int
@@ -195,7 +199,7 @@ def _local_spaces() -> list[_Space]:
 
 @functools.cache
 def _caller_space() -> str:
-    """Return the ID of the Herdr app space this process's terminal is in, or "" outside one.
+    """Return the ID of the Herdr space this process's terminal is in, or "" if none.
 
     The terminal is the one $HC_TERMINAL_ID names, and its space is its
     ``herdr.space`` label. herdr-core sets the variable in terminals outside
@@ -252,7 +256,11 @@ def _herdr_app_json(*arguments: str) -> dict[str, object]:
 
 
 def _failure_detail(result: subprocess.CompletedProcess[str]) -> str:
-    """Return why a herdr-app call failed: the message of the ``{"error": MESSAGE}`` it replies, else its output."""
+    """Return why a herdr-app call failed.
+
+    That is the message of the ``{"error": MESSAGE}`` it replies, else its
+    output.
+    """
     output = result.stderr.strip()
     if output == "":
         output = result.stdout.strip()

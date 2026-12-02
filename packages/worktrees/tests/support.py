@@ -1,4 +1,7 @@
-"""The shared fixture: worktrees run against real jj repositories, with fake rex, herdr-app, hc, fzf, and lsof executables."""
+"""The shared fixture: worktrees run against real jj repositories.
+
+The rex, herdr-app, hc, fzf, and lsof executables are fakes.
+"""
 
 from __future__ import annotations
 
@@ -214,7 +217,10 @@ UNRELATED_SESSION = {"session_id": "session:mine", "label": "dotfiles"}
 def herdr_space(
     space_id: str, name: str, folder: str, *, machine: str | None = None
 ) -> dict[str, object]:
-    """A Herdr space as herdr-app ls reports it, with two tabs holding three terminals."""
+    """A Herdr space as herdr-app ls reports it.
+
+    It has two tabs holding three terminals.
+    """
     return {
         "id": space_id,
         "name": name,
@@ -242,11 +248,15 @@ UNRELATED_SPACE = herdr_space("spcmine", "dotfiles", "/dotfiles")
 
 
 class WorktreesTestCase(unittest.TestCase):
-    """A temporary home, jj repository, and fake terminal apps for each test, with helpers that run worktrees in them."""
+    """A temporary home, jj repository, and fake terminal apps for each test.
+
+    Its helpers run worktrees in them.
+    """
 
     @override
     def setUp(self) -> None:
-        # Resolved, so paths the CLI resolves compare equal on macOS's /var -> /private/var.
+        # Resolved, so paths the CLI resolves compare equal on macOS's
+        # /var -> /private/var.
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root)
         home = self.root / "home"
@@ -268,9 +278,11 @@ class WorktreesTestCase(unittest.TestCase):
         self.herdr_log = self.root / "herdr-stub.log"
         self.herdr_state = self.root / "herdr-state.json"
         self.repo = self.root / "repo"
-        # Labels start with the name new registers the repository under, its folder name.
+        # Labels start with the name new registers the repository under, its
+        # folder name.
         self.repo_name = "repo"
-        # jjx puts the worktrees of a repository outside the home directory under ~/.worktrees/_.
+        # jjx puts the worktrees of a repository outside the home directory
+        # under ~/.worktrees/_.
         self.repo_folder = "_/" + self.repo.as_posix().lstrip("/")
         self.label = f"{self.repo_name}/a1"
         self.worktree = home / ".worktrees" / self.repo_folder / "a1"
@@ -343,7 +355,10 @@ class WorktreesTestCase(unittest.TestCase):
         spaces: list[dict[str, object]],
         terminals: dict[str, str | None] | None = None,
     ) -> None:
-        """Set the Herdr window's spaces, and the space hc reports for each terminal (None: no space label)."""
+        """Set the Herdr window's spaces, and the space hc reports for each terminal.
+
+        A terminal whose space is None has no space label.
+        """
         _ = self.herdr_state.write_text(
             json.dumps(
                 {
@@ -435,7 +450,10 @@ class WorktreesTestCase(unittest.TestCase):
         ).splitlines()
 
     def new_worktree(self, name: str = "a1") -> None:
-        """Create worktree NAME open in one Rex session, then forget the Rex calls that took."""
+        """Create worktree NAME open in one Rex session.
+
+        The Rex calls that took are then forgotten.
+        """
         _ = self.run_ok("new", name)
         _ = self.run_ok("open", name, "--app", "rex")
         _ = self.log.write_text("")
@@ -461,7 +479,10 @@ class WorktreesTestCase(unittest.TestCase):
         return path
 
     def add_outside_worktree(self, name: str = "side") -> Path:
-        """Add a workspace NAME outside ~/.worktrees with plain jj, as one made by hand would be."""
+        """Add a workspace NAME outside ~/.worktrees with plain jj.
+
+        It is added as one made by hand would be.
+        """
         folder = self.root / f"elsewhere-{name}"
         _ = self.jj(self.repo, "workspace", "add", "--name", name, str(folder))
         return folder
@@ -469,7 +490,10 @@ class WorktreesTestCase(unittest.TestCase):
     # Herdr
 
     def new_herdr_worktree(self, name: str = "a1") -> str:
-        """Create worktree NAME open in one Herdr space and no Rex session; return the space's ID."""
+        """Create worktree NAME open in one Herdr space and no Rex session.
+
+        Returns the space's ID.
+        """
         _ = self.run_ok("new", name)
         _ = self.run_ok("open", name, "--app", "herdr", REX_BLOCK="")
         return str(self.herdr_spaces()[-1]["id"])

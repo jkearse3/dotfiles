@@ -51,7 +51,8 @@ class HerdrTests(WorktreesTestCase):
         self.set_herdr(
             spaces=[
                 *self.herdr_spaces(),
-                # Opened by hand in the worktree's folder, renamed, or on another machine.
+                # Opened by hand in the worktree's folder, renamed, or on
+                # another machine.
                 herdr_space("spcbyhand", "a1", str(self.worktree)),
                 herdr_space("spcrenamed", "login work", str(self.worktree)),
                 herdr_space("spcremote", self.label, str(self.worktree), machine="vps"),

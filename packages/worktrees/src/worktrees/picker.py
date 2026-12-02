@@ -32,13 +32,14 @@ def pick_worktree(
     *,
     command: str,
 ) -> Worktree | None:
-    """Ask in fzf which worktree COMMAND, such as open, should act on; return None when the user picks none.
+    """Ask in fzf which worktree COMMAND, such as open, should act on.
 
-    Every worktree in INVENTORY is offered, including ones COMMAND would
-    refuse, so picking one shows why rather than leaving it missing from the
-    list. The worktree CWD is in, if any, is listed first, where fzf's cursor
-    starts, so Enter picks it; the rest follow by label. When CWD is in a
-    repository not in REGISTERED, stderr says so.
+    Returns None when the user picks none. Every worktree in INVENTORY is
+    offered, including ones COMMAND would refuse, so picking one shows why
+    rather than leaving it missing from the list. The worktree CWD is in, if
+    any, is listed first, where fzf's cursor starts, so Enter picks it; the
+    rest follow by label. When CWD is in a repository not in REGISTERED, stderr
+    says so.
 
     fzf is $WORKTREES_FZF_PATH, else fzf on PATH. Raises
     PickerUnavailableError when fzf cannot be started, and WorktreeError when

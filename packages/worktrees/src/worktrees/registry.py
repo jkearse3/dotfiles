@@ -1,4 +1,4 @@
-"""The registry: the jj repositories whose worktrees worktrees manages, each under a name.
+"""The registry: the jj repositories whose worktrees worktrees manages, by name.
 
 The registry is the JSON file ``$XDG_CONFIG_HOME/worktrees/repositories.json``,
 ``~/.config`` standing in for an unset or relative ``$XDG_CONFIG_HOME``::
@@ -57,7 +57,10 @@ class RegistryError(WorktreeError):
 
 
 class OldRegistryError(WorktreeError):
-    """Only the old plain registry exists, so commands other than repo migrate refuse until it is converted."""
+    """Only the old plain registry exists, so commands other than repo migrate refuse.
+
+    They refuse until it is converted.
+    """
 
     def __init__(self) -> None:
         super().__init__(
@@ -94,16 +97,18 @@ def registered_repositories() -> list[Repository]:
 
 
 class RegistryEdit:
-    """The registry's content, loaded under its lock, for ``editing_registry`` to write back once changed.
+    """The registry's content, loaded under its lock.
 
-    Each change keeps the registry's rules, raising RegistryError rather than
-    breaking one, so callers check them first to give their own messages.
+    It is for ``editing_registry`` to write back once changed. Each change
+    keeps the registry's rules, raising RegistryError rather than breaking one,
+    so callers check them first to give their own messages.
     """
 
     def __init__(
         self, document: dict[str, object], repositories: list[Repository]
     ) -> None:
-        # The whole JSON document, unknown keys and fields included, as it is to be written back.
+        # The whole JSON document, unknown keys and fields included, as it is
+        # to be written back.
         self.document: dict[str, object] = document
         self._repositories: list[Repository] = repositories
         self.is_changed: bool = False
@@ -114,7 +119,10 @@ class RegistryEdit:
         return list(self._repositories)
 
     def add(self, name: str, checkout: Path) -> Repository:
-        """Register the main checkout CHECKOUT under NAME, after every other entry, and return it."""
+        """Register the main checkout CHECKOUT under NAME, and return it.
+
+        The entry comes after every other entry.
+        """
         if not follows_name_rule(name):
             raise RegistryError(
                 f"repository name {name!r} must be one path component that does not start with -"
@@ -131,7 +139,10 @@ class RegistryEdit:
         return added
 
     def move(self, name: str, checkout: Path) -> Repository:
-        """Point registered repository NAME at the main checkout CHECKOUT, keeping its position and other fields."""
+        """Point registered repository NAME at the main checkout CHECKOUT.
+
+        The entry keeps its position and other fields.
+        """
         self._check_folder_unregistered(checkout, except_name=name)
         entry = cast(dict[str, object], self._entries()[name])
         entry["path"] = display_path(checkout)
@@ -144,7 +155,10 @@ class RegistryEdit:
         return moved
 
     def rename(self, name: str, new_name: str) -> Repository:
-        """Register repository NAME as NEW_NAME instead, keeping its position, path, and other fields, and return it."""
+        """Register repository NAME as NEW_NAME instead, and return it.
+
+        The entry keeps its position, path, and other fields.
+        """
         if not follows_name_rule(new_name):
             raise RegistryError(
                 f"repository name {new_name!r} must be one path component that does not start with -"
@@ -186,7 +200,10 @@ class RegistryEdit:
         self.is_changed = True
 
     def _entries(self) -> dict[str, object]:
-        """The document's ``repositories`` object, added after its other keys when it had none."""
+        """The document's ``repositories`` object.
+
+        It is added after the document's other keys when the document had none.
+        """
         return cast(dict[str, object], self.document.setdefault("repositories", {}))
 
     def _check_folder_unregistered(
@@ -203,14 +220,14 @@ class RegistryEdit:
 
 @contextmanager
 def editing_registry() -> Generator[RegistryEdit]:
-    """Load the registry under an exclusive lock, yield it for changes, and write it back when changed.
+    """Load the registry under an exclusive lock and yield it for changes.
 
-    The lock, a sidecar file beside the registry's resolved file, is held
-    until the block ends, so two commands editing at once cannot lose each
-    other's change. A block that raises writes nothing. The registry is
-    created when missing. Raises OldRegistryError and RegistryError as
-    ``registered_repositories`` does, and RegistryError when it cannot be
-    written.
+    It is written back when changed. The lock, a sidecar file beside the
+    registry's resolved file, is held until the block ends, so two commands
+    editing at once cannot lose each other's change. A block that raises writes
+    nothing. The registry is created when missing. Raises OldRegistryError and
+    RegistryError as ``registered_repositories`` does, and RegistryError when
+    it cannot be written.
     """
     with _registry_lock():
         loaded = _load()
@@ -221,10 +238,11 @@ def editing_registry() -> Generator[RegistryEdit]:
 
 
 def write_converted_registry(repositories: Sequence[Repository]) -> None:
-    """Create the registry holding REPOSITORIES, in order, converted from the old plain registry.
+    """Create the registry holding REPOSITORIES, in order.
 
-    Raises RegistryError, writing nothing, when the registry exists by the
-    time its lock is held, or cannot be written.
+    REPOSITORIES are those converted from the old plain registry. Raises
+    RegistryError, writing nothing, when the registry exists by the time its
+    lock is held, or cannot be written.
     """
     with _registry_lock():
         if registry_path().exists():
@@ -239,12 +257,13 @@ def write_converted_registry(repositories: Sequence[Repository]) -> None:
 
 
 def read_old_registry() -> list[Path]:
-    """Return every main checkout in the old plain registry, as commands once read it, or [] when it is missing.
+    """Return every main checkout in the old plain registry, or [] when it is missing.
 
-    Each line holds one path, with a leading ``~`` for the home directory;
-    blank lines and lines starting with ``#`` are skipped. Paths are returned
-    with ``~`` expanded, in file order, each folder once with its first
-    spelling. Raises RegistryError when the file cannot be read.
+    The registry is read as commands once read it. Each line holds one path,
+    with a leading ``~`` for the home directory; blank lines and lines starting
+    with ``#`` are skipped. Paths are returned with ``~`` expanded, in file
+    order, each folder once with its first spelling. Raises RegistryError when
+    the file cannot be read.
     """
     try:
         lines = old_registry_path().read_text().splitlines()
@@ -275,7 +294,10 @@ class _Loaded:
 
 
 def _load() -> _Loaded:
-    """Read and check the registry; a missing one registers nothing unless the old plain registry exists."""
+    """Read and check the registry.
+
+    A missing one registers nothing unless the old plain registry exists.
+    """
     path = registry_path()
     try:
         text = path.read_text()
@@ -341,7 +363,10 @@ def _parse(text: str) -> _Loaded:
 
 
 def _object_without_repeated_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """Build a JSON object from PAIRS, refusing a key that appears twice, which json would otherwise let the last win."""
+    """Build a JSON object from PAIRS, refusing a key that appears twice.
+
+    Otherwise json would let the last of them win.
+    """
     document: dict[str, object] = {}
     for key, value in pairs:
         if key in document:
@@ -352,8 +377,12 @@ def _object_without_repeated_keys(pairs: list[tuple[str, object]]) -> dict[str, 
 
 @contextmanager
 def _registry_lock() -> Generator[None]:
-    """Hold an exclusive lock on the sidecar lock file beside the registry's resolved file."""
-    # The registry may be a symlink, such as one a home manager placed, so the lock sits beside the file it points to.
+    """Hold an exclusive lock on the registry's sidecar lock file.
+
+    The lock file sits beside the registry's resolved file.
+    """
+    # The registry may be a symlink, such as one a home manager placed, so the
+    # lock sits beside the file it points to.
     resolved = Path(os.path.realpath(registry_path()))
     lock_path = resolved.with_name(f"{resolved.name}.lock")
     try:
@@ -371,8 +400,12 @@ def _registry_lock() -> Generator[None]:
 
 
 def _write_document(document: dict[str, object]) -> None:
-    """Replace the registry with DOCUMENT at once, so a failure never leaves it half written."""
-    # The registry may be a symlink, such as one a home manager placed, so the file it points to is replaced.
+    """Replace the registry with DOCUMENT at once.
+
+    A failure never leaves it half written.
+    """
+    # The registry may be a symlink, such as one a home manager placed, so the
+    # file it points to is replaced.
     path = Path(os.path.realpath(registry_path()))
     temporary: Path | None = None
     try:

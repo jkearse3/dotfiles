@@ -1,4 +1,7 @@
-"""Finding the registered repositories' worktrees and laying them out as list shows them."""
+"""Finding the registered repositories' worktrees and laying them out.
+
+They are laid out as list shows them.
+"""
 
 from __future__ import annotations
 
@@ -31,7 +34,10 @@ from worktrees.worktree import (
 
 
 def registered_inventory(registered: Sequence[Repository]) -> Inventory:
-    """Return the worktrees of the REGISTERED repositories, warning on stderr about each that cannot be read."""
+    """Return the worktrees of the REGISTERED repositories.
+
+    Each repository that cannot be read is warned about on stderr.
+    """
     inventory = discover_worktrees(registered)
     for unreadable in inventory.unreadable:
         print(unreadable_warning(unreadable), file=sys.stderr)
@@ -39,7 +45,10 @@ def registered_inventory(registered: Sequence[Repository]) -> Inventory:
 
 
 def unreadable_warning(unreadable: UnreadableRepository) -> str:
-    """Say that UNREADABLE's repository is skipped, and why, with the command that unregisters it."""
+    """Say that UNREADABLE's repository is skipped, and why.
+
+    The message gives the command that unregisters it.
+    """
     repository = unreadable.repository
     return (
         f"{PROGRAM}: warning: skipping registered repository {display_path(repository.checkout)}: "
@@ -48,7 +57,10 @@ def unreadable_warning(unreadable: UnreadableRepository) -> str:
 
 
 def note_if_unregistered(cwd: Path, registered: Sequence[Repository]) -> None:
-    """Say on stderr when CWD is in a repository that is not registered, whose worktrees are then missing from a listing."""
+    """Say on stderr when CWD is in a repository that is not registered.
+
+    That repository's worktrees are then missing from a listing.
+    """
     try:
         checkout = main_checkout(cwd)
     except WorktreeError:
@@ -58,13 +70,14 @@ def note_if_unregistered(cwd: Path, registered: Sequence[Repository]) -> None:
 
 
 def worktree_references(cwd: Path, registered: Sequence[Repository]) -> list[str]:
-    """Return every WORKTREE argument open, rename, reset, close, and remove accept, for shell completion.
+    """Return every WORKTREE argument the commands accept, for shell completion.
 
-    Inside a REGISTERED repository, the bare NAMEs of its worktrees come
-    first; every registered repository's worktree's ``REPO/NAME`` follows.
-    Each repository costs one jj call, and the current directory one more; no
-    worktree's state is read and the app is not asked, so this stays fast
-    enough to run on every completion request.
+    The commands are open, rename, reset, close, and remove. Inside a
+    REGISTERED repository, the bare NAMEs of its worktrees come first; every
+    registered repository's worktree's ``REPO/NAME`` follows. Each repository
+    costs one jj call, and the current directory one more; no worktree's state
+    is read and the app is not asked, so this stays fast enough to run on every
+    completion request.
     """
     worktrees = registered_inventory(registered).worktrees
     try:

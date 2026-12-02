@@ -29,14 +29,15 @@ def new_worktree(
     drivers: Sequence[SurfaceDriver],
     registered: Sequence[Repository],
 ) -> Worktree:
-    """Create worktree NAME of the repository CWD is in, on BASE, as create_worktree does.
+    """Create worktree NAME of the repository CWD is in, on BASE.
 
-    A repository not in REGISTERED is registered first under its folder name,
-    by register_repository's rules, saying so on stderr, so the new worktree
-    is managed. Raises WorktreeError, before registering or creating anything,
-    when CWD is outside a jj repository or the worktree's label, under the
-    name its repository is registered under, is longer than one of DRIVERS'
-    apps accepts; when registering refuses, creating nothing; and when
+    The worktree is created as create_worktree does. A repository not in
+    REGISTERED is registered first under its folder name, by
+    register_repository's rules, saying so on stderr, so the new worktree is
+    managed. Raises WorktreeError, before registering or creating anything,
+    when CWD is outside a jj repository or the worktree's label, under the name
+    its repository is registered under, is longer than one of DRIVERS' apps
+    accepts; when registering refuses, creating nothing; and when
     create_worktree refuses.
     """
     check_worktree_name(name)
@@ -49,7 +50,8 @@ def new_worktree(
     repository = registered_repository_at(checkout, registered)
 
     if repository is None:
-        # new takes no --name, so a refusal's repo add command is followed by this new again.
+        # new takes no --name, so a refusal's repo add command is followed by
+        # this new again.
         def suggested_add(repository_name: str) -> str:
             return f"worktrees repo add --name {repository_name}; then run: worktrees new {shlex.quote(name)}"
 

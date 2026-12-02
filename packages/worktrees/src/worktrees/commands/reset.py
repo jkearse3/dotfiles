@@ -7,12 +7,13 @@ from worktrees.worktree import TRUNK, Worktree, read_status, start_on_trunk
 
 
 def reset_worktree(worktree: Worktree, *, dry_run: bool) -> None:
-    """Move WORKTREE's working copy to a new empty change on trunk(), refusing while the worktree has unsaved work.
+    """Move WORKTREE's working copy to a new empty change on trunk().
 
-    Unsaved work is any revision between trunk() and the working copy that no
-    bookmark keeps, other than an empty, undescribed working copy; uncommitted
-    edits count, since reading the worktree snapshots them. Bookmarked revisions
-    stay in the repository. The worktree's surface is left alone.
+    It refuses while the worktree has unsaved work. Unsaved work is any
+    revision between trunk() and the working copy that no bookmark keeps, other
+    than an empty, undescribed working copy; uncommitted edits count, since
+    reading the worktree snapshots them. Bookmarked revisions stay in the
+    repository. The worktree's surface is left alone.
     """
     unsaved = read_status(worktree).unsaved
     if len(unsaved) > 0:
