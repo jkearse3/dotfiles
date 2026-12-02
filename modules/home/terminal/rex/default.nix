@@ -126,14 +126,46 @@ in
     # The size the Herdr app (../herdr-app/settings.json) and Ghostty (its
     # macOS default) use.
     "Workspace.terminalFontPointSize" = 13;
-    # The tab sidebar on the left of the window, as set on this machine.
-    # init.lua cannot set it and Rex offers no app action for it, so it is
-    # written as an app preference like the settings above.
-    "Workspace.sidebarPosition" = "left";
+    "Workspace.terminalFontSmoothing" = false;
     # Off, so intentionally faint text stays faint.
     "Workspace.terminalImproveTextContrast" = false;
+
+    # Sessions and tabs in a horizontal bar along the top of the window
+    # rather than in the sidebar.
+    "Workspace.tabStyle" = "horizontal";
+    "Workspace.tabBarEdge" = "top";
+    # The sidebar, when shown, sits on the left. init.lua cannot set it and
+    # Rex offers no app action for it, so it is written as an app preference
+    # like the settings above.
+    "Workspace.sidebarPosition" = "left";
+    "Workspace.tabIconTintMode" = "off";
+
+    # A faint edge on the active pane, with inactive panes faded in both
+    # surface and content.
+    "Workspace.showsActivePaneBorder" = true;
+    "Workspace.activePaneBorderOpacity" = 0.2;
+    "Workspace.inactivePaneFadeMode" = "both";
+    "Workspace.usesStandardInactiveWindowPaneStyles" = true;
+
+    # The light-mode counterpart to Tokyo Night, which the theme activation
+    # above sets as the dark theme.
+    "Workspace.interfaceStyle" = "useTheme";
+    "Workspace.lightThemeID" = "merino-light";
+
+    # Off (Settings > Integrations > Agent Behavior > Let agents name
+    # sessions), so agents keep the session names given by hand instead of
+    # relabeling them after their task.
+    "rex.agents.names-sessions" = false;
     # Remote Control (Settings > Server > Client Info) lets the `rex` CLI and
     # agents perform app actions, which the theme activation above uses.
     "rex.client.remoteControl" = true;
+    # Off: remote devices reach Rex over SSH through the machine's own
+    # Tailscale instead (docs/ssh.md, Remote Use).
+    "rex.server.tailnet-enabled" = false;
+
+    # Install Rex updates without asking (Settings > General > App Version);
+    # Rex checks for them either way. The CLI path above relies on Rex
+    # staying current.
+    SUAutomaticallyUpdate = true;
   };
 }
