@@ -1094,3 +1094,109 @@ test("a call older than the rows read first gets its gap when the message before
   await oldA.redraw();
   expect(await gapNow(oldA)).toBe(1);
 });
+
+// A summary of the model's thinking, drawn as a reply's text under the id of
+// the history row that stores the thinking, a row without text.
+const SUMMARY = {
+  plugin: "tool-fold",
+  component: "AssistantMessage",
+  requestId: "row-1",
+  surface: "terminal",
+  props: {
+    text: "Checking which plugins add the flag.",
+    isFirstOfReply: true,
+    isSummary: true,
+  },
+} as const;
+
+test("the first call after a summary of the model's thinking gets a gap, even one drawn first", async ($, on) => {
+  const invalidated: string[] = [];
+  on("ui.invalidate", (_, e, next) => {
+    invalidated.push(e.event);
+
+    return next(e);
+  });
+  const afterReads: string[] = [];
+  history(
+    on,
+    [
+      { role: "user", text: "go" },
+      { role: "assistant", calls: ["think-a"] },
+      { role: "user", results: ["think-a"] },
+      // Thinking drawn as a summary, then thinking the terminal hides.
+      { role: "assistant" },
+      { role: "assistant", calls: ["think-b"] },
+      { role: "user", results: ["think-b"] },
+      { role: "assistant" },
+      { role: "assistant", calls: ["think-c"] },
+    ],
+    { afterReads },
+  );
+
+  // A resumed session draws its calls before its messages.
+  const thinkB = await $.ui.mount({
+    ...ROW,
+    requestId: "think-b",
+    props: { ...ROW.props, tool_use_id: "think-b" },
+  });
+  expect(await gapNow(thinkB)).toBe(0);
+
+  // A reply's own text is in the history already and changes nothing.
+  await $.ui.mount({
+    ...SUMMARY,
+    requestId: "row-0",
+    props: { ...SUMMARY.props, isSummary: undefined },
+  });
+  expect(invalidated).toEqual([]);
+
+  const summary = await $.ui.mount({ ...SUMMARY, requestId: "row-3" });
+  expect(invalidated).toEqual(["ui.render"]);
+  expect(await gapNow(thinkB)).toBe(1);
+
+  await summary.redraw();
+  expect(invalidated).toEqual(["ui.render"]);
+  expect(afterReads).not.toContain("row-3");
+  expect(await gapOf($, "think-a")).toBe(1);
+  expect(await gapOf($, "think-c")).toBe(0);
+});
+
+test("a summary nothing has followed yet gives the next call a gap", async ($, on) => {
+  const rows = history(on, [
+    { role: "user", text: "go" },
+    { role: "assistant", calls: ["live-a"] },
+    { role: "user", results: ["live-a"] },
+    { role: "assistant" },
+  ]);
+  const live = { output: undefined, isRunning: true, isErrored: false };
+
+  expect(await gapOf($, "live-b", live)).toBe(0);
+
+  await $.ui.mount({ ...SUMMARY, requestId: "row-3" });
+
+  expect(await gapOf($, "live-b", live)).toBe(1);
+
+  rows.push({ role: "assistant", calls: ["live-b"] });
+
+  expect(await gapOf($, "live-b")).toBe(1);
+  expect(await gapOf($, "live-c", live)).toBe(0);
+});
+
+test("a summary followed by text leaves the text to start the run", async ($, on) => {
+  const invalidated: string[] = [];
+  on("ui.invalidate", (_, e, next) => {
+    invalidated.push(e.event);
+
+    return next(e);
+  });
+  history(on, [
+    { role: "user", text: "go" },
+    { role: "assistant" },
+    { role: "assistant", text: "Reading one file." },
+    { role: "assistant", calls: ["text-a"] },
+  ]);
+
+  await $.ui.mount({ ...SUMMARY, requestId: "row-1" });
+
+  expect(invalidated).toEqual([]);
+  expect(await gapOf($, "text-a")).toBe(1);
+});

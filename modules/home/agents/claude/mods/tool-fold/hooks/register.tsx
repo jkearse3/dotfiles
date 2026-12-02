@@ -220,6 +220,22 @@ export const register: Register = (on) => {
 
     return next(e);
   });
+
+  // A summary of the model's thinking is drawn as a reply's text (a bullet, a
+  // faint ` · summary` after it), so it ends a run of calls as text does. The
+  // history holds it as a row without text, like the thinking the terminal
+  // hides, so only its drawing tells the two apart (see `endRunAt`).
+  on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
+    if (
+      e.surface === "terminal" &&
+      e.props.isSummary &&
+      !(await read($, isOff))
+    ) {
+      await endRunAt($, e.requestId);
+    }
+
+    return next(e);
+  });
 };
 
 // How a folded tool line reports the way its call ended: its mark, the theme
@@ -230,12 +246,12 @@ type Outcome = { mark: string; color: ThemeKey; note?: string };
 // Which calls start a run: the first call after a message drawn as the
 // person's (a prompt, any other user message with text, or a delivered message
 // such as a subagent's report, a task notification or another session's
-// message) or after text in a reply. Read from the main conversation's
-// history, which a resumed session already holds when its rows are first
-// drawn. The first read takes its newest 4096 rows, so an older call starts a
-// run only as the first call after a message drawn as the person's (see
-// `endRunAt`). Kept in the module, so a reload or a new process works it out
-// again from the history.
+// message), after text in a reply, or after a summary of the model's thinking.
+// Read from the main conversation's history, which a resumed session already
+// holds when its rows are first drawn. The first read takes its newest 4096
+// rows, so an older call starts a run only as the first call after a message
+// drawn as the person's or a summary (see `endRunAt`). Kept in the module, so
+// a reload or a new process works it out again from the history.
 const runs = {
   // The newest row read so far; reads after it return only what is new.
   anchor: undefined as string | undefined,
@@ -244,8 +260,15 @@ const runs = {
   isAfterText: false,
   // Per tool_use_id, whether the call starts a run, as the history decided it.
   starts: new Map<string, boolean>(),
+  // Rows read with neither text, calls nor results (a summary's among them)
+  // that nothing but more such rows has followed yet.
+  bare: [] as string[],
+  // Per such row followed by a call, that call: the one it starts a run of if
+  // the row is drawn as a message (see `endRunAt`).
+  callAfter: new Map<string, string>(),
   // The messages whose place among the runs is settled, by the requestId of
-  // their UserMessage row: a history row's uuid, or a delivered message's.
+  // their UserMessage or summary row: a history row's uuid, or a delivered
+  // message's.
   endedAt: new Set<string>(),
 };
 
@@ -300,15 +323,16 @@ async function decideRunStart(
   return runs.isAfterText;
 }
 
-// Settles where the UserMessage row `requestId` ends a run. A message among
-// the history rows read, such as a recent prompt, already ended its run there,
-// so a resumed session does not read the rest of its history once per prompt.
-// Any other row, such as a delivered message stored as an attachment (a
-// subagent's report is), which the history leaves out, or a message older than
-// the newest 4096 rows, anchors a read of the rows after it: the first call
-// after it starts a run, and while nothing has followed it, the next call
-// does. A resumed session draws its calls before its messages, so a call
-// already drawn without its gap is drawn again.
+// Settles where the message row `requestId` (a UserMessage, or an
+// AssistantMessage summary) ends a run. A text row among the history rows read,
+// such as a recent prompt, already ended its run there, and a row read without
+// text names the call after it, so a resumed session does not read the rest of
+// its history once per message. Any other row, such as a delivered message
+// stored as an attachment (a subagent's report is), which the history leaves
+// out, or a message older than the newest 4096 rows, anchors a read of the rows
+// after it. Either way the first call after it starts a run, and while nothing
+// has followed it, the next call does. A resumed session draws its calls before
+// its messages, so a call already drawn without its gap is drawn again.
 function endRunAt($: EngineInterface, requestId: string): Promise<void> {
   if (runs.endedAt.has(requestId)) {
     return Promise.resolve();
@@ -328,6 +352,20 @@ async function placeRunEnd(
   await readNewRows($);
 
   if (runs.endedAt.has(requestId)) {
+    return;
+  }
+
+  const call = runs.callAfter.get(requestId);
+
+  if (call !== undefined) {
+    runs.endedAt.add(requestId);
+    startRunAt($, call);
+    return;
+  }
+
+  if (runs.bare.includes(requestId)) {
+    runs.endedAt.add(requestId);
+    runs.isAfterText = true;
     return;
   }
 
@@ -355,11 +393,16 @@ async function placeRunEnd(
     return;
   }
 
-  const wasStart = runs.starts.get(first.tool_use_id);
-  runs.starts.set(first.tool_use_id, true);
+  startRunAt($, first.tool_use_id);
+}
 
-  // A call drawn before this was drawn without its gap, whether the history
-  // decided it or never held it.
+// Makes the call `id` start a run. A call drawn before this was drawn without
+// its gap, whether the history decided it or never held it, so it is drawn
+// again.
+function startRunAt($: EngineInterface, id: string): void {
+  const wasStart = runs.starts.get(id);
+  runs.starts.set(id, true);
+
   if (wasStart !== true) {
     $.ui.invalidate("ui.render");
   }
@@ -378,6 +421,7 @@ async function readNewRows($: EngineInterface): Promise<void> {
     if ("deny" in rows) {
       runs.anchor = undefined;
       runs.isAfterText = false;
+      runs.bare = [];
       rows = await $.session.messages({ last: 4096 });
 
       if ("deny" in rows) {
@@ -386,13 +430,34 @@ async function readNewRows($: EngineInterface): Promise<void> {
     }
 
     for (const row of rows) {
-      // A message's own row settles where it ends a run (see `endRunAt`).
+      // A message's own row settles where it ends a run (see `endRunAt`), and
+      // so does text after a row without it: the text starts the run.
       if (isTextRow(row)) {
         runs.isAfterText = true;
 
-        if (row.uuid !== undefined) {
-          runs.endedAt.add(row.uuid);
+        for (const uuid of [...runs.bare, row.uuid]) {
+          if (uuid !== undefined) {
+            runs.endedAt.add(uuid);
+          }
         }
+
+        runs.bare = [];
+      } else if (
+        row.toolUses.length === 0 &&
+        !row.toolResults?.length &&
+        row.uuid !== undefined
+      ) {
+        runs.bare.push(row.uuid);
+      }
+
+      const first = row.toolUses[0];
+
+      if (first !== undefined) {
+        for (const uuid of runs.bare) {
+          runs.callAfter.set(uuid, first.tool_use_id);
+        }
+
+        runs.bare = [];
       }
 
       for (const use of row.toolUses) {
