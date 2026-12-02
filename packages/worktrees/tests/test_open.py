@@ -62,7 +62,11 @@ class OpenTests(WorktreesTestCase):
         result = self.run_cli("open", "a1", "--app", "nope")
 
         self.assertEqual(result.returncode, 2)
-        self.assertIn("invalid choice", result.stderr)
+        self.assertEqual(
+            result.stderr,
+            'worktrees: invalid argument "nope" for "--app" flag: choose rex or herdr\n'
+            + "Run 'worktrees open --help' for usage.\n",
+        )
         self.assertEqual(self.rex_calls(), [])
 
     def test_open_recreates_a_closed_session(self) -> None:

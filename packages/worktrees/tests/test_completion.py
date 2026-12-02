@@ -1,8 +1,8 @@
 """The fish and zsh completions, run in real shells against the installed worktrees.
 
-The installed worktrees is the one on PATH. Both scripts are argcomplete's
-generic ones, which run worktrees to complete from its argparse parser, so
-every test checks the same candidates in each shell.
+The installed worktrees is the one on PATH. Both scripts are cobra's, which
+ask worktrees for the candidates, so every test checks the same candidates in
+each shell.
 """
 
 from __future__ import annotations
@@ -132,9 +132,10 @@ class CompletionTests(unittest.TestCase):
     ) -> dict[str, str]:
         """Source the zsh completion and run it on COMMANDLINE as zle would.
 
-        The run prints what the completion hands _describe. _describe receives
-        VALUE:DESCRIPTION entries whose VALUE is escaped as a shell word, such
-        as trunk\\(\\), with its colons escaped too.
+        The run prints what the completion hands _describe that zsh would
+        match against the typed word, as compadd does: the entries starting
+        with PREFIX. _describe receives VALUE:DESCRIPTION entries whose colons
+        in either part are escaped.
 
         As in zle, BUFFER and CURSOR hold the whole line, while words, CURRENT,
         and PREFIX cover only the command being completed: the words after the
@@ -142,7 +143,14 @@ class CompletionTests(unittest.TestCase):
         """
         script = """
             function compdef { :; }
-            function _describe { print -rl -- ${(P)2}; }
+            function _describe {
+                local entry
+                for entry in ${(P)2}; do
+                    if [[ ${entry[1,${#PREFIX}]} == "$PREFIX" ]]; then
+                        print -r -- $entry
+                    fi
+                done
+            }
             BUFFER=$2
             CURSOR=${#BUFFER}
             words=(${(z)BUFFER})
@@ -158,7 +166,7 @@ class CompletionTests(unittest.TestCase):
             CURRENT=${#words}
             PREFIX=${words[CURRENT]}
             source $1
-            _python_argcomplete
+            _worktrees
         """
         result = subprocess.run(
             [
@@ -180,7 +188,10 @@ class CompletionTests(unittest.TestCase):
         for line in result.stdout.splitlines():
             if line != "":
                 value, description = re.split(r"(?<!\\):", line, maxsplit=1)
-                completions[re.sub(r"\\(.)", r"\1", value)] = description
+                # zsh's _describe drops the backslashes from both parts.
+                completions[re.sub(r"\\(.)", r"\1", value)] = re.sub(
+                    r"\\(.)", r"\1", description
+                )
         return completions
 
     def test_completes_subcommands(self) -> None:
@@ -197,6 +208,7 @@ class CompletionTests(unittest.TestCase):
                         "close",
                         "remove",
                         "repo",
+                        "help",
                     },
                 )
 

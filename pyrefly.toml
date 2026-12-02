@@ -19,7 +19,6 @@ search-path = [
   "packages/herdr-jj-workspaces/src",
   "packages/jjx/src",
   "packages/scratch-sweep",
-  "packages/worktrees/src",
 ]
 
 # A unittest fixture declares its attributes on the class and assigns them in
