@@ -21,7 +21,9 @@ Run every command from the repository root.
   extension checks: Nix via statix/deadnix, tracked `.sh` and `.bash` files via
   shellcheck, Python via Pyrefly (`all` preset) and, over the files `ruff.toml`
   includes, Ruff's default rules plus a limit of 88 columns on docstring and
-  standalone comment lines)
+  standalone comment lines, and the Go module in `packages/worktrees` via
+  golangci-lint, whose `.golangci.yml` adds `exhaustive` and `gochecksumtype` to
+  its standard linters)
 
 Routine commands select the blueprint from
 `$XDG_CONFIG_HOME/dotfiles/blueprint-id`, defaulting the config root to

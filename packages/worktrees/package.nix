@@ -17,6 +17,7 @@ pkgs.buildGoModule {
   src = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
+      ./.golangci.yml
       ./go.mod
       ./go.sum
       ./main.go
