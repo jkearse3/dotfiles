@@ -222,8 +222,14 @@ jj repository, including the ones direnv's `use flake` runs;
 ## Remote Use
 
 Remote work runs on the machine itself, in Rex and herdr sessions reached from
-another computer or a phone: Rex through its own Tailscale pairing, herdr over
-SSH. Commands in those panes use the machine's own keys, so no agent is
+another computer or a phone over SSH through the machine's own Tailscale, at
+`ssh://<user>@<host>.<tailnet>.ts.net` for Rex. Remote Login must be on, and
+each connecting device's public key goes into `~/.ssh/authorized_keys` by hand,
+because this configuration does not manage that file. The Rex iOS app makes its
+key under Settings → Remote Hosts → SSH Key. Rex's own Tailscale pairing is not
+used: the Mac app pairs only through a separate Rex device on the tailnet, and
+cannot keep its server listening on the machine's own tailnet address across
+restarts. Commands in those panes use the machine's own keys, so no agent is
 forwarded. Fetch, push, commit signing, and the snapshot before each Nix command
 use the Secure Enclave key and need neither 1Password approval nor an unlocked
 1Password. The key keeps working across reboots once the user has logged in at
