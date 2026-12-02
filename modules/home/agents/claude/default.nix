@@ -78,6 +78,7 @@ let
     "attribution.commit"
     "attribution.pr"
     "attribution.sessionUrl"
+    "autoCompactWindow"
     "autoMemoryEnabled"
     "disableAgentView"
     "editorMode"

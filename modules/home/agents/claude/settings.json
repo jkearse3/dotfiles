@@ -38,6 +38,7 @@
   "promptSuggestionEnabled": false,
   "tui": "fullscreen",
   "autoMemoryEnabled": false,
+  "autoCompactWindow": 400000,
   "idleCompaction": false,
   "theme": "dark-ansi",
   "outputStyle": "Concise",
