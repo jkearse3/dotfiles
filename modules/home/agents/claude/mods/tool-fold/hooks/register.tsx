@@ -142,7 +142,7 @@ export const register: Register = (on) => {
     // MIN_LABEL_CELLS, then the note. The viewport is the conversation's
     // width; two cells are kept for its gutter.
     const width = (e.viewport?.columns ?? 100) - 2;
-    const lead = cells(`▸ ${outcome.mark} `);
+    const lead = cells(`⏵ ${outcome.mark} `);
     const noteRoom = width - lead - MIN_LABEL_CELLS - 2;
     const note =
       outcome.note && noteRoom >= MIN_NOTE_CELLS
@@ -174,7 +174,7 @@ export const register: Register = (on) => {
           }
         }}
       >
-        <Text>{open ? "▾ " : "▸ "}</Text>
+        <Text>{open ? "⏷ " : "⏵ "}</Text>
         <Text color={outcome.color}>{outcome.mark}</Text>
         <Text>{` ${label}`}</Text>
         <Text>{subject ? ` ${subject}` : ""}</Text>

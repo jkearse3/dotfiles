@@ -406,11 +406,11 @@ test("color codes, tabs and other control characters in a call are dropped from 
 
     if (columns === 100) {
       expect(line).toBe(
-        "▸ ✗ Bash printf bold x y  exit 2: PATHS: 1229 -> 1229",
+        "⏵ ✗ Bash printf bold x y  exit 2: PATHS: 1229 -> 1229",
       );
     } else {
       // Every character left in the line takes one cell.
-      expect(line).toStartWith("▸ ✗ Bash ");
+      expect(line).toStartWith("⏵ ✗ Bash ");
       expect([...(line ?? "")].length).toBeLessThanOrEqual(38);
     }
   }
@@ -599,9 +599,9 @@ test("only Claude Code's own refusals read as rejected or denied", async ($, on)
       },
     });
     const line = (await row.find({ key: `tool-fold-${id}` }))?.text ?? "";
-    const shown = line.startsWith("▸ ✗ ")
+    const shown = line.startsWith("⏵ ✗ ")
       ? "error"
-      : (/^▸ [⊗⊘] .* {2}(rejected|denied|interrupted)$/.exec(line)?.[1] ??
+      : (/^⏵ [⊗⊘] .* {2}(rejected|denied|interrupted)$/.exec(line)?.[1] ??
         line);
 
     expect({ output, shown }).toEqual({ output, shown: reads });
@@ -644,7 +644,7 @@ test("a line fits a narrow conversation, counting wide characters as two cells",
     const line = (await row.find({ key: `tool-fold-${id}` }))?.text ?? "";
 
     expect(cells(line)).toBeLessThanOrEqual(38);
-    expect(line).toMatch(/^▸ [✓✗] Bash /);
+    expect(line).toMatch(/^⏵ [✓✗] Bash /);
 
     if (isErrored) {
       expect(line).toMatch(/exit 2: /);
@@ -706,7 +706,7 @@ test("a line fits a narrow conversation, counting wide characters as two cells",
     const line = (await row.find({ key: `tool-fold-${id}` }))?.text ?? "";
 
     expect({ line, cells: cells(line) <= 38 }).toEqual({ line, cells: true });
-    expect(line).toStartWith(`▸ ${mark} claude-`);
+    expect(line).toStartWith(`⏵ ${mark} claude-`);
 
     if (note) {
       expect(line).toMatch(note);
