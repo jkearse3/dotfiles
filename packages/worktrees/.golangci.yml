@@ -1,0 +1,12 @@
+# The `lint-go` flake check runs golangci-lint with this configuration.
+# `exhaustive` fails a switch over an enum-like constant type that misses a
+# value, and `gochecksumtype` one over a `//sumtype:decl` interface that
+# misses an implementation, so a new state breaks the lint until every
+# switch handles it.
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - exhaustive
+    - gochecksumtype

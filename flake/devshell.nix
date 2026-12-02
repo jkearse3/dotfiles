@@ -25,6 +25,8 @@
           pkgs.git
           pkgs.gnugrep
           pkgs.gnused
+          pkgs.go
+          pkgs.golangci-lint
           pkgs.jq
           pkgs.jujutsu
           pkgs.nodejs

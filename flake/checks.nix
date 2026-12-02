@@ -6,7 +6,8 @@
 # their tests at build time, but the home build does not necessarily build
 # every package, so they are registered here too.
 #
-# A linter run over repository files is defined here with `mkLintCheck`. Any
+# A linter run over repository files is defined here, with `mkLintCheck`
+# unless it needs more than a read-only copy of them, as `lint-go` does. Any
 # other check lives in its own `check.nix` next to its tests and is registered
 # here with `callPackage`, as `flake/packages.nix` registers
 # `packages/*/package.nix`.
@@ -137,6 +138,39 @@ in
             ruff check --no-cache
           '';
         };
+
+        # golangci-lint type-checks the module, so it runs over a writable
+        # copy of the worktrees package's source with the dependencies the
+        # package vendors; the package's `.golangci.yml` selects the linters.
+        lint-go =
+          let
+            inherit (config.packages) worktrees;
+          in
+          pkgs.runCommand "lint-go"
+            {
+              nativeBuildInputs = [
+                pkgs.go
+                pkgs.golangci-lint
+              ];
+            }
+            ''
+              export HOME="$TMPDIR/home"
+              export XDG_CACHE_HOME="$TMPDIR/xdg/cache"
+              export GOCACHE="$TMPDIR/go/cache"
+              export GOPATH="$TMPDIR/go/path"
+              export GOLANGCI_LINT_CACHE="$TMPDIR/golangci-lint"
+              export GOFLAGS=-mod=vendor
+              export GOTOOLCHAIN=local
+
+              cp -r ${worktrees.src} module
+              chmod -R u+w module
+              cp -r ${worktrees.goModules} module/vendor
+              cd module
+              echo "Linting Go..."
+              golangci-lint run ./...
+
+              touch "$out"
+            '';
       };
     in
     {
