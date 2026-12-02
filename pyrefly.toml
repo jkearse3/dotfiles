@@ -30,7 +30,6 @@ search-path = [
   "packages/scratch-sweep/src",
   "packages/token-count/src",
   "packages/worktree-include/src",
-  "packages/worktrees/src",
 ]
 
 # A unittest fixture declares its attributes on the class and assigns them in

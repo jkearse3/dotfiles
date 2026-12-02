@@ -1,5 +1,4 @@
 {
-  argparse-completions,
   fzf,
   herdr-app,
   herdr-core,
@@ -10,37 +9,35 @@
 }:
 let
   inherit (pkgs) lib;
-  # The name, version, and description are pyproject.toml's, so they are
-  # stated once.
-  inherit (lib.importTOML ./pyproject.toml) project;
 in
-pkgs.python3Packages.buildPythonApplication {
-  pname = project.name;
-  inherit (project) version;
-  pyproject = true;
+pkgs.buildGoModule {
+  pname = "worktrees";
+  version = "0.0.0";
 
   src = lib.fileset.toSource {
     root = ./.;
     fileset = lib.fileset.unions [
-      ./pyproject.toml
-      ./src
+      ./go.mod
+      ./go.sum
+      ./main.go
+      ./internal
       ./tests
     ];
   };
 
-  build-system = [ pkgs.python3Packages.setuptools ];
+  vendorHash = "sha256-3Ei1hS9iW134frWdbvHN1rNsN3i1NiX1aydomdxeQUo=";
+
   nativeBuildInputs = [
-    argparse-completions
     pkgs.installShellFiles
     pkgs.makeWrapper
   ];
 
-  # Static scripts generated from worktrees' own parser: Tab runs worktrees
-  # only to list worktree and repository names.
+  # cobra's own scripts, unmodified: on each completion request they run
+  # worktrees __complete with the words of the command being completed.
   postInstall = ''
-    argparse-completions --out completions
     installShellCompletion --cmd worktrees \
-      --fish completions/worktrees.fish --zsh completions/_worktrees
+      --fish <("$out/bin/worktrees" completion fish) \
+      --zsh <("$out/bin/worktrees" completion zsh)
   '';
 
   # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.
@@ -65,36 +62,31 @@ pkgs.python3Packages.buildPythonApplication {
       }"
   '';
 
-  # Python packages run their checks after fixup, so the tests drive the
-  # installed, wrapped worktrees: $WORKTREES_CLI names it, and the completion
-  # tests call it by name from PATH, as an interactive shell would.
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
+  # The Python tests are the acceptance suite: they drive the installed,
+  # wrapped worktrees, which install checks run after fixup to reach.
+  # $WORKTREES_CLI names it, and the completion tests call it by name from
+  # PATH, as an interactive shell would.
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [
     jjx
     jujutsu
     pkgs.fish
     pkgs.git
-    pkgs.python3Packages.unittestCheckHook
+    pkgs.python3
     pkgs.zsh
   ];
-  # From the package root, so the tests import as the `tests` package and
-  # share its `support` module.
-  unittestFlags = [
-    "-s"
-    "tests"
-    "-t"
-    "."
-  ];
-  preCheck = ''
+  installCheckPhase = ''
+    runHook preInstallCheck
     export WORKTREES_CLI="$out/bin/worktrees"
     export PATH="$out/bin:$PATH"
+    # From the package root, so the tests import as the `tests` package and
+    # share its `support` module.
+    python3 -m unittest discover -s tests -t .
+    runHook postInstallCheck
   '';
-  pythonImportsCheck = [ "worktrees" ];
 
   meta = {
-    inherit (project) description;
+    description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions and spaces";
     mainProgram = "worktrees";
   };
 }

@@ -81,7 +81,10 @@ class NewTests(WorktreesTestCase):
         result = self.run_cli("new", "a1", "--app", "rex")
 
         self.assertEqual(result.returncode, 2)
-        self.assertIn("unrecognized arguments: --app", result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "worktrees: unknown flag: --app\nRun 'worktrees new --help' for usage.\n",
+        )
         self.assertFalse(self.worktree.exists())
 
     def test_new_starts_on_the_base_given(self) -> None:

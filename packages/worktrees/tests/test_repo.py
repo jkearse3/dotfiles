@@ -154,6 +154,24 @@ class RepoTests(WorktreesTestCase):
             },
         )
 
+    def test_registry_writes_new_text_as_is_and_keeps_untouched_keys_and_values(
+        self,
+    ) -> None:
+        home_repo = self.init_repository(self.root / "home" / "café")
+        self.write_registry(
+            '{"th\\u00e9": ["Zo\\u00eb", {"by": "Ünal", "n": 1.50e3}], "repositories": {}}'
+        )
+
+        _ = self.run_ok("repo", "add", "--name", "c<a>fe", cwd=home_repo)
+
+        self.assertEqual(
+            self.registry().read_bytes().decode("utf-8"),
+            '{\n  "th\\u00e9": [\n    "Zo\\u00eb",\n    {\n      "by": "Ünal",\n'
+            + '      "n": 1.50e3\n    }\n  ],\n'
+            + '  "repositories": {\n    "c<a>fe": {\n      "path": "~/café"\n'
+            + "    }\n  }\n}\n",
+        )
+
     def test_registry_written_through_a_symlink_keeps_it_and_locks_beside_its_target(
         self,
     ) -> None:
@@ -172,6 +190,49 @@ class RepoTests(WorktreesTestCase):
         )
         self.assertTrue((target.parent / "repositories.json.lock").exists())
         self.assertFalse((self.registry().parent / "repositories.json.lock").exists())
+
+    def dangling_registry_link(self) -> Path:
+        """Make the registry a symlink to a missing file in another folder.
+
+        Returns that file.
+        """
+        target = self.root / "managed" / "repositories.json"
+        target.parent.mkdir()
+        self.registry().parent.mkdir(parents=True)
+        self.registry().symlink_to(target)
+        return target
+
+    def test_registry_written_through_a_dangling_symlink_creates_its_target(
+        self,
+    ) -> None:
+        target = self.dangling_registry_link()
+
+        _ = self.run_ok("repo", "add")
+
+        self.assertTrue(self.registry().is_symlink())
+        self.assertEqual(
+            json.loads(target.read_text()),
+            {"repositories": {"repo": {"path": str(self.repo)}}},
+        )
+        self.assertTrue((target.parent / "repositories.json.lock").exists())
+        self.assertFalse((self.registry().parent / "repositories.json.lock").exists())
+
+    def test_migrate_converts_through_a_dangling_registry_symlink(self) -> None:
+        target = self.dangling_registry_link()
+        _ = self.old_registry().write_text(f"{self.repo}\n")
+
+        migrated = self.run_ok("repo", "migrate")
+        again = self.run_ok("repo", "migrate")
+
+        self.assertEqual(
+            migrated.stdout.splitlines()[0], f"Register {self.repo} as repo"
+        )
+        self.assertTrue(self.registry().is_symlink())
+        self.assertEqual(
+            json.loads(target.read_text()),
+            {"repositories": {"repo": {"path": str(self.repo)}}},
+        )
+        self.assertEqual(again.stdout, "Nothing to migrate\n")
 
     def test_repo_add_waits_for_the_registry_lock_and_keeps_the_entry_added_meanwhile(
         self,
@@ -226,33 +287,56 @@ class RepoTests(WorktreesTestCase):
         cases = [
             (
                 "{",
-                "it is not valid JSON: Expecting property name enclosed in double quotes",
+                "it is not valid JSON: unexpected end of JSON input at line 1, column 1",
             ),
             ("[]", "it must hold a JSON object"),
             ('{"repositories": []}', '"repositories" must be an object'),
             (
                 '{"repositories": {"r": "~/r"}}',
-                "repository 'r' must be an object with a string \"path\"",
+                'repository "r" must be an object with a string "path"',
             ),
             (
                 '{"repositories": {"r": {"path": 1}}}',
-                "repository 'r' must be an object with a string \"path\"",
+                'repository "r" must be an object with a string "path"',
             ),
             (
                 '{"repositories": {"-r": {"path": "~/r"}}}',
-                "repository name '-r' must be one path component",
+                'repository name "-r" must be one path component',
             ),
             (
                 '{"repositories": {"a/b": {"path": "~/r"}}}',
-                "repository name 'a/b' must be one path component",
+                'repository name "a/b" must be one path component',
             ),
             (
                 '{"repositories": {"r": {"path": "~/x"}, "r": {"path": "~/y"}}}',
-                "key 'r' appears more than once",
+                'key "r" appears more than once in one object',
             ),
             (
                 '{"repositories": {"r": {"path": "~/x", "path": "~/y"}}}',
-                "key 'path' appears more than once",
+                'key "path" appears more than once in one object',
+            ),
+            (
+                '{"repositories": {}, "x": [{"k": 1, "k": 2}]}',
+                'key "k" appears more than once in one object',
+            ),
+            (
+                '{"repositories": {"r": {"path": "~/x"}, "r": {"path": "~/y"},}}',
+                "it is not valid JSON: invalid character '}' looking for beginning of "
+                + "object key string at line 1, column 62",
+            ),
+            (
+                '{\n  "repositories": {\n    "r": {"path": "~/r"},\n  }\n}',
+                "it is not valid JSON: invalid character '}' looking for beginning of "
+                + "object key string at line 4, column 3",
+            ),
+            (
+                '{"repositories": {}, "é": [NaN]}',
+                "it is not valid JSON: invalid character 'N' looking for beginning of "
+                + "value at line 1, column 28",
+            ),
+            (
+                '{"repositories": {"a\\u200b\\u0085b": {"path": 1}}}',
+                'repository "a\\u200b\\u0085b" must be an object with a string "path"',
             ),
             (
                 json.dumps(
@@ -263,7 +347,7 @@ class RepoTests(WorktreesTestCase):
                         }
                     }
                 ),
-                f"repositories 'a' and 'b' name the same folder, {self.repo}",
+                f'repositories "a" and "b" name the same folder, {self.repo}',
             ),
         ]
         for text, problem in cases:
@@ -354,7 +438,7 @@ class RepoTests(WorktreesTestCase):
 
                 self.assertEqual(result.returncode, 1, result.stdout)
                 self.assertIn(
-                    f"repository name {name!r} must be one path component that does not start with -",
+                    f'repository name "{name}" must be one path component that does not start with -',
                     result.stderr,
                 )
         self.assertFalse(self.registry().exists())
@@ -545,6 +629,21 @@ class RepoTests(WorktreesTestCase):
         self.assertTrue(self.worktree.exists())
         self.assertEqual(
             json.loads(self.run_ok("list", "--json", cwd=self.root).stdout), []
+        )
+
+    def test_repo_alone_prints_its_help_and_refuses_an_unknown_subcommand(
+        self,
+    ) -> None:
+        alone = self.run_ok("repo")
+        unknown = self.run_cli("repo", "remve")
+
+        self.assertEqual(alone.stdout, self.run_ok("repo", "--help").stdout)
+        self.assertIn("worktrees repo [command]", alone.stdout)
+        self.assertEqual(unknown.returncode, 2)
+        self.assertEqual(
+            unknown.stderr,
+            'worktrees: unknown command "remve"; did you mean remove?\n'
+            + "Run 'worktrees repo --help' for usage.\n",
         )
 
     def test_repo_remove_refuses_a_repository_that_is_not_registered(self) -> None:
@@ -783,7 +882,7 @@ class RepoTests(WorktreesTestCase):
         self.assertIn(
             f"cannot name every repository in {self.old_registry()}:\n"
             + "- ~/r/q/x: q-x already names ~/q/x\n"
-            + "- ~/-dash: '-dash' is not one path component that does not start with -\n"
+            + '- ~/-dash: "-dash" is not one path component that does not start with -\n'
             + f"write {self.registry()} by hand instead",
             result.stderr,
         )
@@ -980,12 +1079,12 @@ class RepoTests(WorktreesTestCase):
             (
                 "NEW with a slash",
                 lambda: self.run_cli("repo", "rename", "repo", "a/b"),
-                "repository name 'a/b' must be one path component that does not start with -",
+                'repository name "a/b" must be one path component that does not start with -',
             ),
             (
                 "NEW starting with -",
                 lambda: self.run_cli("repo", "rename", "repo", "--", "-x"),
-                "repository name '-x' must be one path component that does not start with -",
+                'repository name "-x" must be one path component that does not start with -',
             ),
             (
                 "NEW taken",
@@ -1114,7 +1213,7 @@ class RepoTests(WorktreesTestCase):
                 "herdr-app",
                 "do",
                 "space.rename",
-                json.dumps({"id": space_id, "name": "m/a1"}),
+                json.dumps({"id": space_id, "name": "m/a1"}, separators=(",", ":")),
             ]
         )
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -1134,9 +1233,7 @@ class RepoTests(WorktreesTestCase):
 
     def test_repo_rename_help_describes_relabelling(self) -> None:
         def help_of(*command: str) -> str:
-            return " ".join(
-                self.run_ok(*command, "--help", COLUMNS="1000").stdout.split()
-            )
+            return " ".join(self.run_ok(*command, "--help").stdout.split())
 
         rename = help_of("repo", "rename")
 

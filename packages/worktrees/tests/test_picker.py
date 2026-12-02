@@ -45,7 +45,7 @@ class PickerTests(WorktreesTestCase):
         self.assertEqual(len(self.sessions()), 2)
         self.assertTrue((self.worktree / "edited").exists())
 
-    def test_commands_without_a_worktree_or_fzf_show_their_help(self) -> None:
+    def test_commands_without_a_worktree_or_fzf_point_to_their_help(self) -> None:
         self.new_worktree()
 
         for command in ("open", "reset", "close", "remove"):
@@ -54,7 +54,12 @@ class PickerTests(WorktreesTestCase):
                     command, WORKTREES_FZF_PATH=str(self.root / "missing-fzf")
                 )
                 self.assertEqual(result.returncode, 2)
-                self.assertIn("give a WORKTREE instead", result.stderr)
-                self.assertIn(f"usage: worktrees {command}", result.stderr)
+                self.assertIn("; give a WORKTREE instead\n", result.stderr)
+                self.assertTrue(
+                    result.stderr.endswith(
+                        f"Run 'worktrees {command} --help' for usage.\n"
+                    ),
+                    result.stderr,
+                )
         self.assertEqual(len(self.sessions()), 2)
         self.assertTrue(self.worktree.exists())

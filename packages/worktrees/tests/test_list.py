@@ -51,6 +51,18 @@ class ListTests(WorktreesTestCase):
         self.assertEqual(outside, [self.label])
         self.assertEqual(self.rex_calls(), [])
 
+    def test_list_refuses_json_with_names(self) -> None:
+        for given in (("--names", "--json"), ("--json", "--names")):
+            with self.subTest(given=given):
+                result = self.run_cli("list", *given)
+
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(
+                    result.stderr,
+                    "worktrees: --json and --names cannot be used together\n"
+                    + "Run 'worktrees list --help' for usage.\n",
+                )
+
     def test_list_table_lists_worktrees(self) -> None:
         self.new_worktree()
 

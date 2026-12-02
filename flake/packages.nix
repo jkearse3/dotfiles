@@ -103,7 +103,6 @@
         };
         worktrees = pkgs.callPackage ../packages/worktrees/package.nix {
           inherit
-            argparse-completions
             herdr-app
             herdr-core
             jjx

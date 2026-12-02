@@ -201,7 +201,11 @@ class RenameTests(WorktreesTestCase):
 
         unparsed = self.run_cli("rename", "a1", "-x")
         self.assertEqual(unparsed.returncode, 2)
-        self.assertIn("unrecognized arguments: -x", unparsed.stderr)
+        self.assertEqual(
+            unparsed.stderr,
+            "worktrees: unknown shorthand flag: 'x' in -x\n"
+            + "Run 'worktrees rename --help' for usage.\n",
+        )
 
     def test_rename_checks_the_new_name_in_the_worktrees_own_repository(self) -> None:
         _ = self.run_ok("new", "a1")
@@ -241,7 +245,7 @@ class RenameTests(WorktreesTestCase):
                 "herdr-app",
                 "do",
                 "space.rename",
-                json.dumps({"id": space_id, "name": new_label}),
+                json.dumps({"id": space_id, "name": new_label}, separators=(",", ":")),
             ]
         )
         self.assertIn(f"1 Herdr space kept the label {self.label}", result.stderr)
