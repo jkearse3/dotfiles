@@ -1,95 +1,100 @@
 # Ticket Format
 
-A ticket is the spec rendered for the people who pick up the work: a teammate
-reads what is wrong, why it matters, and what is decided in under a minute, and
-an agent holding only the ticket has every fact it needs to start building.
-Render the ticket from the spec alone. It rearranges and condenses the spec's
-content, and states nothing the spec does not.
+A ticket is the spec rendered for the people who pick up the work. Its visible
+part fits on about one screen: what is wrong, why it matters, the goal, the
+acceptance criteria, and what is out of scope. The goal, the criteria, and the
+out-of-scope list are the contract the work must meet. A collapsed Agent notes
+section at the end carries the rest of the spec as a suggested approach, so a
+builder loses nothing while teammates read only the short part. Render the
+ticket from the spec alone; it states nothing the spec does not.
 
-## Mapping
+## Visible Part
 
-Write the ticket's sections in this order, and leave out any section with
-nothing to say; never write `None` placeholders.
+Write these sections in this order, and leave out any section with nothing to
+say; never write `None` placeholders.
 
 ```markdown
 # <Spec title>
 
 ## Problem
 
-<What goes wrong today, from the spec's Problem.>
+<2–5 sentences: what goes wrong today.>
 
 ## Why it matters
 
-<Who it hurts, what it costs or blocks, and why now, from the spec's Problem.>
+<Who it hurts, what it costs or blocks, and why now.>
 
 ## Solution
 
-<The spec's Goal.>
-
-<One short paragraph on the approach, summarized from the acceptance criteria.>
-
-**Key decisions**
-
-- <Decision>, because <reason>.
+<The spec's Goal.> <2–3 sentences on the approach.>
 
 ## Acceptance criteria
 
 ### <Milestone name>
 
-- [ ] <Criterion headline>
-  - <Detail>
+- [ ] <Outcome a teammate can check without reading the code.>
+  - <Failure outcome, or exact name or shape others depend on, if needed.>
 
 ## Out of scope
 
-- <What must not be built or changed.>
-
-## Implementation notes
-
-- <How the work must be built>, because <reason>.
-- `<locator>`: <what it shows or the pattern to follow>.
-
-## How to verify
-
-- <Check, and what is observed.>
-
-## Context
-
-- <Evidence or link, and what it provides.>
+- <What the work must not build or change.>
 
 ## Open questions
 
-- <Question>. Options: <each, and what it leads to>. Recommended: <option>,
-  because <reason>.
+- <Question>. Options: <each>. Recommended: <option>, because <reason>.
+
+## Related
+
+- <Link and what it provides.>
 ```
 
-- **Problem** and **Why it matters** split the spec's Problem: what goes wrong
-  in the first, who it hurts, what it costs, and why now in the second. When the
-  spec's Problem gives no reason the work matters, leave the section out and say
-  so after the ticket instead of inventing one.
-- **Solution** opens with the Goal. The approach paragraph is the level of
-  detail a reviewer would agree or disagree with, not a step list. Each `Why:`
-  line becomes a Key decision.
-- **Acceptance criteria** keep each criterion's headline as a checklist item and
-  its details, including code blocks, under it. Drop criterion and question IDs,
-  the milestone outline, and the `Delivers:` and `Needs:` lines. Use milestone
-  headings only when there are several.
+- **Problem** and **Why it matters** split the spec's Problem. When it gives no
+  reason the work matters, leave Why it matters out and say so after the ticket
+  instead of inventing one.
+- **Solution** opens with the Goal; the approach sentences name the direction,
+  not steps or decisions.
+- **Acceptance criteria** hold one line per spec criterion, worded as an outcome
+  a teammate could observe. Because the goal and criteria are what binds the
+  work, keep visible, under its line, every fact a different approach could get
+  wrong: behavior users notice, including what each failure case looks like to
+  them, and any exact name or shape other people or code depend on, such as an
+  API field, a configuration key, or a schema. Everything else under a
+  criterion, such as step orders and wording a builder can choose, goes to Agent
+  notes. Drop criterion and question IDs, the milestone outline, and the
+  `Delivers:` and `Needs:` lines, and use milestone headings only when there are
+  several.
 - **Out of scope** holds the Boundaries lines about what must not be built or
-  changed. **Implementation notes** hold the Boundaries lines about how the work
-  must be built, with their `Why:` as the reason, and the code locators from
-  Context.
-- **How to verify** holds every `Verify:` line, from criteria and Boundaries
-  alike, as a plain check that names what it proves.
-- **Context** holds the rest of the spec's Context: the cause, evidence, and
-  links.
-- **Open questions** keep their options and recommendation.
+  changed, as short bullets.
+- **Related** holds the links from Context, with a few words each.
+
+When the visible part cannot fit on about one screen with one line per
+criterion, offer to split the work instead of merging or dropping criteria.
+
+## Agent Notes
+
+After the visible part, put the rest of the spec in one collapsed section titled
+`Agent notes`, using the tracker's own collapsible-section syntax as its tools
+describe it. When the tracker has none, or the ticket is returned as Markdown,
+use a final `## Agent notes` heading after a horizontal rule.
+
+Open the section with this line, then group the content under short labels:
+
+> Suggested approach. Change it if you find a better way, as long as the goal
+> and acceptance criteria hold.
+
+- each criterion's remaining details, under its visible outcome line;
+- each `Why:` line, as the reason behind its choice;
+- each `Verify:` line, as a check that names what it proves;
+- the Boundaries lines about how the work must be built, with their reasons;
+- the code locators, cause, and evidence from Context.
 
 ## Splitting
 
 When the user asks to split the work, each milestone becomes a sub-issue titled
-with its name and holding its criteria with the Key decisions and How to verify
-checks that come from them. Each `Needs:` becomes a blocked-by relation on the
-milestones it names. The parent issue keeps every other part of the ticket,
-since Boundaries and Context hold only what every milestone shares.
+with its name, holding its criteria in the visible part and their notes in its
+Agent notes. Each `Needs:` becomes a blocked-by relation on the milestones it
+names. The parent issue keeps every other part of the ticket, since Boundaries
+and Context hold only what every milestone shares.
 
 ## Rules
 
@@ -98,9 +103,9 @@ since Boundaries and Context hold only what every milestone shares.
 - Put no tracker metadata, such as priority, estimate, labels, or assignee, in
   the body; tracker fields carry those.
 - Convert the Markdown when the tracker needs another format, keeping the
-  checklist as the tracker's checklist.
-- Before publishing or returning the ticket, reread it as its assignee with only
-  the ticket and its links: they must be able to say what is wrong, why it
-  matters, what is decided, what is excluded, and how to know it is done. Fix
-  each gap in the rendering; take a gap in the spec itself back to the user as a
-  spec revision first.
+  acceptance criteria as the tracker's checklist.
+- Before publishing or returning the ticket, reread its visible part as a
+  teammate: they must be able to say what is wrong, why it matters, what the
+  goal is, what is excluded, and how to know it is done. Then check that the
+  ticket holds every fact of the spec. Fix each gap in the rendering; take a gap
+  in the spec itself back to the user as a spec revision first.
