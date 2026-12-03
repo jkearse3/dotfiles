@@ -6,10 +6,11 @@ description: >-
   operator, or another module's author will notice, the decisions behind them,
   what must not change, and how to prove it is done. Grounds the design in the
   current system, hardens it with an adversarial challenge and an isolation
-  pass, and saves it as Markdown under `.agent/specs/`. Use when the user asks
-  to write, draft, or produce a spec, ticket, issue, or story, to spec a change
-  before building it, or to publish a spec to a tracker such as Linear or Jira.
-  Not for exploring a change in conversation or implementation.
+  pass, and saves it as Markdown under `.agent/specs/`; on request, renders it
+  as a readable ticket, published to a tracker when the user asks. Use when the
+  user asks to write, draft, or produce a spec, ticket, issue, or story, to spec
+  a change before building it, or to publish a spec to a tracker such as Linear
+  or Jira. Not for exploring a change in conversation or implementation.
 ---
 
 # Spec
@@ -325,15 +326,17 @@ agreement accepts it with every listed choice. Do not take a next step unasked.
 
 ## Publishing
 
-Publish a spec to a tracker such as Linear or Jira only when the user asks,
-through the tools available for that tracker. The title becomes the issue title,
-and the rest of the spec the description, with each criterion as a checklist
-item; convert the Markdown when the tracker needs another format. Open questions
-mean a blocked label or state. When the user asks to split the work, make each
-milestone a sub-issue, with its `Needs:` as a blocked-by relation on the
-milestones it names, and keep `Problem`, `Goal`, the milestone outline,
-`Boundaries`, and `Context` in the parent. The saved spec stays the source: when
-the spec changes, offer to update the published issues from it.
+Only when the user asks to publish a spec or for a ticket, load
+`references/ticket.md` and render the spec as the ticket it describes: the spec
+is written for its builder, and the ticket for the teammates who read it. When
+the user asks to publish, publish the ticket to a tracker such as Linear or Jira
+through the tools available for that tracker, its title as the issue title and
+the rest as the description, with a blocked label or state while it has Open
+questions. Otherwise, or when no tracker tool is available, return the ticket as
+one Markdown block. When the user asks to split the work, split it as that
+file's Splitting section describes. The saved spec stays the source: when the
+spec changes, offer to render the ticket again and update the published issues
+from it.
 
 ## Boundaries
 
