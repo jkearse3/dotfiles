@@ -32,8 +32,8 @@ say; never write `None` placeholders.
 
 ### <Milestone name>
 
-- [ ] <Outcome a teammate can check without reading the code.>
-  - <Failure outcome, or exact name or shape others depend on, if needed.>
+- [ ] <Outcome the criterion requires, worded for a teammate.>
+  - <Visible name, shape, or failure outcome, if needed.>
 
 ## Out of scope
 
@@ -53,16 +53,17 @@ say; never write `None` placeholders.
   instead of inventing one.
 - **Solution** opens with the Goal; the approach sentences name the direction,
   not steps or decisions.
-- **Acceptance criteria** hold one line per spec criterion, worded as an outcome
-  a teammate could observe. Because the goal and criteria are what binds the
-  work, keep visible, under its line, every fact a different approach could get
-  wrong: behavior users notice, including what each failure case looks like to
-  them, and any exact name or shape other people or code depend on, such as an
-  API field, a configuration key, or a schema. Everything else under a
-  criterion, such as step orders and wording a builder can choose, goes to Agent
-  notes. Drop criterion and question IDs, the milestone outline, and the
-  `Delivers:` and `Needs:` lines, and use milestone headings only when there are
-  several.
+- **Acceptance criteria** hold one line per spec criterion: the outcome it
+  requires, worded so a teammate could check it, without the internal names,
+  source file paths, or steps a builder could choose. Keep the requirement
+  itself even when nobody could notice it without reading the code, such as the
+  language a rewrite must use. Under each line, keep only the facts that are
+  visible as What Goes Where in SKILL.md defines it and that a different
+  approach could get wrong, such as an API field, a configuration key, a path
+  users rely on, or what a failure looks like to a user. Everything else in a
+  criterion goes to Agent notes. Drop criterion and question IDs, the milestone
+  outline, and the `Delivers:` and `Needs:` lines, and use milestone headings
+  only when there are several.
 - **Out of scope** holds the Boundaries lines about what must not be built or
   changed, as short bullets.
 - **Related** holds the links from Context, with a few words each.
@@ -82,7 +83,7 @@ Open the section with this line, then group the content under short labels:
 > Suggested approach. Change it if you find a better way, as long as the goal
 > and acceptance criteria hold.
 
-- each criterion's remaining details, under its visible outcome line;
+- the rest of each criterion, under its visible outcome line;
 - each `Why:` line, as the reason behind its choice;
 - each `Verify:` line, as a check that names what it proves;
 - the Boundaries lines about how the work must be built, with their reasons;
