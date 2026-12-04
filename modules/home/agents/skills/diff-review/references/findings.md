@@ -6,8 +6,12 @@ real-world input, a real failure, or an attacker at a trust boundary, never a
 contrived input. Code that sorts outside input into kinds it acts on will meet a
 kind it has no case for, so dropping that kind, or treating it as one it
 handles, without an error is on a real path; a value of a kind it handles still
-needs a real source that sends it. A finding names who gets hurt, how, and that
-path. The diff need not be perfect.
+needs a real source that sends it. What the target adds for others to use, such
+as a public function, an interface implementation, a command, or a configuration
+key, is on a real path for every input it admits, even before anything uses it,
+unless it refuses them openly; so is anything behind a flag or experimental
+switch a user can turn on. A finding names who gets hurt, how, and that path.
+The diff need not be perfect.
 
 ## Blocker Types
 
