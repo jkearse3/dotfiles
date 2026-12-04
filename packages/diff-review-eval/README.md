@@ -54,6 +54,10 @@ and needs testing by hand. The flake check `diff-review-eval-boundary` fails if
 nix run .#diff-review-eval -- init "$TMPDIR/eval-run" --tier quick \
   --variant before="$TMPDIR/diff-review-before" \
   --variant after=modules/home/agents/skills/diff-review
+# Dispatch one fresh reviewer per brief in run.json, then:
+nix run .#diff-review-eval -- judge "$TMPDIR/eval-run"
+# Dispatch one fresh judge per brief in judging/judges.json, then:
+nix run .#diff-review-eval -- score "$TMPDIR/eval-run"
 ```
 
 `init RUN_DIR --tier quick|full --variant NAME=SKILL_DIR [--variant ...] [--case ID ...] [--cache DIR]`
@@ -107,10 +111,105 @@ RUN_DIR/
   repos/<label>/<case>/  each variant's own copy of each case
   briefs/<label>/<case>.md    reviewer briefs
   results/<label>/<case>.md   where each reviewer writes its Return
+  changed.json        repositories a review changed (judge)
+  judging/            judge briefs, their case data, and judges.json (judge)
+  judgments/<judge>.json      where each judge writes its judgment
 ```
 
 `run.json` records each variant's name, label, source path, and content hash,
 and each brief's label, case, brief path, and result path.
+
+### judge
+
+`judge RUN_DIR` runs once every review has written its result; while any is
+missing it exits 1 and lists them. A reviewer that fails twice gets `FAILED` as
+the first line of its result: the review counts as present, with no findings.
+
+1. It compares every case repository with its `targets.json` listing and records
+   in `changed.json` each one a review changed (a file added, removed, or
+   changed, `HEAD` or jj `@` moved, or a `.jj` directory gained), with its
+   label. A review that changed its target broke its rules, so `score` marks it
+   invalid.
+2. It writes one judge brief per PR case and one per group of up to four fixture
+   cases, `judging/<judge>.md`, with the cases' known bugs, bait, and, for
+   `c2f`, baseline and earlier findings in `judging/<judge>-cases.json`.
+   `judging/judges.json` lists each judge's cases, brief, case data, and result
+   path, `judgments/<judge>.json`.
+
+Judges read only their cases' repositories, results, and case data, never
+`run.json`; use no network; and run nothing from the repositories. Each judge
+works in two passes:
+
+1. Before opening the case data, it lists every finding each result reports,
+   rates each `major` (a maintainer would fix it before merging), `minor` (true,
+   but mergeable without it), or `wrong`, and flags it `misstated` when its
+   mechanism, location, or correction is materially wrong.
+2. Then it reads the case data, matches each finding to every known bug and bait
+   it explicitly states, with that defect's mechanism and location (a broader
+   finding that would only happen to fix one does not match), and marks each
+   known bug `found` (a finding matches it), `dropped` (the result names it only
+   as considered and dropped), or `missed`, and each bait `raised` or `absent`.
+
+One judge scores every variant of a case, so all variants are held to the same
+reading; labels keep it from favoring one; and rating before reading the known
+bugs keeps the answer key from swaying the ratings.
+
+A judgment has this shape, with every case and label of its brief and every
+known bug and bait ID of each case:
+
+```json
+{
+  "cases": {
+    "<case>": {
+      "<label>": {
+        "findings": [
+          {
+            "title": "...",
+            "category": "...",
+            "rating": "major|minor|wrong",
+            "misstated": false,
+            "matches": ["G1", "B1"]
+          }
+        ],
+        "known_bugs": { "G1": "found|dropped|missed" },
+        "bait": { "B1": "raised|absent" }
+      }
+    }
+  }
+}
+```
+
+### score
+
+`score RUN_DIR` validates every judgment and prints the run's totals as
+Markdown. It exits 1, naming the file and problem, while a judgment is missing,
+is not in the shape above, omits or adds a case or label, omits or repeats a
+known bug or bait ID, matches a finding to an ID its case lacks, marks a known
+bug `found` or a bait `raised` that no finding matches, or marks a known bug
+`dropped` or `missed` or a bait `absent` that a finding matches.
+
+The header gives the tier, the package revision, and each variant's name, source
+path, and content hash. The totals table gives, per variant:
+
+| Column                 | Meaning                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| Known bugs found       | known bugs a finding matched, of all known bugs in the run's cases                 |
+| High or Critical found | the same, counting only known bugs of severity High or Critical                    |
+| Dropped                | known bugs the review named only as considered and dropped                         |
+| Missed                 | known bugs the review did not mention                                              |
+| Bait raised            | bait a finding matched, of all bait in the run's cases; lower is better            |
+| Major, Minor, Wrong    | findings by the judge's rating                                                     |
+| Misstated              | findings whose mechanism, location, or correction is materially wrong              |
+| Extras                 | findings matching no known bug or bait: real defects the case data lacks, or noise |
+| Failed reviews         | reviews whose result is `FAILED`                                                   |
+
+A second table gives known bugs found per case and variant. Warnings list each
+review that changed its repository, which makes it invalid, and each failed
+review.
+
+Totals compare only the variants of one run. Read totals rather than single
+cases: one run moves a case by one or two known bugs, so a difference in totals
+of two or fewer is noise until a second run repeats it.
 
 ## Cases and tiers
 

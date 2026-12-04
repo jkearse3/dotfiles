@@ -26,7 +26,8 @@ class InitRunTest(RunTestCase):
         self.assertEqual(record["revision"], "test-revision")
         labels = {variant["name"]: variant["label"] for variant in record["variants"]}
         self.assertEqual(set(labels), {"zulu-one", "zulu-two"})
-        self.assertEqual(len(record["briefs"]), 8)
+        # 8 cases for each of 2 variants.
+        self.assertEqual(len(record["briefs"]), 16)
         for brief in record["briefs"]:
             text = Path(brief["brief_path"]).read_text()
             reviewer = (
@@ -142,15 +143,11 @@ class InitRunTest(RunTestCase):
     def test_lists_every_repository(self) -> None:
         run_dir = self.init_run()
         targets = json.loads((run_dir / "targets.json").read_text())
-        self.assertEqual(len(targets), 8)
+        self.assertEqual(len(targets), 16)
         for key, listing in targets.items():
-            self.assertIn(
-                "README.md" if not key.endswith("project-1") else "a.txt",
-                listing["files"],
-            )
-            self.assertEqual(
-                listing["jj_working_copy"] is None, key.endswith("project-1")
-            )
+            is_pr = "/project-" in key
+            self.assertIn("a.txt" if is_pr else "README.md", listing["files"])
+            self.assertEqual(listing["jj_working_copy"] is None, is_pr)
 
     def test_takes_a_relative_cache_from_the_current_directory(self) -> None:
         self.cache = Path("relative-cache")

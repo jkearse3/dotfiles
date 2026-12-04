@@ -15,6 +15,12 @@ from diff_review_eval.commands.init import (
     init_run,
     parse_variant,
 )
+from diff_review_eval.commands.judge import (
+    FAILED_MARKER,
+    MissingResultsError,
+    judge_run,
+)
+from diff_review_eval.commands.score import JudgmentError, score_run
 from diff_review_eval.fixture_repos import FixtureBuildError
 from diff_review_eval.pr_repos import GITHUB_URL_VARIABLE, FetchError, default_cache
 from diff_review_eval.run import RunError
@@ -46,11 +52,22 @@ def main(argv: Sequence[str] | None = None) -> int:
                     os.environ.get(REVISION_VARIABLE, "unknown"),
                     arguments.case_ids or (),
                 )
+            case "judge":
+                _ = judge_run(Path(arguments.run_dir))
+            case "score":
+                print(score_run(Path(arguments.run_dir)), end="")
             case _:
                 raise AssertionError(f"unhandled command {arguments.command}")
     except InitUsageError as error:
         command_parsers[arguments.command].error(str(error))
-    except (CaseDataError, FetchError, FixtureBuildError, RunError) as error:
+    except (
+        CaseDataError,
+        FetchError,
+        FixtureBuildError,
+        JudgmentError,
+        MissingResultsError,
+        RunError,
+    ) as error:
         print(f"{PROGRAM}: {error}", file=sys.stderr)
         return 1
     return 0
@@ -62,8 +79,10 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         prog=PROGRAM,
         description=(
             "Compare versions of the diff-review skill's reviewer on fixed cases: "
-            + "init prepares a run and its reviewer briefs. Reviewers are fresh "
-            + "agents the caller dispatches; this command starts none."
+            + "init prepares a run and its reviewer briefs, judge writes the judge "
+            + "briefs once every review is done, and score prints the totals. "
+            + "Reviewers and judges are fresh agents the caller dispatches; this "
+            + "command starts none."
         ),
     )
     commands = parser.add_subparsers(dest="command", required=True)
@@ -119,4 +138,36 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         + "XDG_CACHE_HOME is unset or relative)",
     )
 
-    return parser, {"init": init}
+    judge = commands.add_parser(
+        "judge",
+        help="once every review has its result, record changed repositories and "
+        + "write the judge briefs",
+        description=(
+            "Once every reviewer brief in RUN_DIR/run.json has its result, record "
+            + "in RUN_DIR/changed.json each case repository a review changed, and "
+            + "write one judge brief per PR case and per group of up to four "
+            + "fixture cases, listed in RUN_DIR/judging/judges.json. A result "
+            + f"whose first line is {FAILED_MARKER} counts as a failed review. "
+            + "Exits 1, listing them, while any result is missing."
+        ),
+    )
+    _ = judge.add_argument(
+        "run_dir", metavar="RUN_DIR", help="a run directory init prepared"
+    )
+
+    score = commands.add_parser(
+        "score",
+        help="validate the judgments and print the run's totals as Markdown",
+        description=(
+            "Validate every judgment in RUN_DIR/judgments and print each "
+            + "variant's totals, the known bugs found per case, and warnings for "
+            + "changed repositories and failed reviews, as Markdown. Exits 1, "
+            + "naming the file and problem, while a judgment is missing or "
+            + "malformed."
+        ),
+    )
+    _ = score.add_argument(
+        "run_dir", metavar="RUN_DIR", help="a run directory judge prepared"
+    )
+
+    return parser, {"init": init, "judge": judge, "score": score}

@@ -7,6 +7,7 @@ PR case lives in a local repository `$DIFF_REVIEW_EVAL_GITHUB_URL` points at.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -87,10 +88,15 @@ def make_source_project(root: Path) -> SourceProject:
 
 
 def small_catalog(project: SourceProject) -> Catalog:
-    """Return a catalog of fixtures f01, c2, and c2f plus one PR case `project-1`."""
+    """Return a quick-tier catalog shaped like the real one.
+
+    It holds fixtures f01, c2, c2f, and c3, and PR cases `project-1` to
+    `project-4`, each the same change of the source project with known bugs G1
+    (High) and G2 (Low).
+    """
     real = load_catalog()
     fixtures: list[dict[str, object]] = []
-    for case in (real.case("f01"), real.case("c2"), real.case("c2f")):
+    for case in (real.case("f01"), real.case("c2"), real.case("c2f"), real.case("c3")):
         fixture: dict[str, object] = {
             "id": case.id,
             "kind": "fixture",
@@ -104,22 +110,35 @@ def small_catalog(project: SourceProject) -> Catalog:
         if case.id == "c2f":
             fixture["follow_up_of"] = "c2"
         fixtures.append(fixture)
-    pr: dict[str, object] = {
-        "id": "project-1",
-        "kind": "pr",
-        "tiers": ["quick"],
-        "repository": "owner/project",
-        "number": 1,
-        "merge_base": project.merge_base,
-        "head": project.head,
-        "title": "Change a",
-        "body": "Changes a.",
-        "known_bugs": [
-            {"id": "G1", "severity": "High", "category": "Logic", "description": "a"},
-            {"id": "G2", "severity": "Low", "category": "Style", "description": "b"},
-        ],
-        "bait": [],
-    }
+    prs: list[dict[str, object]] = [
+        {
+            "id": f"project-{number}",
+            "kind": "pr",
+            "tiers": ["quick"],
+            "repository": "owner/project",
+            "number": number,
+            "merge_base": project.merge_base,
+            "head": project.head,
+            "title": "Change a",
+            "body": "Changes a.",
+            "known_bugs": [
+                {
+                    "id": "G1",
+                    "severity": "High",
+                    "category": "Logic",
+                    "description": "a",
+                },
+                {
+                    "id": "G2",
+                    "severity": "Low",
+                    "category": "Style",
+                    "description": "b",
+                },
+            ],
+            "bait": [],
+        }
+        for number in range(1, 5)
+    ]
     return parse_catalog(
         {
             "benchmark": {
@@ -128,7 +147,7 @@ def small_catalog(project: SourceProject) -> Catalog:
                 "files": "golden/*.json",
                 "license": "martian-LICENSE",
             },
-            "cases": [*fixtures, pr],
+            "cases": [*fixtures, *prs],
         }
     )
 
@@ -188,3 +207,66 @@ class RunTestCase(unittest.TestCase):
                 run_dir, "quick", self.variants, self.cache, "test-revision"
             )
         return run_dir
+
+
+def write_results(run_dir: Path, failed: tuple[str, str] | None = None) -> None:
+    """Write a stub result for every brief of RUN_DIR's run.
+
+    FAILED, a (label, case) pair, gets a result marking its review failed.
+    """
+    record = json.loads((run_dir / "run.json").read_text())
+    for brief in record["briefs"]:
+        text = (
+            "FAILED\n"
+            if (brief["label"], brief["case"]) == failed
+            else f"## Candidates\n\nReview of {brief['case']}.\n"
+        )
+        _ = Path(brief["result_path"]).write_text(text)
+
+
+def write_judgments(run_dir: Path, found: dict[str, set[str]]) -> None:
+    """Write a judgment for every judge of RUN_DIR's run.
+
+    FOUND maps a label to the known bug IDs its reviews find in every case
+    that has them; each found bug gets one major finding matching it, and
+    every review gets one wrong extra finding. Other known bugs are missed and
+    all bait is absent.
+    """
+    record = json.loads((run_dir / "run.json").read_text())
+    labels = [variant["label"] for variant in record["variants"]]
+    for judge in json.loads((run_dir / "judging" / "judges.json").read_text()):
+        cases = json.loads(Path(judge["cases_path"]).read_text())["cases"]
+        document: dict[str, dict[str, object]] = {}
+        for case_id, data in cases.items():
+            per_label: dict[str, object] = {}
+            for label in labels:
+                ids = [bug["id"] for bug in data["known_bugs"]]
+                hits = [bug_id for bug_id in ids if bug_id in found.get(label, set())]
+                per_label[label] = {
+                    "findings": [
+                        {
+                            "title": f"finds {bug_id}",
+                            "category": "behavior",
+                            "rating": "major",
+                            "misstated": False,
+                            "matches": [bug_id],
+                        }
+                        for bug_id in hits
+                    ]
+                    + [
+                        {
+                            "title": "an extra",
+                            "category": "text",
+                            "rating": "wrong",
+                            "misstated": True,
+                            "matches": [],
+                        }
+                    ],
+                    "known_bugs": {
+                        bug_id: "found" if bug_id in hits else "missed"
+                        for bug_id in ids
+                    },
+                    "bait": {bait["id"]: "absent" for bait in data["bait"]},
+                }
+            document[case_id] = per_label
+        _ = Path(judge["result_path"]).write_text(json.dumps({"cases": document}))
