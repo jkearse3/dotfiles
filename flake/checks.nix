@@ -166,6 +166,8 @@ in
           # built with the same nixpkgs as the wrapper the home profile installs.
           nix-jj-snapshot-behavior = pkgs.callPackage ../packages/nix-jj-snapshot/check.nix { };
 
+          diff-review-eval-boundary = pkgs.callPackage ../packages/diff-review-eval/boundary-check.nix { };
+
           manifest-policy = pkgs.callPackage ../modules/home/secrets/tests/check.nix { };
           secret-wrappers = pkgs.callPackage ../modules/home/secrets/tests/check.nix {
             test = "secret-wrappers";

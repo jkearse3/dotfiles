@@ -37,6 +37,10 @@
         agent-interactive-denied = pkgs.callPackage ../packages/agent-interactive-denied/package.nix { };
         commit-message = pkgs.callPackage ../packages/commit-message/package.nix { };
         direnv-worktree = pkgs.callPackage ../packages/direnv-worktree/package.nix { };
+        diff-review-eval = pkgs.callPackage ../packages/diff-review-eval/package.nix {
+          inherit commit-message;
+          revision = inputs.self.rev or inputs.self.dirtyRev or "unknown";
+        };
         jjx = pkgs.callPackage ../packages/jjx/package.nix {
           inherit commit-message direnv-worktree worktree-include;
         };

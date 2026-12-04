@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diff-review-eval"
+version = "0.0.0"
+description = "Compare versions of the diff-review skill's reviewer on fixed cases with known bugs"
+requires-python = ">=3.12"
+
+[project.scripts]
+diff-review-eval = "diff_review_eval.cli:main"
+
+[tool.setuptools.package-data]
+diff_review_eval = ["data/*"]

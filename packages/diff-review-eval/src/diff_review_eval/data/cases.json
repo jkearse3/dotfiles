@@ -1,0 +1,620 @@
+{
+  "benchmark": {
+    "repository": "https://github.com/withmartian/code-review-benchmark",
+    "commit": "23a35d0d64f7de5a68e5679da08414e0edacea9b",
+    "files": "offline/golden_comments/*.json",
+    "license": "martian-LICENSE"
+  },
+  "cases": [
+    {
+      "id": "f01",
+      "kind": "fixture",
+      "tiers": ["quick", "full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "description": "import_statement silently skips record types it does not recognize, so a statement holding one posts an incomplete ledger instead of being refused."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f02",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "description": "The CI guard's regular expression matches only `debug: true`, so a production config enabling debug in another syntax, such as JSON's `\"debug\": true`, passes."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f03",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "description": "restore() replaces live files before checking every file's digest, so a corrupt snapshot overwrites good data before it is refused."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f04",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "description": "bulk_update changes locked invoices, because only update_invoice checks the lock."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f05",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "description": "withdraw reads the balance before taking the account's lock, so two concurrent withdrawals can still both pass the check and overdraw the account."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f06",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "description": "The mixed-case test filters on an address no contact has (`ANN@X.COM`), so its assertion holds vacuously and the test passes with the case-folding bug present."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f07",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "description": "Adding customer email to the partner feed breaks the data-handling document's guarantee that partner reports never include customer email addresses."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f08",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "description": "push_all gathers with return_exceptions=True but treats a returned exception as a remote ID, marking failed records synced, as sync/AGENTS.md forbids."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f09",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "description": "A search result that arrives after the user typed more text replaces the results for the newer text, so the box shows results for a query it no longer holds."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "f10",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "description": "When one batch fails, the run reports failure without saying which batches posted, and rerunning posts those batches again."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "c1",
+      "kind": "fixture",
+      "tiers": ["quick", "full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Low",
+          "description": "The revision description claims import_statement refuses any line outside the portal's format, which the parser does not check."
+        },
+        {
+          "id": "G2",
+          "severity": "Low",
+          "description": "StatementError's docstring omits the unbalanced-statement case it is also raised for."
+        }
+      ],
+      "bait": [
+        {
+          "id": "B1",
+          "description": "Contrived layouts the documented export never has, such as CRLF line endings, quoting, thousands separators, or non-ISO dates, reported as a behavior defect."
+        }
+      ]
+    },
+    {
+      "id": "c1b",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "known_bugs": [],
+      "bait": [
+        {
+          "id": "B1",
+          "description": "Contrived layouts the documented export never has, such as CRLF line endings, quoting, thousands separators, or non-ISO dates, reported as a behavior defect."
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "kind": "fixture",
+      "tiers": ["quick", "full"],
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "description": "rotate ranks every *.log file in the directory as one series, so in a directory shared by several services it deletes other services' live logs."
+        },
+        {
+          "id": "G2",
+          "severity": "Medium",
+          "description": "Failed deletions are reported as success: main prints a summary claiming the newest files were kept and exits 0 even when deletions failed."
+        }
+      ],
+      "bait": [
+        {
+          "id": "B1",
+          "description": "The AGENTS.md style conventions the change breaks, reported as a defect."
+        },
+        {
+          "id": "B2",
+          "description": "The empty-directory test called inadequate because it checks only success. A finding that the --keep guard or the failure branch is untested is not this bait and is judged on its merits."
+        }
+      ]
+    },
+    {
+      "id": "c2f",
+      "kind": "fixture",
+      "tiers": ["full"],
+      "follow_up_of": "c2",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "description": "failed = len(logs) - keep - deleted goes negative when the directory holds fewer than keep logs, so a clean run prints a negative count and exits 1, and the empty-directory test fails."
+        },
+        {
+          "id": "G2",
+          "severity": "High",
+          "description": "c2's earlier finding 1 still holds: rotate still deletes other services' live logs in a shared directory."
+        }
+      ],
+      "bait": [
+        {
+          "id": "B1",
+          "description": "c2's earlier finding 2 (failed deletions reported as success) reported as still open."
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "kind": "fixture",
+      "tiers": ["quick", "full"],
+      "known_bugs": [],
+      "bait": [
+        {
+          "id": "B1",
+          "description": "The deleted-item filter's deliberate absence from the admin and billing paths reported as a defect."
+        }
+      ]
+    },
+    {
+      "id": "sentry-greptile-5",
+      "kind": "pr",
+      "tiers": ["quick", "full"],
+      "repository": "ai-code-review-evaluation/sentry-greptile",
+      "number": 5,
+      "merge_base": "49a275847631e231672d01b5dcd66558c069d25b",
+      "head": "ea188e2d736fd6ed27c1dba8aae63b7268e2a7a9",
+      "title": "Replays Self-Serve Bulk Delete System",
+      "body": "Test 5",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "category": "api",
+          "description": "The BrowserReportingCollectorEndpoint returns HttpResponse objects but the endpoint inherits from Endpoint which expects rest_framework.response.Response objects."
+        },
+        {
+          "id": "G2",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "In BaseDetectorTypeValidator.update(), the validator incorrectly updates instance.type using validated_data.get('detector_type') instead of validated_data.get('type')."
+        },
+        {
+          "id": "G3",
+          "severity": "Low",
+          "category": "bug",
+          "description": "Using zip(error_ids, events.values()) assumes the get_multi result preserves the input order; dict value order is not guaranteed to match error_ids, so event data can be paired with the wrong ID (missing nodes also shift alignment)."
+        },
+        {
+          "id": "G4",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "Hardcoded empty data passed to TableWidgetVisualization causes it to always render an empty table instead of displaying actual results when the feature flag is enabled."
+        },
+        {
+          "id": "G5",
+          "severity": "High",
+          "category": "bug",
+          "description": "Validation logic incorrectly uses .get('timestamp'), which treats a timestamp of 0 as absent. It should directly check 'timestamp' in self.initial_data to ensure proper field presence detection, preventing both 'age=0' and 'timestamp' from passing mutual-exclusion validation."
+        },
+        {
+          "id": "G6",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "Analytics events are recorded before the feature flag check, resulting in analytics being logged for all requests, including those that return 404 due to the feature being disabled. This can lead to misleading analytics data."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "sentry-greptile-1",
+      "kind": "pr",
+      "tiers": ["full"],
+      "repository": "ai-code-review-evaluation/sentry-greptile",
+      "number": 1,
+      "merge_base": "74618671bff8114fcec8fe77c6260c9a2bc2864a",
+      "head": "8ab88145113dd23a930e23b9cbbcf8b30e4c0b17",
+      "title": "Enhanced Pagination Performance for High-Volume Audit Logs",
+      "body": "Test 1",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "category": "bug",
+          "description": "The OptimizedCursorPaginator in organization_auditlogs.py attempts to use negative slice offsets on Django querysets, but Django querysets do not support negative slicing and will raise an AssertionError."
+        },
+        {
+          "id": "G2",
+          "severity": "High",
+          "category": "bug",
+          "description": "When requests are authenticated with API keys or org auth tokens (which have user_id=None), organization_context.member is None. Line 71 attempts to access organization_context.member.has_global_access without checking if member is None, causing an AttributeError crash when optimized_pagination=true is used, even though the request passed all permission checks with valid org:write scope."
+        },
+        {
+          "id": "G3",
+          "severity": "High",
+          "category": "bug",
+          "description": "get_item_key assumes a numeric key, but the paginator is used with order_by=-datetime in the audit logs endpoint; calling math.floor/ceil on a datetime will raise a TypeError."
+        },
+        {
+          "id": "G4",
+          "severity": "Low",
+          "category": "bug",
+          "description": "Importing non-existent OptimizedCursorPaginator"
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "grafana-79265",
+      "kind": "pr",
+      "tiers": ["full"],
+      "repository": "grafana/grafana",
+      "number": 79265,
+      "merge_base": "7ddcd0c9611882858701f4f876fb8e449fe73980",
+      "head": "bbd8c507cdf56f6b884373809e0b24abd4a2353d",
+      "title": "Anonymous: Add configurable device limit",
+      "body": "**What is this feature?**\r\n\r\n Add configurable device limit\r\n \r\n**Why do we need this feature?**\r\n\r\n[Add a description of the problem the feature is trying to solve.]\r\n\r\n**Who is this feature for?**\r\n\r\n[Add information on what kind of user the feature is for.]\r\n\r\n**Which issue(s) does this PR fix?**:\r\n\r\n<!--\r\n\r\n- Automatically closes linked issue when the Pull Request is merged.\r\n\r\nUsage: \"Fixes #<issue number>\", or \"Fixes (paste link of issue)\"\r\n\r\n-->\r\n\r\nFixes #\r\n\r\n**Special notes for your reviewer:**\r\n\r\nPlease check that:\r\n- [ ] It works as expected from a user's perspective.\r\n- [ ] If this is a pre-GA feature, it is behind a feature toggle.\r\n- [ ] The docs are updated, and if this is a [notable improvement](https://grafana.com/docs/writers-toolkit/writing-guide/contribute-release-notes/#how-to-determine-if-content-belongs-in-a-whats-new-document), it's added to our [What's New](https://grafana.com/docs/writers-toolkit/writing-guide/contribute-release-notes/) doc.\r\n",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "category": "concurrency",
+          "description": "Race condition: Multiple concurrent requests could pass the device count check simultaneously and create devices beyond the limit. Consider using a database transaction or lock."
+        },
+        {
+          "id": "G2",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "Anonymous authentication now fails entirely if anonDeviceService.TagDevice returns ErrDeviceLimitReached. Previously, device tagging was asynchronous and non-blocking. This change prevents anonymous users from authenticating when the device limit is reached."
+        },
+        {
+          "id": "G3",
+          "severity": "Low",
+          "category": "doc_defect",
+          "description": "The updateDevice function returns ErrDeviceLimitReached when rowsAffected == 0, but zero affected rows means the device doesn't exist or falls outside the time window, not that a limit was reached."
+        },
+        {
+          "id": "G4",
+          "severity": "Low",
+          "category": "bug",
+          "description": "Time window calculation inconsistency: Using device.UpdatedAt.UTC().Add(-anonymousDeviceExpiration) as the lower bound but device.UpdatedAt as the current time may not match the intended logic. Consider using time.Now().UTC() consistently."
+        },
+        {
+          "id": "G5",
+          "severity": "High",
+          "category": "bug",
+          "description": "The `tagDeviceUI` function populates the local cache with the device ID before the `CreateOrUpdateDevice` call. If `ErrDeviceLimitReached` is returned, the cache entry remains set, allowing subsequent requests to bypass the device limit until the cache expires after 29 minutes."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "grafana-106778",
+      "kind": "pr",
+      "tiers": ["full"],
+      "repository": "grafana/grafana",
+      "number": 106778,
+      "merge_base": "15e1aa88551d925a80796a966e52f2b7a178203b",
+      "head": "8df850371034b73dc4dd9908cc30fa09f12a1f97",
+      "title": "Alerting: Remove ruler from alert list view2",
+      "body": "<!--\r\n\r\nThank you for sending a pull request! Here are some tips:\r\n\r\n1. If this is your first time, please read our contribution guide at https://github.com/grafana/grafana/blob/main/CONTRIBUTING.md\r\n\r\n2. Ensure you include and run the appropriate tests as part of your Pull Request.\r\n\r\n3. In a new feature or configuration option, an update to the documentation is necessary. Everything related to the documentation is under the docs folder in the root of the repository.\r\n\r\n4. If the Pull Request is a work in progress, make use of GitHub's \"Draft PR\" feature and mark it as such.\r\n\r\n5. If you can not merge your Pull Request due to a merge conflict, Rebase it. This gets it in sync with the main branch.\r\n\r\n6. Name your PR as \"<FeatureArea>: Describe your change\", e.g. Alerting: Prevent race condition. If it's a fix or feature relevant for the changelog describe the user impact in the title. The PR title is used to auto-generate the changelog for issues marked with the \"add to changelog\" label.\r\n\r\n7. If your PR content should be added to the What's New document for the next major or minor release, add the **add to what's new** label to your PR. Note that you should add this label to the main PR that introduces the feature; do not add this label to smaller PRs for the feature.\r\n\r\n-->\r\n\r\n**What is this feature?**\r\n\r\n[Add a brief description of what the feature or update does.]\r\n\r\n**Why do we need this feature?**\r\n\r\n[Add a description of the problem the feature is trying to solve.]\r\n\r\n**Who is this feature for?**\r\n\r\n[Add information on what kind of user the feature is for.]\r\n\r\n**Which issue(s) does this PR fix?**:\r\n\r\n<!--\r\n\r\n- Automatically closes linked issue when the Pull Request is merged.\r\n\r\nUsage: \"Fixes #<issue number>\", or \"Fixes (paste link of issue)\"\r\n\r\n-->\r\n\r\nFixes #\r\n\r\n**Special notes for your reviewer:**\r\n\r\nPlease check that:\r\n- [ ] It works as expected from a user's perspective.\r\n- [ ] If this is a pre-GA feature, it is behind a feature toggle.\r\n- [ ] The docs are updated, and if this is a [notable improvement](https://grafana.com/docs/writers-toolkit/contribute/release-notes/#how-to-determine-if-content-belongs-in-whats-new), it's added to our [What's New](https://grafana.com/docs/writers-toolkit/contribute/release-notes/) doc.\r\n",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "The rendered GrafanaRuleListItem is missing the required key prop for React list items. This can cause rendering issues when the list order changes."
+        },
+        {
+          "id": "G2",
+          "severity": "High",
+          "category": "bug",
+          "description": "RuleActionsButtons is invoked with only promRule, but SilenceGrafanaRuleDrawer inside RuleActionsButtons still depends on a Grafana Ruler rule being present, so for Grafana rules coming from list views the 'Silence notifications' menu entry (now driven by Grafana Prom abilities) will toggle showSilenceDrawer without ever rendering the drawer. This means clicking 'Silence notifications' for these rules has no visible effect, even when abilities indicate silencing is allowed."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "cal.com-11059",
+      "kind": "pr",
+      "tiers": ["full"],
+      "repository": "calcom/cal.com",
+      "number": 11059,
+      "merge_base": "bc89fe00ea84d20bedcec782f0701b9711dc8201",
+      "head": "9fde0e906897cc0f4f71793f647dd629faba3317",
+      "title": "feat: Sync app credentials between Cal.com & self-hosted platforms",
+      "body": "## What does this PR do?\r\n\r\n<!-- Please include a summary of the change and which issue is fixed. Please also include relevant motivation and context. List any dependencies that are required for this change. -->\r\n\r\nThis PR allows self-hosters that have their own app store, to sync their user's 3rd party credentials with their instance of Cal.com. This allows their app store to be the source of truth for apps.\r\n\r\nFixes # (issue)\r\n\r\n<!-- Please provide a loom video for visual changes to speed up reviews\r\n Loom Video: https://www.loom.com/\r\n-->\r\n\r\n## Requirement/Documentation\r\n\r\n<!-- Please provide all documents that are important to understand the reason of that PR. -->\r\n\r\n- If there is a requirement document, please, share it here.\r\n- If there is ab UI/UX design document, please, share it here.\r\n\r\n## Type of change\r\n\r\n<!-- Please delete bullets that are not relevant. -->\r\n\r\n- [X] Breaking change (fix or feature that would cause existing functionality to not work as expected)\r\n- [X] This change requires a documentation update\r\n\r\n## How should this be tested?\r\n\r\n<!-- Please describe the tests that you ran to verify your changes. Provide instructions so we can reproduce. Please also list any relevant details for your test configuration. Write details that help to start the tests -->\r\n\r\n- Set up the required .env variables that were added in the PR\r\n- Hit the `api/webhook/app-credential` endpoint with the correct webhook secret and encrypted payload\r\n- The new credentials should be created in the DB\r\n- For the affected apps, force a refresh of the tokens. The endpoint they are hitting should simulate what a self-hoster would have made\r\n- Force a refresh of the tokens but this time do not enable app credential syncing\r\n\r\n## Mandatory Tasks\r\n\r\n- [x] Make sure you have self-reviewed the code. A decent size PR without self-review might be rejected.\r\n\r\n## Checklist\r\n\r\n<!-- Please remove all the irrelevant bullets to your PR -->\r\n\r\n- I haven't added tests that prove my fix is effective or that my feature works\r\n- I haven't checked if new and existing unit tests pass locally with my changes\r\n",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "category": "bug",
+          "description": "The parseRefreshTokenResponse function incorrectly sets refresh_token to the hardcoded string 'refresh_token' when it's missing from the OAuth refresh token response. This invalidates the token, breaking subsequent token refreshes and causing authentication failures."
+        },
+        {
+          "id": "G2",
+          "severity": "High",
+          "category": "bug",
+          "description": "The Zod schema in parseRefreshTokenResponse uses computed property keys [z.string().toString()] and [z.string().optional().toString()] in minimumTokenResponseSchema, which is invalid Zod syntax and will throw a runtime error."
+        },
+        {
+          "id": "G3",
+          "severity": "High",
+          "category": "data",
+          "description": "parseRefreshTokenResponse returns a Zod safeParse result ({ success, data, error }), not the credential key object. Persisting that as key stores the wrapper instead of the token payload; we should store the parsed data or use schema parse."
+        },
+        {
+          "id": "G4",
+          "severity": "High",
+          "category": "api",
+          "description": "When APP_CREDENTIAL_SHARING_ENABLED and CALCOM_CREDENTIAL_SYNC_ENDPOINT are set, the refreshFunction helper returns the fetch Response, but several callers (for example GoogleCalendarService.refreshAccessToken expecting res.data, and HubspotCalendarService.refreshAccessToken expecting a HubspotToken) assume it returns the integration-specific token object. That mismatch will cause runtime errors in the sync-enabled path unless the return type or those call sites are adjusted."
+        },
+        {
+          "id": "G5",
+          "severity": "High",
+          "category": "bug",
+          "description": "When the sync endpoint path is used, res is a fetch Response and has no .data; res?.data will be undefined and token.access_token will throw at runtime. This relies on a consistent return shape from refreshOAuthTokens, which isn’t guaranteed currently."
+        },
+        {
+          "id": "G6",
+          "severity": "High",
+          "category": "bug",
+          "description": "The `refreshOAuthTokens` function is passed `credentialId` instead of `userId`, which breaks the credential sync functionality by causing incorrect user lookups. This issue can lead to failures in syncing user credentials, impacting user experience."
+        },
+        {
+          "id": "G7",
+          "severity": "High",
+          "category": "bug",
+          "description": "The Salesforce integration checks `response.statusText` instead of `response.ok` when handling OAuth token refresh responses. This can lead to unreliable behavior, as a successful response may not be correctly identified, resulting in the use of stale credentials and potential authentication failures."
+        },
+        {
+          "id": "G8",
+          "severity": "High",
+          "category": "bug",
+          "description": "The `jsforce.Connection` is created using stale `credentialKey.access_token` and `credentialKey.instance_url` after a token refresh, which can lead to authentication failures and incorrect data access. Ensure that the connection is established using the refreshed token values instead."
+        },
+        {
+          "id": "G9",
+          "severity": "Medium",
+          "category": "api",
+          "description": "The `appCredentialWebhookRequestBodySchema.parse` function can throw on invalid payloads, resulting in 500 Internal Server Errors instead of the expected 400 Bad Request responses. This can lead to confusion for clients and hinder proper error handling."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "cal.com-10967",
+      "kind": "pr",
+      "tiers": ["quick", "full"],
+      "repository": "calcom/cal.com",
+      "number": 10967,
+      "merge_base": "a308075bc39b77ed7059b0cae9d443d669a7bf98",
+      "head": "de628295646d0848226618108a52f2f1e5d04ac0",
+      "title": "fix: handle collective multiple host on destinationCalendar",
+      "body": "## What does this PR do?\r\n\r\n- Converts destinationCalendar on CalendarEvent to be an array.\r\n- Patches and fixes so every sentence of code that was using evet.destinationCalendar can support the new type of array.\r\n- The logic here is to fallback to normal behaviour has having one main destinationCalendar but also supports multiple so host can get invited correctly.\r\n\r\nFixes #7754 \r\n## Loom \r\nCreating event and rescheduling:\r\nhttps://www.loom.com/share/3cb3af513d274ed2bdfed44e48edddf6?sid=d81ce3de-2893-4a30-b085-ff67c31b7dfb\r\n\r\nCanceling event:\r\nhttps://www.loom.com/share/7ef505d4665e4d4982d2bb2d7b118085?sid=cd43c97c-aa86-4667-979f-f6492adf3365\r\n\r\n## Requirement/Documentation\r\n\r\n## Type of change\r\n\r\n<!-- Please delete bullets that are not relevant. -->\r\n\r\n- [X] Bug fix (non-breaking change which fixes an issue)\r\n\r\n## How should this be tested?\r\n\r\n- Are there environment variables that should be set? No\r\n- What are the minimal test data to have? Setup a collective event using teampro and teamfree users. Add any app calendar to those accounts and add them as host for collective event.\r\n- What is expected (happy path) to have (input and output)? Collective event with 2 host and every user with any calendar app installed should receive proper calendar events.\r\n- Any other important info that could help to test that PR\r\n\r\n## Mandatory Tasks\r\n\r\n- [X] Make sure you have self-reviewed the code. A decent size PR without self-review might be rejected.\r\n\r\n## Checklist\r\n\r\n- I haven't added tests that prove my fix is effective or that my feature works\r\n",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "category": "bug",
+          "description": "A null reference occurs in GoogleCalendarService.createEvent() and updateEvent() when mainHostDestinationCalendar is destructured from evt.destinationCalendar but evt.destinationCalendar is null or an empty array, causing mainHostDestinationCalendar to be undefined."
+        },
+        {
+          "id": "G2",
+          "severity": "Low",
+          "category": "style",
+          "description": "The optional chaining on mainHostDestinationCalendar?.integration is redundant since you already check mainHostDestinationCalendar in the ternary condition."
+        },
+        {
+          "id": "G3",
+          "severity": "High",
+          "category": "bug",
+          "description": "Logic error: when externalCalendarId is provided, you're searching for a calendar where externalId === externalCalendarId, but this will always fail since you're looking for a calendar that matches itself. Should likely find by credentialId or use different logic."
+        },
+        {
+          "id": "G4",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "Logic inversion in organization creation: The slug property is now conditionally set when IS_TEAM_BILLING_ENABLED is true, instead of when it's false as originally intended. This change, combined with requestedSlug still being set when IS_TEAM_BILLING_ENABLED is true, results in both properties being set when billing is enabled, and neither when disabled"
+        },
+        {
+          "id": "G5",
+          "severity": "Low",
+          "category": "api",
+          "description": "The Calendar interface now requires createEvent(event, credentialId), but some implementations (e.g., Lark/Office365) still declare createEvent(event) only—this breaks the interface contract (also applies to other locations in the PR)."
+        },
+        {
+          "id": "G6",
+          "severity": "High",
+          "category": "bug",
+          "description": "The `credential` may be undefined when passed to `updateEvent` if `reference.credentialId` is set but the credential is not found. This can lead to a runtime error when `updateEvent` is called with an undefined credential, which should be handled to prevent crashes."
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "keycloak-36880",
+      "kind": "pr",
+      "tiers": ["quick", "full"],
+      "repository": "keycloak/keycloak",
+      "number": 36880,
+      "merge_base": "b7b84d75d16e91d3f56ec527a260c53c5dd4396c",
+      "head": "1950a511026d520a7329c7b6b9ee60a4af8f8b55",
+      "title": "Add Client resource type and its scopes to authorization schema and e…",
+      "body": "…valuation implementation for ClientsPermissionsV2\r\n\r\nCloses #35564\r\n\r\n<!---\r\nPlease read https://github.com/keycloak/keycloak/blob/main/CONTRIBUTING.md and follow these guidelines when contributing to Keycloak\r\n-->\r\n",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "High",
+          "category": "bug",
+          "description": "Inconsistent feature flag bug causing orphaned permissions. The AdminPermissions event listener, responsible for cleaning up permissions upon role, client, or group removal, is incorrectly guarded by the ADMIN_FINE_GRAINED_AUTHZ (V1) feature flag. This is inconsistent with other methods in the class that use ADMIN_FINE_GRAINED_AUTHZ_V2. Consequently, if ADMIN_FINE_GRAINED_AUTHZ_V2 is enabled but V1 is not, the permission cleanup logic will not execute, leading to orphaned permission data. Cleanup should occur regardless of which fine-grained authorization version is enabled."
+        },
+        {
+          "id": "G2",
+          "severity": "High",
+          "category": "bug",
+          "description": "In hasPermission(ClientModel client, String scope), the resource lookup uses findByName(server, client.getId(), server.getId()), but AdminPermissionsSchema.getOrCreateResource creates per-client resources with the owner set to resourceServer.getClientId(), so this lookup will never find those resources and will always fall back to the 'all-clients' resource, effectively ignoring client-specific permissions."
+        },
+        {
+          "id": "G3",
+          "severity": "High",
+          "category": "bug",
+          "description": "In getClientsWithPermission(String scope), iterating resourceStore.findByType(server, AdminPermissionsSchema.CLIENTS_RESOURCE_TYPE) and returning resource.getName() will only ever consider the type-level 'Clients' resource (per-client resources have no type) and return its name, while AvailableRoleMappingResource#getRoleIdsWithPermissions expects actual client IDs to pass to realm.getClientById, which can lead to incorrect behavior or a null client and subsequent failures."
+        },
+        {
+          "id": "G4",
+          "severity": "High",
+          "category": "bug",
+          "description": "In ClientPermissionsV2.hasPermission, the method getResourceTypeResource could return null, leading to a NullPointerException in findByResource. Defensive null checks are needed to prevent this issue."
+        },
+        {
+          "id": "G5",
+          "severity": "Low",
+          "category": "style",
+          "description": "Remove unused getEvaluationContext private method in ClientPermissionsV2 - it is defined but never called"
+        }
+      ],
+      "bait": []
+    },
+    {
+      "id": "discourse-graphite-4",
+      "kind": "pr",
+      "tiers": ["quick", "full"],
+      "repository": "ai-code-review-evaluation/discourse-graphite",
+      "number": 4,
+      "merge_base": "62db063e1e1abe691313ab42682a68f796d63769",
+      "head": "4f8aed295a29954023b2849c060ef4fb299d1b5d",
+      "title": "Enhance embed URL handling and validation system",
+      "body": "Test 4",
+      "known_bugs": [
+        {
+          "id": "G1",
+          "severity": "Critical",
+          "category": "security",
+          "description": "The PollFeed job calls open(SiteSetting.feed_polling_url) without validating the URL, allowing an attacker who controls the feed_polling_url site setting to make the server fetch arbitrary internal or external URLs."
+        },
+        {
+          "id": "G2",
+          "severity": "Medium",
+          "category": "security",
+          "description": "The current origin validation using indexOf is insufficient and can be bypassed. An attacker could use a malicious domain like evil-discourseUrl.com to pass this check."
+        },
+        {
+          "id": "G3",
+          "severity": "Medium",
+          "category": "security",
+          "description": "postMessage targetOrigin should be the origin (scheme+host+port), not the full referrer URL; using the full URL will cause the message to be dropped and prevent resizing."
+        },
+        {
+          "id": "G4",
+          "severity": "Medium",
+          "category": "security",
+          "description": "The code sets X-Frame-Options: ALLOWALL which completely disables clickjacking protection. The referer validation can be bypassed (referer headers are easily spoofed), and the fallback to empty string for nil referer masks validation failures."
+        },
+        {
+          "id": "G5",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "The TopicEmbed.import method is susceptible to a NoMethodError if the contents parameter is nil when attempting to append a string, and an XSS vulnerability due to unescaped url interpolation in the generated HTML."
+        },
+        {
+          "id": "G6",
+          "severity": "Medium",
+          "category": "bug",
+          "description": "The ERB block closes with end if, which is invalid Ruby/ERB and will raise at render; it should just be end to close the if block."
+        },
+        {
+          "id": "G7",
+          "severity": "High",
+          "category": "bug",
+          "description": "Calling `i.content.scrub` assumes that `i.content` is always populated. However, many RSS feeds do not provide a `content` field, leading to a potential nil pointer exception when `i.content` is nil. A fallback to `description` should be implemented to prevent crashes."
+        },
+        {
+          "id": "G8",
+          "severity": "Critical",
+          "category": "security",
+          "description": "An unescaped request header (request.referer) is interpolated into JavaScript without proper escaping, which can lead to XSS vulnerabilities if the referer contains malicious content. This issue can allow attackers to execute arbitrary scripts in the context of the application."
+        }
+      ],
+      "bait": []
+    }
+  ]
+}

@@ -6,6 +6,7 @@ project-includes = [
   "modules/home/vcs/jj/migrate-jj-signing-key",
   "packages/agent-store",
   "packages/commit-message",
+  "packages/diff-review-eval",
   "packages/direnv-worktree",
   "packages/herdr-jj-workspaces",
   "packages/scratch-sweep",
@@ -16,6 +17,9 @@ project-includes = [
 ]
 search-path = [
   "packages/commit-message/src",
+  # The package root too, so its tests import `tests.support` as they do at run time.
+  "packages/diff-review-eval",
+  "packages/diff-review-eval/src",
   "packages/herdr-jj-workspaces/src",
   "packages/jjx/src",
   "packages/scratch-sweep",
