@@ -2,8 +2,9 @@
 
 Compares versions of the `diff-review` skill's reviewer on a fixed set of review
 targets whose bugs are known, so a change to the skill comes with evidence that
-it catches more real defects without adding noise. This README explains how the
-evaluation works.
+it catches more real defects without adding noise. The `diff-review-eval` skill
+beside this file (`skills/diff-review-eval`) holds the method an agent follows;
+this README explains how the evaluation works.
 
 ## What it measures
 

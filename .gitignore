@@ -1,4 +1,6 @@
 result*
+# The evaluation log, not a Nix build result.
+!packages/diff-review-eval/results.md
 .direnv/
 # Matches generated dependency directories and the dev shell's type symlinks
 # for Pi extensions and herdr-app mods; trailing-slash patterns would not cover
