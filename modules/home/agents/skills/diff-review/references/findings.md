@@ -3,8 +3,11 @@
 Review exists to stop a change from becoming a liability once it merges. Report
 only blockers: defects that hurt someone on a real path, meaning normal use,
 real-world input, a real failure, or an attacker at a trust boundary, never a
-contrived input. A finding names who gets hurt, how, and that path. The diff
-need not be perfect.
+contrived input. Code that sorts outside input into kinds it acts on will meet a
+kind it has no case for, so dropping that kind, or treating it as one it
+handles, without an error is on a real path; a value of a kind it handles still
+needs a real source that sends it. A finding names who gets hurt, how, and that
+path. The diff need not be perfect.
 
 ## Blocker Types
 
@@ -40,9 +43,7 @@ need not be perfect.
 
 Nothing else is a finding: style the repository's tooling does not enforce,
 preferring another accurate name, refactoring and reuse ideas, duplication, dead
-code for its own sake, a path rare across its workload whose harm the user would
-notice and could undo (a hang is not: builds, CI, and agents wait on it
-unattended), and advice to "consider".
+code for its own sake, and advice to "consider".
 
 Judge each artifact the way its consumer uses it: code by what it does when it
 runs, and text by what a reasonable reader does after reading it in context. A
@@ -56,9 +57,7 @@ weighed. Declaring a lost guarantee or breaking change discloses it; only a
 decision accepts it. Report harm no decision accepts, and any correction that
 would override a decision or undo declared intent, as a `question` asking for
 that decision. Report a suspected blocker the evidence cannot settle as a
-`question` naming the evidence that would settle it only when its harm would be
-irreversible, such as lost data, a security hole, or broken history; otherwise
-drop it.
+`question` naming the evidence that would settle it.
 
 ## Root Cause
 
