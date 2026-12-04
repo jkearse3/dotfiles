@@ -27,6 +27,9 @@ class CatalogTest(unittest.TestCase):
         ]
         self.assertEqual(len(pr_bugs), 45)
         self.assertEqual(len([bug for bug in pr_bugs if bug.severity in SEVERE]), 25)
+        held = [bug for bug in pr_bugs if bug.disputed is None]
+        self.assertEqual(len(held), 25)
+        self.assertEqual(len([bug for bug in held if bug.severity in SEVERE]), 20)
 
     def test_quick_tier_cases(self) -> None:
         self.assertEqual(
@@ -82,6 +85,13 @@ class ParserTest(unittest.TestCase):
         self.document["cases"][0]["known_bugs"][0]["severity"] = "Huge"
         with self.assertRaisesRegex(
             CaseDataError, r"case f01: known_bugs\[0\]: unknown severity 'Huge'"
+        ):
+            _ = parse_catalog(self.document)
+
+    def test_rejects_an_empty_dispute(self) -> None:
+        self.document["cases"][0]["known_bugs"][0]["disputed"] = " "
+        with self.assertRaisesRegex(
+            CaseDataError, r"case f01: known_bugs\[0\]: disputed: empty"
         ):
             _ = parse_catalog(self.document)
 

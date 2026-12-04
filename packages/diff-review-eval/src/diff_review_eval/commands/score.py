@@ -267,6 +267,8 @@ class _Totals:
     severe: int = 0
     dropped: int = 0
     missed: int = 0
+    disputed_found: int = 0
+    disputed: int = 0
     bait_raised: int = 0
     bait: int = 0
     major: int = 0
@@ -290,9 +292,14 @@ def _report(
     totals = {variant.label: _Totals() for variant in variants}
     for case in cases:
         severity = {bug.id: bug.severity for bug in case.known_bugs}
+        disputed = {bug.id for bug in case.known_bugs if bug.disputed is not None}
         for label, total in totals.items():
             judgment = judgments[case.id][label]
             for bug_id, status in judgment.known_bugs.items():
+                if bug_id in disputed:
+                    total.disputed += 1
+                    total.disputed_found += status == "found"
+                    continue
                 total.known_bugs += 1
                 total.severe += severity[bug_id] in SEVERE
                 total.found += status == "found"
@@ -329,14 +336,17 @@ def _report(
         "## Totals",
         "",
         "| Variant | Known bugs found | High or Critical found | Dropped | Missed "
-        + "| Bait raised | Major | Minor | Wrong | Misstated | Extras | Failed reviews |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        + "| Disputed found | Bait raised | Major | Minor | Wrong | Misstated "
+        + "| Extras | Failed reviews |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- "
+        + "| --- |",
     ]
     for variant in variants:
         t = totals[variant.label]
         lines.append(
             f"| `{variant.name}` | {t.found} of {t.known_bugs} | {t.severe_found} of "
-            + f"{t.severe} | {t.dropped} | {t.missed} | {t.bait_raised} of {t.bait} "
+            + f"{t.severe} | {t.dropped} | {t.missed} | {t.disputed_found} of "
+            + f"{t.disputed} | {t.bait_raised} of {t.bait} "
             + f"| {t.major} | {t.minor} | {t.wrong} | {t.misstated} | {t.extras} "
             + f"| {t.failed} |"
         )
@@ -350,12 +360,16 @@ def _report(
         "| --- | --- | " + " | ".join("---" for _ in names) + " |",
     ]
     for case in cases:
+        held = {bug.id for bug in case.known_bugs if bug.disputed is None}
         found = [
-            sum(s == "found" for s in judgments[case.id][v.label].known_bugs.values())
+            sum(
+                status == "found" and bug_id in held
+                for bug_id, status in judgments[case.id][v.label].known_bugs.items()
+            )
             for v in variants
         ]
         lines.append(
-            f"| {case.id} | {len(case.known_bugs)} | "
+            f"| {case.id} | {len(held)} | "
             + " | ".join(str(count) for count in found)
             + " |"
         )

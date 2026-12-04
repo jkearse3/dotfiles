@@ -194,19 +194,21 @@ path, and content hash. The totals table gives, per variant:
 
 | Column                 | Meaning                                                                            |
 | ---------------------- | ---------------------------------------------------------------------------------- |
-| Known bugs found       | known bugs a finding matched, of all known bugs in the run's cases                 |
+| Known bugs found       | known bugs a finding matched, of the run's known bugs that are not disputed        |
 | High or Critical found | the same, counting only known bugs of severity High or Critical                    |
 | Dropped                | known bugs the review named only as considered and dropped                         |
 | Missed                 | known bugs the review did not mention                                              |
+| Disputed found         | disputed known bugs a finding matched, of the run's disputed known bugs            |
 | Bait raised            | bait a finding matched, of all bait in the run's cases; lower is better            |
 | Major, Minor, Wrong    | findings by the judge's rating                                                     |
 | Misstated              | findings whose mechanism, location, or correction is materially wrong              |
 | Extras                 | findings matching no known bug or bait: real defects the case data lacks, or noise |
 | Failed reviews         | reviews whose result is `FAILED`                                                   |
 
-A second table gives known bugs found per case and variant. Warnings list each
-review that changed its repository, which makes it invalid, and each failed
-review.
+High or Critical found, Dropped, and Missed also count only known bugs that are
+not disputed. A second table gives, per case, its known bugs that are not
+disputed and how many each variant found. Warnings list each review that changed
+its repository, which makes it invalid, and each failed review.
 
 Totals compare only the variants of one run. Read totals rather than single
 cases: one run moves a case by one or two known bugs, so a difference in totals
@@ -231,6 +233,14 @@ of two or fewer is noise until a second run repeats it.
   used, 45 known bugs, 25 of them High or Critical. The quick four are those
   where earlier reviewers dropped the most known bugs, including the largest PR,
   sentry-greptile 5.
+- 20 of the PR cases' known bugs are disputed: checked against the PR code, they
+  are false, misplaced, pre-existing, or not a defect a maintainer would block
+  on, and each one's `disputed` field says why. A second, independent check
+  confirmed every dispute the first held with less than high confidence; the
+  20th was disputed later, when reviews dropped it for a reason the code bears
+  out. That leaves 25, 20 of them High or Critical, and the quick tier 15 of its
+  30 known bugs, 9 of them High or Critical. Judges still see disputed known
+  bugs, so a finding that matches one is not counted as an extra.
 
 Fixtures alone missed what real PRs showed, and real PRs cannot plant the noise
 traps the controls do, so each tier holds both.
@@ -287,6 +297,10 @@ an unknown tier or severity, and a duplicate case, known bug, or bait ID.
   bugs, each with the benchmark's `severity`, `category`, and comment as its
   `description`, in the benchmark's order. Its ID is the repository name after
   the slash, a dash, and the PR number.
+- **Disputed known bug:** when checking a known bug against the code shows it
+  does not hold as described, add `disputed` to it, saying why with the
+  evidence, rather than editing or removing it, so the benchmark's text stays
+  intact.
 
 A new case changes the totals, so runs before and after it are not comparable.
 

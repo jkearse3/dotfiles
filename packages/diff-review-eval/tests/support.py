@@ -92,7 +92,7 @@ def small_catalog(project: SourceProject) -> Catalog:
 
     It holds fixtures f01, c2, c2f, and c3, and PR cases `project-1` to
     `project-4`, each the same change of the source project with known bugs G1
-    (High) and G2 (Low).
+    (High) and G2 (Low); project-4's G2 is disputed.
     """
     real = load_catalog()
     fixtures: list[dict[str, object]] = []
@@ -133,6 +133,7 @@ def small_catalog(project: SourceProject) -> Catalog:
                     "severity": "Low",
                     "category": "Style",
                     "description": "b",
+                    **({"disputed": "b does not hold"} if number == 4 else {}),
                 },
             ],
             "bait": [],

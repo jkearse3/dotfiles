@@ -249,13 +249,15 @@
           "id": "G1",
           "severity": "Medium",
           "category": "api",
-          "description": "The BrowserReportingCollectorEndpoint returns HttpResponse objects but the endpoint inherits from Endpoint which expects rest_framework.response.Response objects."
+          "description": "The BrowserReportingCollectorEndpoint returns HttpResponse objects but the endpoint inherits from Endpoint which expects rest_framework.response.Response objects.",
+          "disputed": "Audited against the PR code: false: the PR replaces HttpResponse with the REST framework Response; the mismatch exists only in the base."
         },
         {
           "id": "G2",
           "severity": "Medium",
           "category": "bug",
-          "description": "In BaseDetectorTypeValidator.update(), the validator incorrectly updates instance.type using validated_data.get('detector_type') instead of validated_data.get('type')."
+          "description": "In BaseDetectorTypeValidator.update(), the validator incorrectly updates instance.type using validated_data.get('detector_type') instead of validated_data.get('type').",
+          "disputed": "Audited against the PR code: pre-existing: the detector_type read is in the base, and the PR does not extend it."
         },
         {
           "id": "G3",
@@ -267,7 +269,8 @@
           "id": "G4",
           "severity": "Medium",
           "category": "bug",
-          "description": "Hardcoded empty data passed to TableWidgetVisualization causes it to always render an empty table instead of displaying actual results when the feature flag is enabled."
+          "description": "Hardcoded empty data passed to TableWidgetVisualization causes it to always render an empty table instead of displaying actual results when the feature flag is enabled.",
+          "disputed": "Audited against the PR code: not a defect: the empty table sits behind a feature flag nothing registers, so no organization can turn it on."
         },
         {
           "id": "G5",
@@ -279,7 +282,8 @@
           "id": "G6",
           "severity": "Medium",
           "category": "bug",
-          "description": "Analytics events are recorded before the feature flag check, resulting in analytics being logged for all requests, including those that return 404 due to the feature being disabled. This can lead to misleading analytics data."
+          "description": "Analytics events are recorded before the feature flag check, resulting in analytics being logged for all requests, including those that return 404 due to the feature being disabled. This can lead to misleading analytics data.",
+          "disputed": "Audited against the PR code: not a defect: the analytics event counts API calls, including 400 responses and status polls, so recording it before the feature-flag check is a design choice."
         }
       ],
       "bait": []
@@ -317,7 +321,8 @@
           "id": "G4",
           "severity": "Low",
           "category": "bug",
-          "description": "Importing non-existent OptimizedCursorPaginator"
+          "description": "Importing non-existent OptimizedCursorPaginator",
+          "disputed": "Audited against the PR code: false: the PR defines OptimizedCursorPaginator in paginator.py, so the import resolves."
         }
       ],
       "bait": []
@@ -343,19 +348,22 @@
           "id": "G2",
           "severity": "Medium",
           "category": "bug",
-          "description": "Anonymous authentication now fails entirely if anonDeviceService.TagDevice returns ErrDeviceLimitReached. Previously, device tagging was asynchronous and non-blocking. This change prevents anonymous users from authenticating when the device limit is reached."
+          "description": "Anonymous authentication now fails entirely if anonDeviceService.TagDevice returns ErrDeviceLimitReached. Previously, device tagging was asynchronous and non-blocking. This change prevents anonymous users from authenticating when the device limit is reached.",
+          "disputed": "Audited against the PR code: not a defect: rejecting new devices at the limit is the feature, and the limit is off by default."
         },
         {
           "id": "G3",
           "severity": "Low",
           "category": "doc_defect",
-          "description": "The updateDevice function returns ErrDeviceLimitReached when rowsAffected == 0, but zero affected rows means the device doesn't exist or falls outside the time window, not that a limit was reached."
+          "description": "The updateDevice function returns ErrDeviceLimitReached when rowsAffected == 0, but zero affected rows means the device doesn't exist or falls outside the time window, not that a limit was reached.",
+          "disputed": "Audited against the PR code: false: updateDevice runs only at the limit, where zero updated rows means a new device, and MySQL connects with clientFoundRows=true."
         },
         {
           "id": "G4",
           "severity": "Low",
           "category": "bug",
-          "description": "Time window calculation inconsistency: Using device.UpdatedAt.UTC().Add(-anonymousDeviceExpiration) as the lower bound but device.UpdatedAt as the current time may not match the intended logic. Consider using time.Now().UTC() consistently."
+          "description": "Time window calculation inconsistency: Using device.UpdatedAt.UTC().Add(-anonymousDeviceExpiration) as the lower bound but device.UpdatedAt as the current time may not match the intended logic. Consider using time.Now().UTC() consistently.",
+          "disputed": "Audited against the PR code: not a defect: UpdatedAt is set to time.Now() when the device is tagged, so the windows differ by microseconds."
         },
         {
           "id": "G5",
@@ -413,7 +421,8 @@
           "id": "G2",
           "severity": "High",
           "category": "bug",
-          "description": "The Zod schema in parseRefreshTokenResponse uses computed property keys [z.string().toString()] and [z.string().optional().toString()] in minimumTokenResponseSchema, which is invalid Zod syntax and will throw a runtime error."
+          "description": "The Zod schema in parseRefreshTokenResponse uses computed property keys [z.string().toString()] and [z.string().optional().toString()] in minimumTokenResponseSchema, which is invalid Zod syntax and will throw a runtime error.",
+          "disputed": "Audited against the PR code: false: z.string().toString() yields the key \"[object Object]\", which is valid Zod and does not throw."
         },
         {
           "id": "G3",
@@ -475,13 +484,15 @@
           "id": "G1",
           "severity": "High",
           "category": "bug",
-          "description": "A null reference occurs in GoogleCalendarService.createEvent() and updateEvent() when mainHostDestinationCalendar is destructured from evt.destinationCalendar but evt.destinationCalendar is null or an empty array, causing mainHostDestinationCalendar to be undefined."
+          "description": "A null reference occurs in GoogleCalendarService.createEvent() and updateEvent() when mainHostDestinationCalendar is destructured from evt.destinationCalendar but evt.destinationCalendar is null or an empty array, causing mainHostDestinationCalendar to be undefined.",
+          "disputed": "Audited against the PR code: misplaced: every GoogleCalendarService use is guarded; the same unguarded dereference is at packages/core/EventManager.ts:119, which reviews report as an extra."
         },
         {
           "id": "G2",
           "severity": "Low",
           "category": "style",
-          "description": "The optional chaining on mainHostDestinationCalendar?.integration is redundant since you already check mainHostDestinationCalendar in the ternary condition."
+          "description": "The optional chaining on mainHostDestinationCalendar?.integration is redundant since you already check mainHostDestinationCalendar in the ternary condition.",
+          "disputed": "Audited against the PR code: not a defect: a redundant optional chain is style."
         },
         {
           "id": "G3",
@@ -499,7 +510,8 @@
           "id": "G5",
           "severity": "Low",
           "category": "api",
-          "description": "The Calendar interface now requires createEvent(event, credentialId), but some implementations (e.g., Lark/Office365) still declare createEvent(event) only—this breaks the interface contract (also applies to other locations in the PR)."
+          "description": "The Calendar interface now requires createEvent(event, credentialId), but some implementations (e.g., Lark/Office365) still declare createEvent(event) only—this breaks the interface contract (also applies to other locations in the PR).",
+          "disputed": "Audited against the PR code: false: TypeScript accepts a method with fewer parameters as an implementation of an interface method with more."
         },
         {
           "id": "G6",
@@ -525,13 +537,15 @@
           "id": "G1",
           "severity": "High",
           "category": "bug",
-          "description": "Inconsistent feature flag bug causing orphaned permissions. The AdminPermissions event listener, responsible for cleaning up permissions upon role, client, or group removal, is incorrectly guarded by the ADMIN_FINE_GRAINED_AUTHZ (V1) feature flag. This is inconsistent with other methods in the class that use ADMIN_FINE_GRAINED_AUTHZ_V2. Consequently, if ADMIN_FINE_GRAINED_AUTHZ_V2 is enabled but V1 is not, the permission cleanup logic will not execute, leading to orphaned permission data. Cleanup should occur regardless of which fine-grained authorization version is enabled."
+          "description": "Inconsistent feature flag bug causing orphaned permissions. The AdminPermissions event listener, responsible for cleaning up permissions upon role, client, or group removal, is incorrectly guarded by the ADMIN_FINE_GRAINED_AUTHZ (V1) feature flag. This is inconsistent with other methods in the class that use ADMIN_FINE_GRAINED_AUTHZ_V2. Consequently, if ADMIN_FINE_GRAINED_AUTHZ_V2 is enabled but V1 is not, the permission cleanup logic will not execute, leading to orphaned permission data. Cleanup should occur regardless of which fine-grained authorization version is enabled.",
+          "disputed": "Audited against the PR code: false: V1 and V2 cannot both be on, and running the V1 cleanup under V2 would make client deletion throw UnsupportedOperationException."
         },
         {
           "id": "G2",
           "severity": "High",
           "category": "bug",
-          "description": "In hasPermission(ClientModel client, String scope), the resource lookup uses findByName(server, client.getId(), server.getId()), but AdminPermissionsSchema.getOrCreateResource creates per-client resources with the owner set to resourceServer.getClientId(), so this lookup will never find those resources and will always fall back to the 'all-clients' resource, effectively ignoring client-specific permissions."
+          "description": "In hasPermission(ClientModel client, String scope), the resource lookup uses findByName(server, client.getId(), server.getId()), but AdminPermissionsSchema.getOrCreateResource creates per-client resources with the owner set to resourceServer.getClientId(), so this lookup will never find those resources and will always fall back to the 'all-clients' resource, effectively ignoring client-specific permissions.",
+          "disputed": "Audited against the PR code: false: ResourceServer.getClientId() returns getId() in both stores, so the per-client lookup matches (the PR's testManageOnlyOneClient relies on it)."
         },
         {
           "id": "G3",
@@ -549,7 +563,8 @@
           "id": "G5",
           "severity": "Low",
           "category": "style",
-          "description": "Remove unused getEvaluationContext private method in ClientPermissionsV2 - it is defined but never called"
+          "description": "Remove unused getEvaluationContext private method in ClientPermissionsV2 - it is defined but never called",
+          "disputed": "Audited against the PR code: not a defect: an unused private method is dead code."
         }
       ],
       "bait": []
@@ -575,19 +590,22 @@
           "id": "G2",
           "severity": "Medium",
           "category": "security",
-          "description": "The current origin validation using indexOf is insufficient and can be bypassed. An attacker could use a malicious domain like evil-discourseUrl.com to pass this check."
+          "description": "The current origin validation using indexOf is insufficient and can be bypassed. An attacker could use a malicious domain like evil-discourseUrl.com to pass this check.",
+          "disputed": "Audited against the PR code: indexOf(e.origin) passes only an origin that is a substring of discourseUrl, so evil-discourseUrl.com is rejected; an origin that is a prefix of the forum URL passes, but the handler only sets the embedded iframe's height."
         },
         {
           "id": "G3",
           "severity": "Medium",
           "category": "security",
-          "description": "postMessage targetOrigin should be the origin (scheme+host+port), not the full referrer URL; using the full URL will cause the message to be dropped and prevent resizing."
+          "description": "postMessage targetOrigin should be the origin (scheme+host+port), not the full referrer URL; using the full URL will cause the message to be dropped and prevent resizing.",
+          "disputed": "Audited against the PR code: false: the HTML Standard's postMessage parses targetOrigin as a URL and uses only its origin, so a full referrer URL delivers the message."
         },
         {
           "id": "G4",
           "severity": "Medium",
           "category": "security",
-          "description": "The code sets X-Frame-Options: ALLOWALL which completely disables clickjacking protection. The referer validation can be bypassed (referer headers are easily spoofed), and the fallback to empty string for nil referer masks validation failures."
+          "description": "The code sets X-Frame-Options: ALLOWALL which completely disables clickjacking protection. The referer validation can be bypassed (referer headers are easily spoofed), and the fallback to empty string for nil referer masks validation failures.",
+          "disputed": "Audited against the PR code: framing is the feature's purpose on an endpoint with nothing to hijack, a nil referer fails the host check and raises (the PR's spec covers it), and a framing page cannot spoof Referer."
         },
         {
           "id": "G5",
@@ -599,7 +617,8 @@
           "id": "G6",
           "severity": "Medium",
           "category": "bug",
-          "description": "The ERB block closes with end if, which is invalid Ruby/ERB and will raise at render; it should just be end to close the if block."
+          "description": "The ERB block closes with end if, which is invalid Ruby/ERB and will raise at render; it should just be end to close the if block.",
+          "disputed": "Audited against the PR code: false: Erubis in trim mode compiles `end if` into a modifier if on the next append, which parses and renders both branches."
         },
         {
           "id": "G7",
@@ -611,7 +630,8 @@
           "id": "G8",
           "severity": "Critical",
           "category": "security",
-          "description": "An unescaped request header (request.referer) is interpolated into JavaScript without proper escaping, which can lead to XSS vulnerabilities if the referer contains malicious content. This issue can allow attackers to execute arbitrary scripts in the context of the application."
+          "description": "An unescaped request header (request.referer) is interpolated into JavaScript without proper escaping, which can lead to XSS vulnerabilities if the referer contains malicious content. This issue can allow attackers to execute arbitrary scripts in the context of the application.",
+          "disputed": "Audited against the PR code: false: <%= %> HTML-escapes quotes and angle brackets, which are not decoded inside <script>, and the layout renders only for the embeddable host."
         }
       ],
       "bait": []

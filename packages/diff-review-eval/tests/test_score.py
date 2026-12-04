@@ -49,19 +49,23 @@ class ScoreTest(RunTestCase):
         )
         report = score_run(self.run_dir)
 
-        # Known bugs: f01 1, c2 2, c2f 2, c3 0, and 2 in each of 4 PR cases: 13,
-        # of which High or Critical: f01 1, c2 1, c2f 2, and 1 per PR case: 8.
-        # zulu-two finds every G1: 7, all of them High, and misses c2f's G2.
+        # Known bugs: f01 1, c2 2, c2f 2, c3 0, and 2 in each of 4 PR cases, less
+        # project-4's disputed G2: 12, of which High or Critical: f01 1, c2 1,
+        # c2f 2, and 1 per PR case: 8. zulu-two finds every G1: 7, all of them
+        # High, and misses c2f's G2 and the undisputed PR G2s.
         self.assertIn(
-            "| `zulu-one` | 13 of 13 | 8 of 8 | 0 | 0 | 0 of 4 | 13 | 0 | 8 | 8 | 8 | 0 |",
+            "| `zulu-one` | 12 of 12 | 8 of 8 | 0 | 0 | 1 of 1 | 0 of 4 | 13 | 0 | 8 "
+            + "| 8 | 8 | 0 |",
             report,
         )
         self.assertIn(
-            "| `zulu-two` | 7 of 13 | 7 of 8 | 0 | 6 | 0 of 4 | 7 | 0 | 8 | 8 | 8 | 1 |",
+            "| `zulu-two` | 7 of 12 | 7 of 8 | 0 | 5 | 0 of 1 | 0 of 4 | 7 | 0 | 8 "
+            + "| 8 | 8 | 1 |",
             report,
         )
         self.assertIn("| c2 | 2 | 2 | 1 |", report)
         self.assertIn("| project-3 | 2 | 2 | 1 |", report)
+        self.assertIn("| project-4 | 1 | 1 | 1 |", report)
         self.assertIn("- Tier: quick", report)
         self.assertIn("- Package revision: test-revision", report)
         self.assertIn("`zulu-two` failed its review of c3.", report)

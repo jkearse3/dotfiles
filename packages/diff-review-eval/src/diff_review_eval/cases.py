@@ -27,13 +27,16 @@ class KnownBug:
     """A defect the case is known to hold, which a correct review reports.
 
     `id` is `G<n>`, unique in its case. `category` is the benchmark's category
-    for a PR case and None for a fixture case.
+    for a PR case and None for a fixture case. `disputed` is None for a bug that
+    holds, and otherwise why checking it against the code found that it does
+    not hold as described; `score` leaves a disputed bug out of recall.
     """
 
     id: str
     severity: Severity
     description: str
     category: str | None
+    disputed: str | None
 
 
 @dataclass(frozen=True)
@@ -243,6 +246,11 @@ def _parse_known_bugs(
                 category=(
                     _string(fields, "category", item_where) if has_category else None
                 ),
+                disputed=(
+                    _nonempty(fields, "disputed", item_where)
+                    if "disputed" in fields
+                    else None
+                ),
             )
         )
     _reject_duplicates([bug.id for bug in bugs], where, "known bug")
@@ -296,4 +304,11 @@ def _string(record: dict[str, object], name: str, where: str) -> str:
     value = _field(record, name, where)
     if not isinstance(value, str):
         raise CaseDataError(f"{where}: {name}: not a string")
+    return value
+
+
+def _nonempty(record: dict[str, object], name: str, where: str) -> str:
+    value = _string(record, name, where)
+    if value.strip() == "":
+        raise CaseDataError(f"{where}: {name}: empty")
     return value
