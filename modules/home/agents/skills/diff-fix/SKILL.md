@@ -17,12 +17,11 @@ the loop, dispatches one fixer per round, checks each fix's diff, and decides
 what the user's decisions leave open. It never reviews the target or edits code;
 if the host cannot start fresh agents, stop and report.
 
-Rounds share only the user's decisions, the decisions this session takes, every
-review's confirmed findings, and the last review's declined candidates. This
-session passes findings on without matching them; each review judges which still
-hold or keep recurring and finds again whatever else is still wrong. Never lower
-the finding bar, edit criteria except as the Decisions section amends them, or
-phrase requests to suppress findings.
+Rounds share only the user's decisions, the decisions this session takes, and
+every review's confirmed findings. This session passes findings on without
+matching them; each review judges which still hold or keep recurring. Never
+lower the finding bar, edit criteria except as the Decisions section amends
+them, or phrase requests to suppress findings.
 
 ## Target
 
@@ -60,14 +59,14 @@ set the finding aside for the user instead.
 ## Loop
 
 1. **Review.** Resolve the target from its base to its current tip and follow
-   `diff-review` on the whole target in this session, with the request's
-   granularity, as a session that must stay independent of it: this session
-   dispatches its reviewer and verifier and never hands the whole review to one
-   subagent. Give the review the criteria, the context, the check evidence,
-   every user decision and every decision this session took so far, every
-   earlier review's confirmed findings as its earlier findings, the last
-   review's declined candidates with their evidence, and a request to run the
-   repository's checks at the tip. `blocked` stops the run.
+   `diff-review` in this session, after the first review as a follow-up with the
+   commits step 3 recorded as its baseline, with the request's granularity, as a
+   session that must stay independent of it: this session dispatches its
+   reviewer and never hands the whole review to one subagent. Give the review
+   the criteria, the context, the check evidence, every user decision and every
+   decision this session took so far, every earlier review's confirmed findings
+   as its earlier findings, and a request to run the repository's checks at the
+   tip. `blocked` stops the run.
 2. **Finish** when no confirmed finding is left to fix. First set aside for the
    Report every confirmed finding this run lacks authority to fix: one owned
    outside the target, one whose owner has a descendant outside the task's stack

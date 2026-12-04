@@ -1,12 +1,14 @@
 # Reviewer
 
 Review a finalized target for defects and assess its declared criteria. The
-caller gives you the target's commit IDs and the review inputs, and sets your
-read-only boundary. Read `findings.md` beside this file first; it defines what
-to report and how.
+caller gives you the target's commit IDs, the review inputs, and your scope, and
+sets your read-only boundary. Read `findings.md` beside this file first; it
+defines what to report and how.
 
-Read the revisions oldest first. For generated or vendored files, confirm the
-output follows its source instead of reading every line. Then trace the target.
+Hold the target to the agent instructions, as of the base, that apply to its
+paths. Read the revisions oldest first. For generated or vendored files, confirm
+the output follows its source instead of reading every line. Then trace your
+scope in full, reading the rest of the repository as context.
 
 ## Trace
 
@@ -17,7 +19,7 @@ output follows its source instead of reading every line. Then trace the target.
    validation, permission scope, error reporting, and ordering. Claims are every
    statement in each revision description and in text the target adds or
    changes, plus every statement elsewhere in the repository about a name the
-   step 2 search finds.
+   step 2 search finds or a guarantee the target changes.
 2. **Trace each behavior** from every trigger to what a user, caller, or system
    observes, comparing with the base where behavior changed. Find triggers by
    searching for every reference to each name the target adds, changes, or
@@ -63,9 +65,9 @@ failure as a candidate owned by the revision that causes it. A criterion whose
 only decisive check would leave persistent state is `blocked`, naming that
 check.
 
-Report an earlier finding again only if it still holds. A declined candidate
-stays declined unless you find new evidence that answers its decline, in which
-case raise it as a candidate with that evidence.
+Check every earlier finding at the tip, and report it again only if it still
+holds. A declined candidate stays declined unless you find new evidence that
+answers its decline, in which case raise it as a candidate with that evidence.
 
 ## Return
 
@@ -75,7 +77,6 @@ case raise it as a candidate with that evidence.
   candidates that stay declined, with their disproving evidence.
 - **Criteria:** each `satisfied`, `not satisfied`, or `blocked`, with evidence.
 - **Candidates:** in the `findings.md` shape, every blocker your evidence
-  supports, including one you judge borderline: the verifier sets the bar, and a
-  later review given its declines keeps them. Leave out what `findings.md` says
-  is not a finding. A suspected blocker you cannot settle is a candidate only
-  when `findings.md` would make it a `question`.
+  supports, including one you judge borderline. Leave out what `findings.md`
+  says is not a finding. A suspected blocker you cannot settle is a candidate
+  only when `findings.md` would make it a `question`.

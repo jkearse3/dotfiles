@@ -133,8 +133,7 @@ the criteria and context from Tickets and Feedback. Pass outstanding feedback as
 earlier findings, and ask that whoever reviews, a delegated reviewer or this
 session, check each item at the reviewed head and either report it as a finding
 citing the feedback or account for it in Coverage as addressed, wrong, or below
-the bar in `diff-review`'s `references/findings.md`, with evidence. A finding
-raised this way is a candidate like any other for the verifier. Ask
+the bar in `diff-review`'s `references/findings.md`, with evidence. Ask
 `diff-review` to review the PR as a whole unless the user's notes ask for
 per-commit review.
 
@@ -149,7 +148,6 @@ reviewed head commit, and the tickets read. Cite the feedback's URL, or its
 reviewer and `submittedAt`, on each finding raised from outstanding feedback.
 After the findings, list each outstanding feedback item that no finding reports,
 cited the same way, as addressed, wrong, or below that bar, with the evidence
-from the review or from the verification that declined it, and name any ticket
-or review threads that could not be read. Answer follow-up questions by commit
-ID, which keeps pointing at the reviewed head after later pushes move the
-branch.
+from the review, and name any ticket or review threads that could not be read.
+Answer follow-up questions by commit ID, which keeps pointing at the reviewed
+head after later pushes move the branch.
