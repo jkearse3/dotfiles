@@ -33,7 +33,8 @@ class Args:
     inputs: list[str]
 
 
-def parse_args() -> Args:
+def create_parser() -> argparse.ArgumentParser:
+    """Build token-count's argument parser."""
     parser = argparse.ArgumentParser(
         prog="token-count",
         description=(
@@ -52,6 +53,24 @@ def parse_args() -> Args:
         metavar="FILE",
         help="UTF-8 file to count; use - once for standard input",
     )
+    return parser
+
+
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser token-count parses with, with completion sources.
+
+    argparse-completions calls this at build time; token-count never imports
+    argparse_completions when it runs.
+    """
+    from argparse_completions import Files, argument, complete_with
+
+    parser = create_parser()
+    complete_with(argument(parser, "", "inputs"), Files())
+    return parser
+
+
+def parse_args() -> Args:
+    parser = create_parser()
     namespace = parser.parse_args()
     args = Args(
         json=cast(bool, namespace.json),

@@ -131,6 +131,14 @@ def create_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser scratch-sweep parses with, for argparse-completions.
+
+    No argument needs candidates of its own: --kind offers its choices.
+    """
+    return create_parser()
+
+
 DURATION_UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
 
 

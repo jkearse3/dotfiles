@@ -43,7 +43,7 @@
           inherit argparse-completions;
         };
         diff-review-eval = pkgs.callPackage ../packages/diff-review-eval/package.nix {
-          inherit commit-message;
+          inherit argparse-completions commit-message;
           revision = inputs.self.rev or inputs.self.dirtyRev or "unknown";
         };
         jjx = pkgs.callPackage ../packages/jjx/package.nix {
@@ -65,7 +65,12 @@
         };
         herdr-core = inputs.llm-agents.packages.${system}.herdr-core;
         herdr-jj-workspaces = pkgs.callPackage ../packages/herdr-jj-workspaces/package.nix {
-          inherit herdr-app herdr-core jjx;
+          inherit
+            argparse-completions
+            herdr-app
+            herdr-core
+            jjx
+            ;
         };
         nix-jj-snapshot = pkgs.callPackage ../packages/nix-jj-snapshot/package.nix { };
         pi-extension-deps = pkgs.callPackage ../packages/pi-extension-deps/package.nix {
@@ -87,9 +92,15 @@
         };
         playwright-cli = pkgs.callPackage ../packages/playwright-cli/package.nix { };
         ports = pkgs.callPackage ../packages/ports/package.nix { };
-        scratch-sweep = pkgs.callPackage ../packages/scratch-sweep/package.nix { };
-        token-count = pkgs.callPackage ../packages/token-count/package.nix { };
-        worktree-include = pkgs.callPackage ../packages/worktree-include/package.nix { };
+        scratch-sweep = pkgs.callPackage ../packages/scratch-sweep/package.nix {
+          inherit argparse-completions;
+        };
+        token-count = pkgs.callPackage ../packages/token-count/package.nix {
+          inherit argparse-completions;
+        };
+        worktree-include = pkgs.callPackage ../packages/worktree-include/package.nix {
+          inherit argparse-completions;
+        };
         worktrees = pkgs.callPackage ../packages/worktrees/package.nix {
           inherit
             argparse-completions

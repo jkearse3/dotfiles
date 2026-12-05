@@ -96,7 +96,8 @@ def populate(destination: Path, *, dry_run: bool) -> None:
         report(outcome, relative_path)
 
 
-def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
+def create_parser() -> argparse.ArgumentParser:
+    """Build worktree-include's argument parser."""
     parser = argparse.ArgumentParser(
         prog="worktree-include",
         description=(
@@ -121,6 +122,24 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
         metavar=("PREVIOUS_HEAD", "NEW_HEAD", "CHECKOUT_KIND"),
         help="run as Git's post-checkout hook, populating newly added linked worktrees",
     )
+    return parser
+
+
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser worktree-include parses with, with completion sources.
+
+    argparse-completions calls this at build time; worktree-include never
+    imports argparse_completions when it runs.
+    """
+    from argparse_completions import Directories, argument, complete_with
+
+    parser = create_parser()
+    complete_with(argument(parser, "", "destination"), Directories())
+    return parser
+
+
+def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
+    parser = create_parser()
     arguments = parser.parse_args(argv)
     if arguments.post_checkout is not None and (
         arguments.destination is not None or arguments.dry_run

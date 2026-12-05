@@ -1070,6 +1070,19 @@ def _add_focus_option(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser main uses, with each argument's completion sources.
+
+    argparse-completions calls this at build time; herdr-jj-workspace never
+    imports argparse_completions when it runs.
+    """
+    from argparse_completions import Directories, argument, complete_with
+
+    parser = _parser()
+    complete_with(argument(parser, "prompt-add", "--first"), Directories())
+    return parser
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     """Run the CLI."""
     parsed = _parser().parse_args(arguments)

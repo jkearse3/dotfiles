@@ -73,6 +73,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     return 0
 
 
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser main uses, with each argument's completion sources.
+
+    argparse-completions calls this at build time; diff-review-eval never
+    imports argparse_completions when it runs.
+    """
+    from argparse_completions import Directories, argument, complete_with
+
+    parser, _ = _parser()
+    for command in ("init", "judge", "score"):
+        complete_with(argument(parser, command, "run_dir"), Directories())
+    complete_with(argument(parser, "init", "--cache"), Directories())
+    return parser
+
+
 def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParser]]:
     """Return the command-line parser and each command's own parser, by name."""
     parser = argparse.ArgumentParser(
