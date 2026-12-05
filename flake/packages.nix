@@ -82,7 +82,12 @@
         token-count = pkgs.callPackage ../packages/token-count/package.nix { };
         worktree-include = pkgs.callPackage ../packages/worktree-include/package.nix { };
         worktrees = pkgs.callPackage ../packages/worktrees/package.nix {
-          inherit herdr-app herdr-core jjx;
+          inherit
+            argparse-completions
+            herdr-app
+            herdr-core
+            jjx
+            ;
         };
       };
     };

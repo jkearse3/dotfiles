@@ -1,4 +1,5 @@
 {
+  argparse-completions,
   fzf,
   herdr-app,
   herdr-core,
@@ -28,28 +29,19 @@ pkgs.python3Packages.buildPythonApplication {
   };
 
   build-system = [ pkgs.python3Packages.setuptools ];
-  dependencies = [ pkgs.python3Packages.argcomplete ];
   nativeBuildInputs = [
+    argparse-completions
     pkgs.installShellFiles
     pkgs.makeWrapper
-    # register-python-argcomplete, which writes the completion scripts.
-    pkgs.python3Packages.argcomplete
   ];
 
-  # Generic argcomplete scripts: on each completion request they run
-  # worktrees, which completes from its own argparse parser.
-  #
-  # argcomplete's zsh script hands worktrees the whole edit line ($BUFFER) and
-  # drops only its first word, so after `true; `, `X=1 `, or `time ` the parser
-  # sees the wrong words. It gets the words of the command being completed
-  # instead, with the cursor placed after the current word's typed part.
+  # Static scripts generated from worktrees' own parser: Tab runs worktrees
+  # only to list worktree and repository names.
   postInstall = ''
-    register-python-argcomplete --shell fish worktrees > worktrees.fish
-    register-python-argcomplete --shell zsh worktrees > _worktrees
-    substituteInPlace _worktrees \
-      --replace-fail 'COMP_LINE="$BUFFER"' 'COMP_LINE="''${(j: :)words}"' \
-      --replace-fail 'COMP_POINT="$CURSOR"' 'COMP_POINT="$(( ''${#''${(j: :)words[1,CURRENT-1]}} + 1 + ''${#PREFIX} ))"'
-    installShellCompletion --cmd worktrees --fish worktrees.fish --zsh _worktrees
+    argparse-completions worktrees.cli:completion_parser \
+      --name worktrees --out completions --path src
+    installShellCompletion --cmd worktrees \
+      --fish completions/worktrees.fish --zsh completions/_worktrees
   '';
 
   # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.
@@ -78,6 +70,9 @@ pkgs.python3Packages.buildPythonApplication {
   # installed, wrapped worktrees: $WORKTREES_CLI names it, and the completion
   # tests call it by name from PATH, as an interactive shell would.
   nativeCheckInputs = [
+    # argparse_completions.testing, which the completion tests drive the
+    # shells with.
+    argparse-completions
     jjx
     jujutsu
     pkgs.fish

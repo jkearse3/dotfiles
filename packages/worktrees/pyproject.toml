@@ -7,7 +7,6 @@ name = "worktrees"
 version = "0.0.0"
 description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions and spaces"
 requires-python = ">=3.12"
-dependencies = ["argcomplete"]
 
 [project.scripts]
 worktrees = "worktrees.cli:main"

@@ -29,15 +29,9 @@ app spaces, are reached through ``worktrees.surfaces``.
 from __future__ import annotations
 
 import argparse
-import os
-import subprocess
 import sys
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol, cast
-
-import argcomplete
-from argcomplete.completers import SuppressCompleter
 
 from worktrees.commands.close import close_worktree
 from worktrees.commands.list import list_worktree_references, list_worktrees
@@ -53,7 +47,7 @@ from worktrees.commands.repo import (
     rename_repository,
 )
 from worktrees.commands.reset import reset_worktree
-from worktrees.listing import registered_inventory, worktree_references
+from worktrees.listing import registered_inventory
 from worktrees.messages import PROGRAM, joined
 from worktrees.picker import PickerUnavailableError, pick_worktree
 from worktrees.registry import registered_repositories
@@ -71,13 +65,6 @@ from worktrees.worktree import (
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the worktrees command line; return its exit status."""
     parser, command_parsers = _parser()
-    # When a shell's argcomplete script runs this for completion, it prints the
-    # candidates and exits here. Options are offered only once a word starts
-    # with -, and values with no completer of their own, such as a new name,
-    # are the user's to choose, so they get no candidates.
-    argcomplete.autocomplete(
-        parser, always_complete_options=False, default_completer=SuppressCompleter()
-    )
     arguments = parser.parse_args(argv)
     drivers = all_drivers()
     cwd = Path.cwd()
@@ -278,25 +265,19 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     _ = new.add_argument(
         "name", metavar="NAME", help="the worktree's name, one path component"
     )
-    _complete_with(
-        new.add_argument(
-            "--base",
-            default=TRUNK,
-            metavar="REV",
-            help=f"revision to start on (default: {TRUNK})",
-        ),
-        _complete_revisions,
+    _ = new.add_argument(
+        "--base",
+        default=TRUNK,
+        metavar="REV",
+        help=f"revision to start on (default: {TRUNK})",
     )
 
     open_ = commands.add_parser(
         "open",
         help=f"show a worktree in {apps}, creating its {joined(app_surfaces, 'or')} there if needed",
     )
-    _complete_with(
-        open_.add_argument(
-            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
-        ),
-        _complete_worktrees,
+    _ = open_.add_argument(
+        "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
     )
     _ = open_.add_argument(
         "--app",
@@ -316,10 +297,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         help=rename_help,
         description=f"{rename_help[0].upper()}{rename_help[1:]}.",
     )
-    _complete_with(
-        rename.add_argument("worktree", nargs="?", metavar="OLD", help=worktree_help),
-        _complete_old_worktree,
-    )
+    _ = rename.add_argument("worktree", nargs="?", metavar="OLD", help=worktree_help)
     _ = rename.add_argument(
         "new_name",
         metavar="NEW",
@@ -347,11 +325,8 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         "reset",
         help=f"move a worktree without unsaved work onto a new change on trunk(); its {plural_app_surfaces} stay",
     )
-    _complete_with(
-        reset.add_argument(
-            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
-        ),
-        _complete_worktrees,
+    _ = reset.add_argument(
+        "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
     )
     _ = reset.add_argument(
         "--dry-run", action="store_true", help="say what reset would do, and do nothing"
@@ -361,11 +336,8 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         "close",
         help=f"close every {joined(app_surfaces, 'and')} a worktree is open in; its work stays",
     )
-    _complete_with(
-        close.add_argument(
-            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
-        ),
-        _complete_worktrees,
+    _ = close.add_argument(
+        "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
     )
     _ = close.add_argument(
         "--app",
@@ -385,11 +357,8 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         "remove",
         help=f"delete a worktree's folder; refuses while it is open in {apps}, programs run in it, or it has unsaved work",
     )
-    _complete_with(
-        remove.add_argument(
-            "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
-        ),
-        _complete_worktrees,
+    _ = remove.add_argument(
+        "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
     )
     _ = remove.add_argument(
         "--dry-run",
@@ -414,14 +383,11 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
             + "keeping its name, its labels, and its other fields; jj's and Git's links between the checkouts are not repaired."
         ),
     )
-    _complete_with(
-        repo_add.add_argument(
-            "path",
-            nargs="?",
-            metavar="PATH",
-            help="its main checkout, one of its worktrees, or a folder inside either (default: the current directory)",
-        ),
-        _complete_directories,
+    _ = repo_add.add_argument(
+        "path",
+        nargs="?",
+        metavar="PATH",
+        help="its main checkout, one of its worktrees, or a folder inside either (default: the current directory)",
     )
     _ = repo_add.add_argument(
         "--name",
@@ -438,13 +404,10 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
             + "in place. The registry entry keeps its place, its path, and its other fields; no folder moves."
         ),
     )
-    _complete_with(
-        repo_rename.add_argument(
-            "repository",
-            metavar="OLD",
-            help="the repository's registered name, as worktrees repo list --names prints it",
-        ),
-        _complete_repositories,
+    _ = repo_rename.add_argument(
+        "repository",
+        metavar="OLD",
+        help="the repository's registered name, as worktrees repo list --names prints it",
     )
     _ = repo_rename.add_argument(
         "new_name",
@@ -455,14 +418,11 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         "remove",
         help=f"unregister a repository; its worktrees and their {plural_app_surfaces} stay, unmanaged",
     )
-    _complete_with(
-        repo_remove.add_argument(
-            "repository",
-            nargs="?",
-            metavar="REPOSITORY",
-            help="its name, its main checkout as repo list prints it, or a folder in the repository (default: the current directory)",
-        ),
-        _complete_repositories,
+    _ = repo_remove.add_argument(
+        "repository",
+        nargs="?",
+        metavar="REPOSITORY",
+        help="its name, its main checkout as repo list prints it, or a folder in the repository (default: the current directory)",
     )
     repo_list = repo_commands.add_parser(
         "list", help="print each registered repository's name and main checkout"
@@ -497,123 +457,42 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     return parser, dict(commands.choices)
 
 
-# What argcomplete accepts as a completer: a callable, such as one from
-# argcomplete.completers, returning candidates or candidates mapped to the
-# descriptions shells show beside them.
-Completer = Callable[..., Iterable[str] | Mapping[str, str]]
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser main uses, with each argument's completion sources.
 
-
-class _CompletableAction(Protocol):
-    """An argparse action as argcomplete reads it: with a ``completer`` attribute.
-
-    argparse does not declare the attribute; argcomplete reads it from each
-    action it completes.
+    argparse-completions calls this at build time to write the fish and zsh
+    scripts; worktrees never imports argparse_completions when it runs.
+    Worktree and repository names come from worktrees itself, so they match
+    what its commands accept.
     """
-
-    completer: Completer
-
-
-def _complete_with(action: argparse.Action, completer: Completer) -> None:
-    """Have shell completion offer COMPLETER's candidates for ACTION's value."""
-    cast(_CompletableAction, action).completer = completer
-
-
-def _complete_worktrees(action: argparse.Action, **_: object) -> dict[str, str]:
-    """Offer the WORKTREE arguments ``list --names`` prints, described by ACTION's help.
-
-    Failures, such as an unreadable registry, raise: argcomplete then offers
-    nothing, and ``_ARC_DEBUG=1`` shows why.
-    """
-    return _described_by_help(
-        worktree_references(Path.cwd(), registered_repositories()), action
+    from argparse_completions import (
+        Directories,
+        Lines,
+        Values,
+        argument,
+        complete_with,
     )
 
-
-def _complete_old_worktree(
-    action: argparse.Action, parsed_args: argparse.Namespace, **_: object
-) -> dict[str, str]:
-    """Offer rename's OLD only until a word is given.
-
-    argparse gives a lone word to NEW, since OLD is optional, so after one word
-    the word being typed is NEW, the user's own name, and nothing is offered.
-    """
-    if parsed_args.new_name is not None:
-        return {}
-    return _complete_worktrees(action=action)
-
-
-def _complete_repositories(action: argparse.Action, **_: object) -> dict[str, str]:
-    """Offer the registered repositories' names, described by ACTION's help."""
-    return _described_by_help(
-        (repository.name for repository in registered_repositories()), action
+    parser, _ = _parser()
+    worktrees = Lines((PROGRAM, "list", "--names"))
+    for command in ("open", "rename", "reset", "close", "remove"):
+        complete_with(argument(parser, command, "worktree"), worktrees)
+    repositories = Lines((PROGRAM, "repo", "list", "--names"))
+    for command in ("repo rename", "repo remove"):
+        complete_with(argument(parser, command, "repository"), repositories)
+    complete_with(
+        argument(parser, "new", "--base"),
+        Values({TRUNK: "Trunk", "@": "Current revision", "@-": "Parent revision"}),
+        Lines(
+            (
+                "jj",
+                "bookmark",
+                "list",
+                "--ignore-working-copy",
+                "-T",
+                'if(!remote && present, name ++ "\\n")',
+            )
+        ),
     )
-
-
-def _complete_revisions(action: argparse.Action, **_: object) -> dict[str, str]:
-    """Offer ``--base`` revisions: trunk(), @, and @-, then local bookmarks.
-
-    The bookmarks are the current repository's local ones, described by
-    ACTION's help. Outside a jj repository, or when jj fails, only the first
-    three are offered.
-    """
-    revisions = {TRUNK: "Trunk", "@": "Current revision", "@-": "Parent revision"}
-    result = subprocess.run(
-        [
-            "jj",
-            "bookmark",
-            "list",
-            "--ignore-working-copy",
-            "-T",
-            'if(!remote && present, name ++ "\\n")',
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode == 0:
-        revisions |= _described_by_help(result.stdout.splitlines(), action)
-    return revisions
-
-
-def _described_by_help(
-    candidates: Iterable[str], action: argparse.Action
-) -> dict[str, str]:
-    """Map each of CANDIDATES to ACTION's help.
-
-    The help is the description shells show beside each candidate.
-    """
-    description = "" if action.help is None else action.help
-    return dict.fromkeys(candidates, description)
-
-
-def _complete_directories(
-    prefix: str, action: argparse.Action, **_: object
-) -> dict[str, str]:
-    """Offer the directories whose path starts with PREFIX.
-
-    Each candidate ends in / and is described by ACTION's help.
-
-    As in fish's and default zsh's directory completion, candidates come
-    sorted by name, and hidden directories, whose names start with ``.``, are
-    offered only when the typed name starts with ``.`` too; zsh with the
-    globdots option, as this repository configures it, offers them without
-    the dot. A leading ``~`` or ``~user`` is expanded to find them and kept in
-    each candidate; argcomplete's DirectoriesCompleter looks for a folder
-    literally named ``~`` instead. A folder that cannot be listed, such as one
-    still being typed, offers nothing.
-    """
-    typed_folder, partial_name = os.path.split(prefix)
-    folder = "." if typed_folder == "" else os.path.expanduser(typed_folder)
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        return {}
-    offers_hidden = partial_name.startswith(".")
-    directories = (
-        os.path.join(typed_folder, name) + "/"
-        for name in sorted(names)
-        if name.startswith(partial_name)
-        and (offers_hidden or not name.startswith("."))
-        and os.path.isdir(os.path.join(folder, name))
-    )
-    return _described_by_help(directories, action)
+    complete_with(argument(parser, "repo add", "path"), Directories())
+    return parser
