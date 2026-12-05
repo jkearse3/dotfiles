@@ -43,7 +43,7 @@
   "theme": "dark-ansi",
   "outputStyle": "Concise",
   "editorMode": "vim",
-  "verbose": true,
+  "verbose": false,
   "skipAutoPermissionPrompt": true,
   "agentPushNotifEnabled": true
 }
