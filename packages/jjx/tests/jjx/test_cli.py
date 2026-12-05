@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import io
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -41,6 +42,7 @@ class CliTests(unittest.TestCase):
             "description format",
             "test",
             fake_main,
+            argparse.ArgumentParser,
         )
         commands = tuple(
             replacement if item.path == replacement.path else item

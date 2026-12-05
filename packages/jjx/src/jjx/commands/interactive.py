@@ -122,6 +122,55 @@ def _is_push_selector(argument: str) -> bool:
     )
 
 
+def create_push_completion_parser(prog: str) -> argparse.ArgumentParser:
+    """Describe the ``jj git push`` options bookmark push forwards, for completion.
+
+    bookmark push forwards its arguments to jj unparsed, so it never parses
+    with this; shell completion offers these options. Selector options are
+    left out, since push selects the bookmarks itself.
+    """
+    parser = argparse.ArgumentParser(prog=prog)
+    _ = parser.add_argument("--remote", metavar="REMOTE", help="Remote to push to")
+    for option, help_text in (
+        ("--allow-empty-description", "Allow empty descriptions"),
+        ("--allow-private", "Allow private commits"),
+        ("--allow-conflicts", "Allow conflicted commits"),
+        ("--dry-run", "Show changes without pushing"),
+    ):
+        _ = parser.add_argument(option, action="store_true", help=help_text)
+    _ = parser.add_argument("-o", "--option", metavar="OPTION", help="Git push option")
+    _ = parser.add_argument(
+        "-R", "--repository", metavar="REPOSITORY", help="Repository path"
+    )
+    for option, help_text in (
+        ("--ignore-working-copy", "Do not snapshot the working copy"),
+        ("--no-integrate-operation", "Do not integrate the operation"),
+        ("--ignore-immutable", "Allow rewriting immutable commits"),
+    ):
+        _ = parser.add_argument(option, action="store_true", help=help_text)
+    _ = parser.add_argument(
+        "--at-operation", "--at-op", metavar="OPERATION", help="Operation to load"
+    )
+    _ = parser.add_argument("--debug", action="store_true", help="Enable debug logging")
+    _ = parser.add_argument(
+        "--color",
+        choices=("always", "never", "debug", "auto"),
+        metavar="WHEN",
+        help="Color mode",
+    )
+    _ = parser.add_argument(
+        "--quiet", action="store_true", help="Silence non-primary output"
+    )
+    _ = parser.add_argument("--no-pager", action="store_true", help="Disable the pager")
+    _ = parser.add_argument(
+        "--config", metavar="NAME=VALUE", help="Additional configuration"
+    )
+    _ = parser.add_argument(
+        "--config-file", metavar="PATH", help="Additional configuration file"
+    )
+    return parser
+
+
 def bookmark_push(arguments: Sequence[str], *, prog: str) -> int:
     """Select local bookmarks and push them with forwarded jj options."""
     return _report_launch_error(
@@ -181,11 +230,16 @@ def bookmark_rebase(arguments: Sequence[str], *, prog: str) -> int:
     )
 
 
-def _bookmark_rebase(arguments: Sequence[str], *, prog: str) -> int:
-    """Select local bookmarks and rebase them onto one destination."""
+def create_rebase_parser(prog: str) -> argparse.ArgumentParser:
+    """Create the interactive bookmark rebase's argument parser."""
     parser = argparse.ArgumentParser(prog=prog)
     _ = parser.add_argument("destination", nargs="?", metavar="DESTINATION")
-    namespace = parser.parse_args(arguments)
+    return parser
+
+
+def _bookmark_rebase(arguments: Sequence[str], *, prog: str) -> int:
+    """Select local bookmarks and rebase them onto one destination."""
+    namespace = create_rebase_parser(prog).parse_args(arguments)
 
     status, bookmarks = _local_bookmarks()
     if status != 0:

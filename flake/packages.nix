@@ -43,7 +43,12 @@
           revision = inputs.self.rev or inputs.self.dirtyRev or "unknown";
         };
         jjx = pkgs.callPackage ../packages/jjx/package.nix {
-          inherit commit-message direnv-worktree worktree-include;
+          inherit
+            argparse-completions
+            commit-message
+            direnv-worktree
+            worktree-include
+            ;
         };
         herdr-app = inputs.llm-agents.packages.${system}.herdr-app;
         herdr-app-mod-types = pkgs.callPackage ../packages/herdr-app-mod-types/package.nix {

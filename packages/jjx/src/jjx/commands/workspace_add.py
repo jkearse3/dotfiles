@@ -416,8 +416,8 @@ def _run_to_stderr(command: Sequence[str]) -> int:
         return 127
 
 
-def path_main(arguments: Sequence[str], *, prog: str) -> int:
-    """Run ``jjx workspace path``: print a default destination, or the folder holding them."""
+def create_path_parser(prog: str) -> argparse.ArgumentParser:
+    """Create ``jjx workspace path``'s argument parser."""
     parser = argparse.ArgumentParser(
         prog=prog,
         description=(
@@ -428,7 +428,40 @@ def path_main(arguments: Sequence[str], *, prog: str) -> int:
         ),
     )
     _ = parser.add_argument("name", nargs="?", metavar="NAME", help="workspace name")
-    parsed = parser.parse_args(arguments)
+    return parser
+
+
+def create_completion_parser(prog: str) -> argparse.ArgumentParser:
+    """Describe the ``jj workspace add`` arguments jjx workspace add forwards, for completion.
+
+    jjx workspace add forwards its arguments to jj unparsed, so it never
+    parses with this; shell completion offers these arguments.
+    """
+    parser = argparse.ArgumentParser(prog=prog)
+    _ = parser.add_argument(
+        NAME_OPTION,
+        metavar="NAME",
+        help="Workspace name; without a destination, creates ~/.worktrees/<repository>/<name>",
+    )
+    _ = parser.add_argument(
+        "-r", "--revision", metavar="REVSET", help="Parent revision"
+    )
+    _ = parser.add_argument(
+        "-m", "--message", metavar="MESSAGE", help="Change description"
+    )
+    _ = parser.add_argument(
+        "--sparse-patterns",
+        choices=("copy", "full", "empty"),
+        metavar="MODE",
+        help="Sparse pattern handling",
+    )
+    _ = parser.add_argument("destination", nargs="?", metavar="DESTINATION")
+    return parser
+
+
+def path_main(arguments: Sequence[str], *, prog: str) -> int:
+    """Run ``jjx workspace path``: print a default destination, or the folder holding them."""
+    parsed = create_path_parser(prog).parse_args(arguments)
     name = cast(str | None, parsed.name)
     try:
         print(

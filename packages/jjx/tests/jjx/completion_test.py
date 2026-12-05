@@ -1,100 +1,117 @@
+"""The fish and zsh completions, run in real shells against the installed jjx.
+
+The installed jjx is the one on PATH, and its scripts are the ones
+argparse-completions generated from ``jjx.cli.completion_parser``, so every
+test checks the same candidates in each shell.
+"""
+
 from __future__ import annotations
 
+import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import final
+from typing import final, override
+
+from argparse_completions.testing import SHELLS, Shell, complete, installed_script
 
 from jjx.cli import COMMANDS
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-
-def fish_completion_descriptions(
-    commandline: str, *, cwd: Path | None = None
-) -> dict[str, str]:
-    """Return Fish completion candidates in CWD mapped to their descriptions."""
-    result = subprocess.run(
-        [
-            "fish",
-            "--no-config",
-            "-c",
-            "for file in $argv[1]/*.fish; source $file; end; complete -C $argv[2]",
-            str(PROJECT_ROOT / "completions"),
-            commandline,
-        ],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    completions: dict[str, str] = {}
-    for line in result.stdout.splitlines():
-        candidate, separator, description = line.partition("\t")
-        if candidate != "":
-            completions[candidate] = description if separator != "" else ""
-    return completions
-
-
-def fish_candidates(commandline: str, *, cwd: Path | None = None) -> set[str]:
-    """Return Fish completion candidates for COMMANDLINE in CWD."""
-    return set(fish_completion_descriptions(commandline, cwd=cwd))
+def installed_share() -> Path:
+    """Return the share folder beside the jjx on PATH."""
+    executable = shutil.which("jjx")
+    if executable is None:
+        raise RuntimeError("jjx is not on PATH")
+    return Path(executable).parent.parent / "share"
 
 
 @final
 class CompletionTests(unittest.TestCase):
-    """Verify discovery of the hierarchical jjx command names."""
+    """Complete jjx command lines in a repository with a bookmark and remotes."""
 
-    def test_root_completes_described_groups(self) -> None:
-        descriptions = fish_completion_descriptions("jjx ")
-        expected = {
-            "bookmark": "Commands for bookmarks",
-            "change": "Commands for changes",
-            "description": "Commands for descriptions",
-            "ensure": "Ensure a Git checkout has compatible jj state",
-            "workspace": "Commands for jj workspaces",
-            "worktree": "Commands for Git worktrees",
-        }
+    @override
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.temporary = tempfile.TemporaryDirectory()
+        cls.repository = Path(cls.temporary.name)
+        for command in (
+            ["jj", "git", "init", "."],
+            ["jj", "bookmark", "create", "release", "-r", "@"],
+            ["jj", "git", "remote", "add", "origin", "https://example.com/a.git"],
+            ["jj", "git", "remote", "add", "upstream", "https://example.com/b.git"],
+        ):
+            _ = subprocess.run(
+                command, cwd=cls.repository, check=True, capture_output=True
+            )
+        (cls.repository / "folder").mkdir()
+        _ = (cls.repository / "notes.txt").write_text("")
 
-        self.assertEqual(expected, {name: descriptions[name] for name in expected})
+    @override
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.temporary.cleanup()
 
-        root_options = fish_completion_descriptions("jjx --")
-        self.assertTrue(root_options["--help"])
-
-    def test_every_fish_command_has_its_cli_description(self) -> None:
-        for command in COMMANDS:
-            parent = " ".join(command.path[:-1])
-            commandline = f"jjx {parent} " if parent != "" else "jjx "
-            descriptions = fish_completion_descriptions(commandline)
-            with self.subTest(command=command.prog):
-                self.assertEqual(command.description, descriptions[command.path[-1]])
-
-    def test_bookmark_completes_leaf_commands(self) -> None:
-        candidates = fish_candidates("jjx bookmark ")
-
-        self.assertEqual(
-            {
-                "backup",
-                "current",
-                "default",
-                "land",
-                "nearest",
-                "previous",
-                "push",
-                "rebase",
-                "select",
-                "stacked",
-            },
-            candidates,
+    def described(self, shell: Shell, commandline: str) -> dict[str, str]:
+        """Return what SHELL offers for COMMANDLINE, mapped to descriptions."""
+        return complete(
+            shell,
+            installed_script(installed_share(), shell, "jjx"),
+            commandline,
+            cwd=self.repository,
         )
 
-    def test_leaf_arguments_do_not_repeat_command_names(self) -> None:
-        candidates = fish_candidates("jjx bookmark land ")
+    def candidates(self, shell: Shell, commandline: str) -> set[str]:
+        """Return what SHELL offers for COMMANDLINE, without descriptions."""
+        return set(self.described(shell, commandline))
 
-        self.assertFalse({"backup", "land", "stacked"} & candidates)
+    def test_root_completes_groups_described_as_help_lists_them(self) -> None:
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.assertEqual(
+                    self.described(shell, "jjx "),
+                    {
+                        "bookmark": "Commands for bookmarks",
+                        "change": "Commands for changes",
+                        "description": "Commands for descriptions",
+                        "ensure": "Ensure a Git checkout has compatible jj state",
+                        "workspace": "Commands for workspaces",
+                        "worktree": "Commands for worktrees",
+                    },
+                )
 
-    def test_every_fish_leaf_declares_its_options(self) -> None:
+    def test_every_command_has_its_cli_description(self) -> None:
+        for shell in SHELLS:
+            for command in COMMANDS:
+                parent = " ".join(command.path[:-1])
+                commandline = f"jjx {parent} " if parent != "" else "jjx "
+                with self.subTest(shell=shell, command=command.prog):
+                    self.assertEqual(
+                        self.described(shell, commandline)[command.path[-1]],
+                        command.description,
+                    )
+
+    def test_bookmark_completes_its_leaf_commands(self) -> None:
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.assertEqual(
+                    self.candidates(shell, "jjx bookmark "),
+                    {
+                        "backup",
+                        "current",
+                        "default",
+                        "land",
+                        "nearest",
+                        "previous",
+                        "push",
+                        "rebase",
+                        "select",
+                        "stacked",
+                    },
+                )
+
+    def test_every_leaf_offers_its_described_options(self) -> None:
         expected_options = {
             "bookmark backup": {"--help", "--remote"},
             "bookmark current": {"--help"},
@@ -146,24 +163,7 @@ class CompletionTests(unittest.TestCase):
             "workspace remove": {"--dry-run", "--help"},
             "worktree select": {"--help"},
         }
-        for leaf, expected in expected_options.items():
-            with self.subTest(leaf=leaf):
-                completions = fish_completion_descriptions(f"jjx {leaf} -")
-                self.assertTrue(expected <= completions.keys())
-                options = {
-                    candidate: description
-                    for candidate, description in completions.items()
-                    if candidate.startswith("-")
-                }
-                self.assertTrue(
-                    all(options.values()),
-                    f"missing option description for jjx {leaf}",
-                )
-
-        self.assertNotIn("--no-colocate", fish_candidates("jjx workspace add --"))
-
-        push_candidates = fish_candidates("jjx bookmark push --")
-        selectors = {
+        push_selectors = {
             "--all",
             "--bookmark",
             "--change",
@@ -173,102 +173,92 @@ class CompletionTests(unittest.TestCase):
             "--tag",
             "--tracked",
         }
-        self.assertFalse(selectors & push_candidates)
-
-    def test_fish_stops_completing_consumed_positionals(self) -> None:
-        self.assertNotIn("@", fish_candidates("jjx bookmark nearest @ "))
-        self.assertNotIn("@", fish_candidates("jjx bookmark rebase main "))
-        self.assertNotIn("@", fish_candidates("jjx bookmark land @ "))
-        self.assertNotIn("@", fish_candidates("jjx bookmark land --dry-run @- "))
-        self.assertNotIn("package.nix", fish_candidates("jjx ensure . "))
-
-    def test_every_zsh_subcommand_has_its_cli_description(self) -> None:
-        grouped_commands = {
-            command.path[0] for command in COMMANDS if len(command.path) > 1
-        }
-        for group in grouped_commands:
-            script = (
-                "function _arguments { :; }; function _describe { :; }; "
-                "function _values { print -rl -- $@; }; "
-                "typeset -a words; words=(jjx $2 ''); CURRENT=3; source $1"
-            )
-            result = subprocess.run(
-                [
-                    "zsh",
-                    "-f",
-                    "-c",
-                    script,
-                    "completion-test",
-                    str(PROJECT_ROOT / "completions" / "_jjx"),
-                    group,
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            values = set(result.stdout.splitlines())
-            expected = {
-                f"{command.path[-1]}[{command.description}]"
-                for command in COMMANDS
-                if command.path[0] == group
-            }
-            with self.subTest(group=group):
-                self.assertTrue(expected <= values)
-
-    def test_zsh_leaf_declares_options(self) -> None:
-        script = (
-            "function _arguments { print -rl -- $@; }; "
-            "function _describe {}; function _values {}; "
-            "typeset -a words; words=(jjx bookmark land --); CURRENT=4; source $1"
-        )
-        result = subprocess.run(
-            [
-                "zsh",
-                "-f",
-                "-c",
-                script,
-                "completion-test",
-                str(PROJECT_ROOT / "completions" / "_jjx"),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-
-        lines = result.stdout.splitlines()
-        self.assertIn("--forget[forget passed bookmarks]", lines)
-        self.assertIn("--dry-run[show the land plan]", lines)
-        self.assertIn("(-o --onto)-o[bookmark to move]:bookmark:_jjx_bookmarks", lines)
-        self.assertIn(
-            "(-o --onto)--onto[bookmark to move]:bookmark:_jjx_bookmarks", lines
-        )
-        self.assertIn("1:revision to land:_jjx_revisions", lines)
-
-    def test_leaf_completes_options(self) -> None:
-        candidates = fish_candidates("jjx bookmark land -")
-
-        self.assertTrue(
-            {"-o", "--dry-run", "--forget", "--help", "--onto"} <= candidates
-        )
-
-    def test_fish_land_completes_bookmarks_and_revisions(self) -> None:
-        with TemporaryDirectory() as directory:
-            repository = Path(directory)
-            for command in (
-                ["jj", "git", "init", "."],
-                ["jj", "bookmark", "create", "release", "-r", "@"],
-            ):
-                _ = subprocess.run(
-                    command, cwd=repository, check=True, capture_output=True
+        for shell in SHELLS:
+            for leaf, expected in expected_options.items():
+                with self.subTest(shell=shell, leaf=leaf):
+                    options = {
+                        option: description
+                        for option, description in self.described(
+                            shell, f"jjx {leaf} --"
+                        ).items()
+                        if option.startswith("--")
+                    }
+                    self.assertEqual(set(options), expected)
+                    self.assertTrue(all(options.values()), options)
+            with self.subTest(shell=shell, leaf="bookmark push"):
+                self.assertFalse(
+                    push_selectors & self.candidates(shell, "jjx bookmark push --")
                 )
 
-            for onto in ("--onto", "-o"):
-                with self.subTest(onto=onto):
-                    candidates = fish_candidates(
-                        f"jjx bookmark land {onto} ", cwd=repository
-                    )
-                    self.assertIn("release", candidates)
-                    self.assertNotIn("@", candidates)
+    def test_consumed_positionals_stop_completing(self) -> None:
+        for shell in SHELLS:
+            for commandline in (
+                "jjx bookmark nearest @ ",
+                "jjx bookmark rebase main ",
+                "jjx bookmark land @ ",
+                "jjx bookmark land --dry-run @- ",
+            ):
+                with self.subTest(shell=shell, commandline=commandline):
+                    self.assertNotIn("@", self.candidates(shell, commandline))
+            with self.subTest(shell=shell, commandline="jjx ensure . "):
+                self.assertNotIn("notes.txt", self.candidates(shell, "jjx ensure . "))
 
-            revisions = fish_candidates("jjx bookmark land -o release ", cwd=repository)
-            self.assertTrue({"@", "@-", "release"} <= revisions)
+    def test_revisions_and_bookmarks_complete_from_jj(self) -> None:
+        revisions = {"@", "@-", "release"}
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                for commandline in (
+                    "jjx bookmark land ",
+                    "jjx bookmark land -o release ",
+                    "jjx bookmark nearest ",
+                    "jjx bookmark rebase ",
+                    "jjx description format -r ",
+                    "jjx workspace add -r ",
+                ):
+                    self.assertEqual(self.candidates(shell, commandline), revisions)
+                self.assertEqual(
+                    self.described(shell, "jjx bookmark land ")["@-"],
+                    "Parent revision",
+                )
+                for onto in ("--onto", "-o"):
+                    self.assertEqual(
+                        self.candidates(shell, f"jjx bookmark land {onto} "),
+                        {"release"},
+                    )
+                self.assertEqual(
+                    self.candidates(shell, "jjx bookmark backup "), {"release"}
+                )
+
+    def test_remotes_and_choices_complete(self) -> None:
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                for command in ("bookmark push", "bookmark backup"):
+                    self.assertEqual(
+                        self.candidates(shell, f"jjx {command} --remote "),
+                        {"origin", "upstream"},
+                    )
+                self.assertEqual(
+                    self.candidates(shell, "jjx workspace add --sparse-patterns "),
+                    {"copy", "full", "empty"},
+                )
+                self.assertEqual(
+                    self.candidates(shell, "jjx bookmark push --color "),
+                    {"always", "never", "debug", "auto"},
+                )
+
+    def test_paths_use_the_shells_own_completion(self) -> None:
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                for commandline in ("jjx workspace add ", "jjx workspace remove "):
+                    self.assertIn("folder/", self.candidates(shell, commandline))
+                    self.assertNotIn("notes.txt", self.candidates(shell, commandline))
+                for commandline in (
+                    "jjx ensure ",
+                    "jjx bookmark push -R ",
+                    "jjx bookmark push --config-file ",
+                ):
+                    self.assertIn("notes.txt", self.candidates(shell, commandline))
+
+
+if __name__ == "__main__":
+    _ = unittest.main()

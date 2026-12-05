@@ -197,10 +197,12 @@ manually.
   authoritative behavioral summary.
 - `tests/jj_ensure/test_jj_ensure.py` — behavior and safety tests against real
   `git` and `jj` binaries in temporary repositories.
-- `completions/jjx.fish`, `completions/_jjx` — fish and zsh completions.
-- `package.nix` — Nix build (`buildPythonApplication`); wraps the binary so
-  `git` and `jj` are on `PATH`, and runs the test suites plus a `--help` smoke
-  test as install checks.
+- `src/jjx/cli.py` `completion_parser()` — the command tree the build turns into
+  fish and zsh completions with `argparse-completions`; the scripts are
+  generated, not checked in.
+- `package.nix` — Nix build (`buildPythonApplication`); generates and installs
+  the completions, wraps the binary so `git` and `jj` are on `PATH`, and runs
+  the test suites plus a `--help` smoke test as install checks.
 
 ## Development
 
@@ -209,10 +211,11 @@ Run the tests directly (`git`, `jj`, `fzf`, `fish`, and `zsh` must be on `PATH`;
 
 ```console
 $ PYTHONPATH=src python3 -B -m unittest discover -s tests -t . -p 'test_*.py'
-$ PYTHONPATH=src python3 -B -m unittest discover -s tests/jjx -t . -p 'completion_test.py'
 ```
 
-Or build the package, which runs them as install checks:
+The completion tests, `tests/jjx/completion_test.py`, complete with the scripts
+installed beside the `jjx` on `PATH`, so they run only in the build. Build the
+package, which runs every test as an install check:
 
 ```console
 $ nix build .#jjx

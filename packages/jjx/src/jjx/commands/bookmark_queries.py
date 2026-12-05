@@ -84,11 +84,16 @@ def previous() -> str | None:
     return next(iter(selected))
 
 
-def nearest_main(arguments: Sequence[str], *, prog: str) -> int:
-    """Run the nearest-bookmark query CLI."""
+def create_nearest_parser(prog: str) -> argparse.ArgumentParser:
+    """Create the nearest-bookmark query's argument parser."""
     parser = argparse.ArgumentParser(prog=prog)
     _ = parser.add_argument("revset", metavar="REVSET")
-    namespace = parser.parse_args(arguments)
+    return parser
+
+
+def nearest_main(arguments: Sequence[str], *, prog: str) -> int:
+    """Run the nearest-bookmark query CLI."""
+    namespace = create_nearest_parser(prog).parse_args(arguments)
     return _emit_query(lambda: nearest(cast(str, namespace.revset)))
 
 
