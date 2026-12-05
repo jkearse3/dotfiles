@@ -15,13 +15,14 @@ The diff need not be perfect.
 
 ## Blocker Types
 
-- `landing`: a build, test, lint, or `commit-message validate` check fails; a
-  declared criterion is missed or only partly met; the target makes visible, as
-  the Alignment rule defines it, something a declared complete list of what it
-  may make visible does not call for; when reviewed per revision, a revision
-  relies on a later one to build, pass its checks, or keep working, unless a
-  decision accepts a breaking change the revision declares; when reviewed as a
-  whole, a material mismatch with the stated intent.
+- `landing`: a build, test, or lint check fails, or `commit-message validate`
+  fails on a description by the configured user; a declared criterion is missed
+  or only partly met; the target makes visible, as the Alignment rule defines
+  it, something a declared complete list of what it may make visible does not
+  call for; when reviewed per revision, a revision relies on a later one to
+  build, pass its checks, or keep working, unless a decision accepts a breaking
+  change the revision declares; when reviewed as a whole, a material mismatch
+  with the stated intent.
 - `behavior`: a wrong result, lost or corrupted data, a crash or hang, a failure
   hidden or reported as success, or something that worked before breaking, such
   as a caller, configuration key, or stored data.
@@ -37,13 +38,14 @@ The diff need not be perfect.
   including one a user, system, or agent takes by following the target's text.
 - `text`: a false statement in a description, doc, comment, help text, skill, or
   prompt, in the diff or elsewhere that the diff made false, including a list or
-  summary that reads as complete but omits what the diff added; a description
-  that does not account for its diff or breaks `finalize-changes`'
-  `references/revision-descriptions.md`; a name whose plain reading misstates
-  its meaning, omits a unit its type lacks, leaves a boolean's true case
-  unclear, or no longer matches behavior; text that only makes sense with
-  context outside the repository, such as planning labels or references to the
-  session that produced it. Tracker references, such as ticket IDs, are fine.
+  summary that reads as complete but omits what the diff added; a description by
+  the configured user that does not account for its diff or breaks
+  `finalize-changes`' `references/revision-descriptions.md`; a name whose plain
+  reading misstates its meaning, omits a unit its type lacks, leaves a boolean's
+  true case unclear, or no longer matches behavior; text, except a description
+  by someone other than the configured user, that only makes sense with context
+  outside the repository, such as planning labels or references to the session
+  that produced it. Tracker references, such as ticket IDs, are fine.
 
 Nothing else is a finding: style the repository's tooling does not enforce,
 preferring another accurate name, refactoring and reuse ideas, duplication, dead

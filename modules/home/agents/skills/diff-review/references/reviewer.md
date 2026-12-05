@@ -43,10 +43,14 @@ scope in full, reading the rest of the repository as context.
      changes production, shared, or other non-disposable state.
    - `landing` and `text`: a listed claim the code does not bear out; check each
      one, since text goes stale a sentence at a time and a sample misses most of
-     it. Run
+     it. Every description must state nothing false, but only one whose
+     revision's author email is the repository's configured user email
+     (`jj config get user.email`, or `git config user.email` without jj) must
+     also account for its diff and follow the format rules: run
      `printf '%s\n' "$desc" | commit-message validate --require-body --conventional`
-     on each description, dropping `--conventional` when repository docs define
-     their own format, and judge the rules it cannot check by reading.
+     on each such description, dropping `--conventional` when repository docs
+     define their own format, and judge the rules it cannot check by reading.
+     Name neither email in the result.
 4. **Load `dependencies.md`** beside this file when the target changes a
    dependency version, lockfile, or package source.
 
