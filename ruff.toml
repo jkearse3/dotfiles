@@ -5,7 +5,11 @@
 # lists, so a Python package joins it once its files pass. Editors lint every
 # Python file they open: a path given to Ruff is checked whether or not
 # `include` lists it.
-include = ["packages/diff-review-eval/**/*.py", "packages/worktrees/**/*.py"]
+include = [
+  "packages/argparse-completions/**/*.py",
+  "packages/diff-review-eval/**/*.py",
+  "packages/worktrees/**/*.py",
+]
 
 [lint]
 extend-select = ["W505"]

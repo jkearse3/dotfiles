@@ -5,6 +5,7 @@ project-includes = [
   "modules/home/vcs/jj/migrate-jj-sign-on-push",
   "modules/home/vcs/jj/migrate-jj-signing-key",
   "packages/agent-store",
+  "packages/argparse-completions",
   "packages/commit-message",
   "packages/diff-review-eval",
   "packages/direnv-worktree",
@@ -16,6 +17,7 @@ project-includes = [
   "packages/worktrees",
 ]
 search-path = [
+  "packages/argparse-completions/src",
   "packages/commit-message/src",
   # The package root too, so its tests import `tests.support` as they do at run time.
   "packages/diff-review-eval",

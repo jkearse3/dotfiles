@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "argparse-completions"
+version = "0.0.0"
+description = "Generate fish and zsh completion scripts from an argparse parser at build time"
+requires-python = ">=3.12"
+dependencies = ["shtab"]
+
+[project.scripts]
+argparse-completions = "argparse_completions.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
