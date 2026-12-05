@@ -206,16 +206,20 @@ manually.
 
 ## Development
 
-Run the tests directly (`git`, `jj`, `fzf`, `fish`, and `zsh` must be on `PATH`;
-`PYTHONPATH=src` imports the working tree):
+Run the tests directly (`git`, `jj`, `fzf`, `fish`, `zsh`, `commit-message`, and
+a `jjx` with its completion scripts must be on `PATH`; `PYTHONPATH` imports the
+working tree and the `argparse_completions.testing` module the completion tests
+drive the shells with):
 
 ```console
-$ PYTHONPATH=src python3 -B -m unittest discover -s tests -t . -p 'test_*.py'
+$ PYTHONPATH=src:../argparse-completions/src \
+    python3 -B -m unittest discover -s tests -t . -p 'test_*.py'
 ```
 
-The completion tests, `tests/jjx/completion_test.py`, complete with the scripts
-installed beside the `jjx` on `PATH`, so they run only in the build. Build the
-package, which runs every test as an install check:
+The completion tests, `tests/jjx/test_completion.py`, complete with the scripts
+installed beside the `jjx` on `PATH`, so they check the working tree only in the
+build, where that `jjx` is the one just built. Build the package, which runs
+every test as an install check:
 
 ```console
 $ nix build .#jjx

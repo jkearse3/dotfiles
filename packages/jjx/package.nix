@@ -58,7 +58,6 @@ pkgs.python3Packages.buildPythonApplication {
     export PATH="$out/bin:$PATH"
 
     python3 -B -m unittest discover -s tests -t . -p 'test_*.py'
-    python3 -B -m unittest discover -s tests/jjx -t . -p 'completion_test.py'
     "$out/bin/jjx" --help >/dev/null
     for group in bookmark change description workspace worktree; do
       "$out/bin/jjx" "$group" --help >/dev/null

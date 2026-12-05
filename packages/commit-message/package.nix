@@ -35,10 +35,8 @@ pkgs.python3Packages.buildPythonApplication {
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
-    COMMIT_MESSAGE="$out/bin/commit-message" \
+    COMMIT_MESSAGE="$out/bin/commit-message" PATH="$out/bin:$PATH" \
       python3 -B -m unittest discover -s tests -p 'test_*.py'
-    PATH="$out/bin:$PATH" \
-      python3 -B -m unittest discover -s tests -p 'completion_test.py'
     "$out/bin/commit-message" format --help >/dev/null
     "$out/bin/commit-message" validate --help >/dev/null
     runHook postInstallCheck
