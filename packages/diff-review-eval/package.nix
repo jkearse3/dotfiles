@@ -42,8 +42,7 @@ let
 
     # Static scripts generated from diff-review-eval's own parser.
     postInstall = ''
-      argparse-completions diff_review_eval.cli:completion_parser \
-        --name diff-review-eval --out completions --path src
+      argparse-completions --out completions
       installShellCompletion --cmd diff-review-eval \
         --fish completions/diff-review-eval.fish \
         --zsh completions/_diff-review-eval

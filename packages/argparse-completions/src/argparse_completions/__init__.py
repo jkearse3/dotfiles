@@ -1,10 +1,12 @@
 """Declare where an argparse program's arguments get their completion candidates.
 
-A program exposes a ``completion_parser()`` function that builds the parser its
-own parsing uses, then attaches sources to arguments found with ``argument``.
-The ``argparse-completions`` command calls that function at build time and
-writes fish and zsh scripts from the result. Only ``completion_parser()``
-imports this module, so a program never loads it when it runs.
+The module each ``[project.scripts]`` entry point of a program's
+``pyproject.toml`` names exposes a ``completion_parser()`` function that builds
+the parser its own parsing uses, then attaches sources to arguments found with
+``argument``. The ``argparse-completions`` command calls that function for each
+script at build time and writes fish and zsh scripts from the result. Only
+``completion_parser()`` imports this module, so a program never loads it when it
+runs.
 
 An argument with no source offers its ``choices``, or nothing: no shell falls
 back to file names.

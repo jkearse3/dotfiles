@@ -1,0 +1,7 @@
+[project]
+name = "fx"
+version = "0.0.0"
+
+[project.scripts]
+fx = "fx_program.cli:main"
+fx-small = "fx_program.small:main"

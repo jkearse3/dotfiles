@@ -1,4 +1,4 @@
-"""A fixture program using every completion feature, completed as ``fx``."""
+"""A fixture program using every completion feature, the script ``fx``."""
 
 from __future__ import annotations
 
@@ -76,23 +76,6 @@ def completion_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def returns_nothing() -> None:
-    """Not a parser, for the failure tests."""
-
-
-def missing_argument() -> argparse.ArgumentParser:
-    """Names an argument the parser does not have, for the failure tests."""
-    from argparse_completions import Files, argument, complete_with
-
-    parser = build_parser()
-    complete_with(argument(parser, "alpha", "--no-such-option"), Files())
-    return parser
-
-
-def colliding_options() -> argparse.ArgumentParser:
-    """Uses --json as a flag in one command and with a value in another."""
-    parser = argparse.ArgumentParser(prog="fx")
-    commands = parser.add_subparsers(dest="command")
-    _ = commands.add_parser("one").add_argument("--json", action="store_true")
-    _ = commands.add_parser("two").add_argument("--json", metavar="FILE")
-    return parser
+def main() -> None:
+    """Parse the command line, as the script's entry point."""
+    _ = build_parser().parse_args()

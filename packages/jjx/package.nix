@@ -42,8 +42,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   # Static scripts generated from the parsers of jjx's commands.
   postInstall = ''
-    argparse-completions jjx.cli:completion_parser \
-      --name jjx --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd jjx \
       --fish completions/jjx.fish --zsh completions/_jjx
   '';

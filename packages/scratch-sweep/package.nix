@@ -29,8 +29,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   # Static scripts generated from scratch-sweep's own parser.
   postInstall = ''
-    argparse-completions scratch_sweep.cli:completion_parser \
-      --name scratch-sweep --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd scratch-sweep \
       --fish completions/scratch-sweep.fish --zsh completions/_scratch-sweep
   '';

@@ -30,8 +30,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   # Static scripts generated from worktree-include's own parser.
   postInstall = ''
-    argparse-completions worktree_include.cli:completion_parser \
-      --name worktree-include --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd worktree-include \
       --fish completions/worktree-include.fish \
       --zsh completions/_worktree-include

@@ -14,7 +14,8 @@ from typing import final, override
 from argparse_completions.testing import SHELLS, Shell, complete
 
 TESTS = Path(__file__).resolve().parent
-FIXTURE = "fixtures.program"
+# A src-layout project declaring the scripts fx and fx-small.
+FX_PROJECT = TESTS / "projects" / "fx"
 
 # Commands the fixture's Lines sources run; each records its call in $FX_LOG.
 STUBS = {
@@ -23,27 +24,44 @@ STUBS = {
     "fx-failing": "printf 'should-not-show\\n'; exit 1",
 }
 
+# A module exposing a valid completion parser, for temporary projects.
+VALID_MODULE = """
+import argparse
 
-def generate(ref: str, out: Path) -> subprocess.CompletedProcess[str]:
-    """Run argparse-completions on REF, naming the command fx, into OUT."""
+def completion_parser():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--verbose", action="store_true")
+    return parser
+"""
+
+
+def generate(project: Path, out: Path) -> subprocess.CompletedProcess[str]:
+    """Run argparse-completions on PROJECT into OUT."""
     return subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "argparse_completions",
-            ref,
-            "--name",
-            "fx",
-            "--out",
-            str(out),
-            "--path",
-            str(TESTS),
-        ],
-        cwd=TESTS / "fixtures",
+        [sys.executable, "-m", "argparse_completions", str(project), "--out", str(out)],
         check=False,
         capture_output=True,
         text=True,
     )
+
+
+def write_project(
+    root: Path, scripts: str | None, modules: dict[str, str], *, layout: str = "src"
+) -> Path:
+    """Write a project under ROOT declaring SCRIPTS, TOML lines for
+    ``[project.scripts]`` (None for no table), with MODULES, named files and
+    their text, in its src folder or, for the flat LAYOUT, beside
+    pyproject.toml. Return the project folder."""
+    project = root / "project"
+    source = project / "src" if layout == "src" else project
+    source.mkdir(parents=True)
+    table = "" if scripts is None else f"\n[project.scripts]\n{scripts}\n"
+    _ = (project / "pyproject.toml").write_text(
+        f'[project]\nname = "p"\nversion = "0"\n{table}'
+    )
+    for name, text in modules.items():
+        _ = (source / name).write_text(text)
+    return project
 
 
 def attached(shell: Shell, option: str, value: str) -> str:
@@ -56,24 +74,56 @@ def attached(shell: Shell, option: str, value: str) -> str:
 class GenerationTests(unittest.TestCase):
     @override
     def setUp(self) -> None:
-        self.out = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.out)
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        self.out = self.root / "out"
 
-    def test_writes_both_scripts(self) -> None:
-        result = generate(f"{FIXTURE}:completion_parser", self.out / "new")
+    def test_writes_both_scripts_for_every_declared_script(self) -> None:
+        result = generate(FX_PROJECT, self.out / "new")
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             sorted(path.name for path in (self.out / "new").iterdir()),
-            ["_fx", "fx.fish"],
+            ["_fx", "_fx-small", "fx-small.fish", "fx.fish"],
         )
         self.assertTrue(
             (self.out / "new" / "_fx").read_text().startswith("#compdef fx\n")
         )
+        self.assertTrue(
+            (self.out / "new" / "_fx-small")
+            .read_text()
+            .startswith("#compdef fx-small\n")
+        )
+        self.assertIn("verbose", (self.out / "new" / "fx-small.fish").read_text())
+
+    def test_project_defaults_to_the_current_folder(self) -> None:
+        result = subprocess.run(
+            [sys.executable, "-m", "argparse_completions", "--out", str(self.out)],
+            cwd=FX_PROJECT,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.out / "fx.fish").exists())
+
+    def test_imports_a_flat_layout_project_beside_its_pyproject(self) -> None:
+        project = write_project(
+            self.root,
+            'flat = "flat_cli:main"',
+            {"flat_cli.py": VALID_MODULE},
+            layout="flat",
+        )
+
+        result = generate(project, self.out)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("#compdef flat", (self.out / "_flat").read_text())
 
     def test_output_is_byte_identical_across_runs(self) -> None:
         for run in ("first", "second"):
-            result = generate(f"{FIXTURE}:completion_parser", self.out / run)
+            result = generate(FX_PROJECT, self.out / run)
             self.assertEqual(result.returncode, 0, result.stderr)
 
         for name in ("fx.fish", "_fx"):
@@ -82,33 +132,98 @@ class GenerationTests(unittest.TestCase):
                 (self.out / "second" / name).read_bytes(),
             )
 
-    def test_loads_a_file_by_path_without_running_its_main(self) -> None:
-        result = generate("file_program.py:completion_parser", self.out)
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("verbose", (self.out / "fx.fish").read_text())
-
     def test_failures_name_their_cause_and_write_nothing(self) -> None:
-        cases = {
-            "no-colon": "is not MODULE:FUNCTION",
-            "fixtures.no_such_module:completion_parser": "No module named",
-            f"{FIXTURE}:no_such_function": "has no function no_such_function",
-            f"{FIXTURE}:returns_nothing": "returned NoneType, not an argparse.ArgumentParser",
-            f"{FIXTURE}:missing_argument": "command 'alpha' has no argument '--no-such-option'",
-            f"{FIXTURE}:colliding_options": (
-                "option --json takes a value in command 'two' but is a flag in command 'one'"
+        # Each project, but the first two, declares a valid script ahead of the
+        # failing fx, so a failure in one script writes no file for any.
+        valid = 'ok = "ok_cli:main"\n'
+        modules = {"ok_cli.py": VALID_MODULE}
+        cases: dict[str, tuple[str | None, dict[str, str], str]] = {
+            "no table": (None, {}, "declares no [project.scripts]"),
+            "empty table": ("", {}, "declares no [project.scripts]"),
+            "not an entry point": (
+                valid + 'fx = "fx_cli"',
+                modules,
+                "script fx: 'fx_cli' is not an entry point MODULE:FUNCTION",
+            ),
+            "missing module": (
+                valid + 'fx = "nowhere:main"',
+                modules,
+                "script fx: importing nowhere failed: ModuleNotFoundError",
+            ),
+            "no parser function": (
+                valid + 'fx = "fx_cli:main"',
+                {**modules, "fx_cli.py": "def main():\n    pass\n"},
+                "script fx: fx_cli has no function completion_parser",
+            ),
+            "not a parser": (
+                valid + 'fx = "fx_cli:main"',
+                {**modules, "fx_cli.py": "def completion_parser():\n    pass\n"},
+                (
+                    "script fx: fx_cli.completion_parser returned NoneType,"
+                    " not an argparse.ArgumentParser"
+                ),
+            ),
+            "missing argument": (
+                valid + 'fx = "fx_cli:main"',
+                {
+                    **modules,
+                    "fx_cli.py": """
+import argparse
+from argparse_completions import Files, argument, complete_with
+
+def completion_parser():
+    parser = argparse.ArgumentParser()
+    parser.add_subparsers().add_parser("alpha")
+    complete_with(argument(parser, "alpha", "--no-such-option"), Files())
+    return parser
+""",
+                },
+                (
+                    "script fx: ValueError: command 'alpha' has no argument"
+                    " '--no-such-option'"
+                ),
+            ),
+            "colliding options": (
+                valid + 'fx = "fx_cli:main"',
+                {
+                    **modules,
+                    "fx_cli.py": """
+import argparse
+
+def completion_parser():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("one").add_argument("--json", action="store_true")
+    commands.add_parser("two").add_argument("--json", metavar="FILE")
+    return parser
+""",
+                },
+                (
+                    "script fx: option --json takes a value in command 'two' but is a"
+                    " flag in command 'one'"
+                ),
             ),
         }
-        for ref, cause in cases.items():
-            with self.subTest(ref=ref):
-                result = generate(ref, self.out)
+        for case, (scripts, case_modules, cause) in cases.items():
+            with self.subTest(case=case):
+                root = self.root / case.replace(" ", "-")
+                project = write_project(root, scripts, case_modules)
+                out = root / "out"
+
+                result = generate(project, out)
 
                 self.assertEqual(result.returncode, 1)
                 self.assertTrue(
                     result.stderr.startswith("argparse-completions: "), result.stderr
                 )
                 self.assertIn(cause, result.stderr)
-                self.assertEqual(list(self.out.iterdir()), [])
+                self.assertFalse(out.exists() and any(out.iterdir()))
+
+        with self.subTest(case="no pyproject.toml"):
+            result = generate(self.root, self.out)
+
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("pyproject.toml does not exist", result.stderr)
 
 
 @final
@@ -117,7 +232,7 @@ class CompletionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.root = Path(tempfile.mkdtemp()).resolve()
-        result = generate(f"{FIXTURE}:completion_parser", cls.root / "scripts")
+        result = generate(FX_PROJECT, cls.root / "scripts")
         if result.returncode != 0:
             raise RuntimeError(result.stderr)
 

@@ -30,8 +30,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   # Static scripts generated from direnv-worktree's own parser.
   postInstall = ''
-    argparse-completions direnv_worktree.cli:completion_parser \
-      --name direnv-worktree --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd direnv-worktree \
       --fish completions/direnv-worktree.fish \
       --zsh completions/_direnv-worktree

@@ -34,8 +34,7 @@ pkgs.python3Packages.buildPythonApplication {
   postInstall = ''
     install -Dm644 ${encodingData} \
       "$out/share/token-count/tiktoken/fb374d419588a4632f3f557e76b4b70aebbca790"
-    argparse-completions token_count.cli:completion_parser \
-      --name token-count --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd token-count \
       --fish completions/token-count.fish --zsh completions/_token-count
   '';

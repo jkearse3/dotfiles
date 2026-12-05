@@ -32,8 +32,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   # Static scripts generated from herdr-jj-workspace's own parser.
   postInstall = ''
-    argparse-completions herdr_jj_workspace.cli:completion_parser \
-      --name herdr-jj-workspace --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd herdr-jj-workspace \
       --fish completions/herdr-jj-workspace.fish \
       --zsh completions/_herdr-jj-workspace

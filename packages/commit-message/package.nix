@@ -26,8 +26,7 @@ pkgs.python3Packages.buildPythonApplication {
 
   # Static scripts generated from commit-message's own parser.
   postInstall = ''
-    argparse-completions commit_message.cli:completion_parser \
-      --name commit-message --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd commit-message \
       --fish completions/commit-message.fish --zsh completions/_commit-message
   '';

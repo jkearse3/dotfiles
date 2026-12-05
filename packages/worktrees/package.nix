@@ -38,8 +38,7 @@ pkgs.python3Packages.buildPythonApplication {
   # Static scripts generated from worktrees' own parser: Tab runs worktrees
   # only to list worktree and repository names.
   postInstall = ''
-    argparse-completions worktrees.cli:completion_parser \
-      --name worktrees --out completions --path src
+    argparse-completions --out completions
     installShellCompletion --cmd worktrees \
       --fish completions/worktrees.fish --zsh completions/_worktrees
   '';
