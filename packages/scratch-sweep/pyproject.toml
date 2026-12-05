@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scratch-sweep"
+version = "0.0.0"
+description = "Report and remove idle build output left in temporary directories"
+requires-python = ">=3.12"
+
+[project.scripts]
+scratch-sweep = "scratch_sweep.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

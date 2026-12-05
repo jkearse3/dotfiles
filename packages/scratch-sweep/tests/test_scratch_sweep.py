@@ -16,8 +16,8 @@ from tempfile import TemporaryDirectory
 from typing import final, override
 from unittest.mock import patch
 
-import scratch_sweep
-from scratch_sweep import ProcessPath
+from scratch_sweep import cli as scratch_sweep
+from scratch_sweep.cli import ProcessPath
 
 
 CARGO_TAG = (

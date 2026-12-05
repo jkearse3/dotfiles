@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Locate and prepare the ignored `.agent/<name>` directory where agent tools
 keep local, per-repository state such as implement run records, and reserve new
 dated entries in it.
@@ -346,7 +345,3 @@ def succeeds(command: list[str], *, quiet: bool) -> bool:
         )
     except FileNotFoundError:
         return False
-
-
-if __name__ == "__main__":
-    sys.exit(main())

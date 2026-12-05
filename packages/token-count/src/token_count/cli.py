@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 import argparse
 import importlib
 import json
@@ -116,7 +114,3 @@ def main() -> int:
     if len(counts) > 1:
         print(f"total: {total} reference tokens ({ENCODING})")
     return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

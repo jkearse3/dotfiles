@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests agent-store against real Git and jj repositories and stub executables.
 
-`AGENT_STORE_PROGRAM` selects the program under test; it defaults to the
-script next to this directory. Real `git` and `jj` must be on PATH, so a
+`AGENT_STORE_PROGRAM` names the program under test, which the build sets to the
+installed one. Real `git` and `jj` must be on PATH, so a
 missing tool fails the suite rather than silently skipping what depends on it.
 """
 
@@ -19,9 +19,7 @@ from tempfile import TemporaryDirectory
 from typing import final, override
 
 
-PROGRAM = Path(
-    os.environ.get("AGENT_STORE_PROGRAM", Path(__file__).parents[1] / "agent-store.py")
-)
+PROGRAM = Path(os.environ["AGENT_STORE_PROGRAM"])
 REAL_GIT = shutil.which("git")
 REAL_JJ = shutil.which("jj")
 TIMESTAMP = "2026-01-02-030405"

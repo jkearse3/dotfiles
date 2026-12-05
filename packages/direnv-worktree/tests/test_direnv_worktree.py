@@ -10,12 +10,8 @@ from tempfile import TemporaryDirectory
 from typing import final, override
 
 
-BIN = Path(os.environ.get("DIRENV_WORKTREE_BIN", Path(__file__).parents[1]))
-PROGRAM = Path(
-    os.environ.get(
-        "DIRENV_WORKTREE_PROGRAM", Path(__file__).parents[1] / "direnv-worktree.py"
-    )
-)
+BIN = Path(os.environ["DIRENV_WORKTREE_BIN"])
+PROGRAM = Path(os.environ["DIRENV_WORKTREE_PROGRAM"])
 
 
 def run(

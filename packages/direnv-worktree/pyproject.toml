@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "direnv-worktree"
+version = "0.0.0"
+description = "Prepare direnv in new linked Git worktrees of repositories that opt in"
+requires-python = ">=3.12"
+
+[project.scripts]
+direnv-worktree = "direnv_worktree.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

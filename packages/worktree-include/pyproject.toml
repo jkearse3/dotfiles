@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "worktree-include"
+version = "0.0.0"
+description = "Copy the gitignored files a .worktreeinclude selects into a linked worktree"
+requires-python = ">=3.12"
+
+[project.scripts]
+worktree-include = "worktree_include.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

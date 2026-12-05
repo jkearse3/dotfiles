@@ -17,14 +17,18 @@ project-includes = [
   "packages/worktrees",
 ]
 search-path = [
+  "packages/agent-store/src",
   "packages/argparse-completions/src",
   "packages/commit-message/src",
   # The package root too, so its tests import `tests.support` as they do at run time.
   "packages/diff-review-eval",
   "packages/diff-review-eval/src",
+  "packages/direnv-worktree/src",
   "packages/herdr-jj-workspaces/src",
   "packages/jjx/src",
-  "packages/scratch-sweep",
+  "packages/scratch-sweep/src",
+  "packages/token-count/src",
+  "packages/worktree-include/src",
   "packages/worktrees/src",
 ]
 

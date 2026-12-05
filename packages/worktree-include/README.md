@@ -62,7 +62,8 @@ hook, so create jj workspaces with `jjx workspace add`, which does.
 
 ## Development
 
+The build runs every test against the program it installs:
+
 ```console
-$ python3 -B -m unittest discover -s packages/worktree-include/tests -p 'test_*.py'
 $ nix build .#worktree-include
 ```

@@ -10,11 +10,7 @@ from tempfile import TemporaryDirectory
 from typing import final, override
 
 
-PROGRAM = Path(
-    os.environ.get(
-        "WORKTREE_INCLUDE_PROGRAM", Path(__file__).parents[1] / "worktree-include.py"
-    )
-)
+PROGRAM = Path(os.environ["WORKTREE_INCLUDE_PROGRAM"])
 
 
 def run(

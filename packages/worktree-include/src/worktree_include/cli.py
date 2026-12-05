@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Copy the gitignored files a `.worktreeinclude` selects into a linked worktree.
 
 A file is copied from the repository's primary worktree only when it matches a
@@ -346,7 +345,3 @@ def clear_git_environment() -> None:
     )
     for variable in os.fsdecode(result.stdout).splitlines():
         _ = os.environ.pop(variable, None)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

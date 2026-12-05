@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-store"
+version = "0.0.0"
+description = "Locate and prepare a repository's ignored .agent state directories and reserve dated entries in them"
+requires-python = ">=3.12"
+
+[project.scripts]
+agent-store = "agent_store.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

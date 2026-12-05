@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import final
 
 from argparse_completions.testing import SHELLS, Shell, complete, installed_script
-from scratch_sweep import SWEEP_KINDS
+from scratch_sweep.cli import SWEEP_KINDS
 
 
 def installed_share() -> Path:

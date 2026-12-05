@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Report and remove idle, regenerable build output left in temporary space.
 
 Each sweep kind recognizes one kind of build output, such as a Cargo target
@@ -779,7 +778,3 @@ def format_age(seconds: float) -> str:
             else f"{count}{unit}"
         )
     raise AssertionError("unreachable")
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

@@ -3,51 +3,50 @@
   jujutsu,
   pkgs,
 }:
+let
+  inherit (pkgs) lib;
+  inherit (lib.importTOML ./pyproject.toml) project;
+in
+pkgs.python3Packages.buildPythonApplication {
+  pname = project.name;
+  inherit (project) version;
+  pyproject = true;
 
-pkgs.stdenvNoCC.mkDerivation {
-  pname = "agent-store";
-  version = "0-unstable";
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./pyproject.toml
+      ./src
+      ./tests
+    ];
+  };
 
-  src = ./.;
-
-  nativeBuildInputs = [ pkgs.python3Minimal ];
-
-  dontConfigure = true;
-  dontBuild = true;
+  build-system = [ pkgs.python3Packages.setuptools ];
 
   # Git and jj are not wrapped in: the store must be resolved with the same VCS
   # tools the user runs against the repository.
-  installPhase = ''
-    runHook preInstall
-
-    install -Dm755 agent-store.py "$out/bin/agent-store"
-    patchShebangs "$out/bin/agent-store"
-
-    runHook postInstall
-  '';
 
   # The suite builds real Git and jj repositories; jj reads and writes state
   # under HOME, which the build sandbox leaves unwritable.
-  doInstallCheck = true;
-  nativeInstallCheckInputs = [
+  nativeCheckInputs = [
     git
     jujutsu
-    pkgs.python3Minimal
+    pkgs.python3Packages.unittestCheckHook
   ];
-  installCheckPhase = ''
-    runHook preInstallCheck
-
+  unittestFlags = [
+    "-s"
+    "tests"
+  ];
+  preCheck = ''
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME"
-    AGENT_STORE_PROGRAM="$out/bin/agent-store" \
-      python3 -B -m unittest discover -s tests -p 'test_*.py'
-
-    runHook postInstallCheck
+    export AGENT_STORE_PROGRAM="$out/bin/agent-store"
   '';
+  pythonImportsCheck = [ "agent_store" ];
 
   meta = {
-    description = "Locate and prepare a repository's ignored .agent state directories and reserve dated entries in them";
-    license = pkgs.lib.licenses.mit;
+    inherit (project) description;
+    license = lib.licenses.mit;
     mainProgram = "agent-store";
   };
 }
