@@ -49,6 +49,28 @@ To build against a local checkout of the `dotfiles-private` input, set
 `~/dotfiles-private`, or a checkout path); plain `nix` commands need
 `--override-input dotfiles-private path:<checkout>` instead.
 
+## Completions
+
+Every argparse program a package in `packages/` installs ships fish and zsh
+completions generated at build time by `argparse-completions`. Scripts run only
+as activation helpers, such as
+`modules/home/vcs/jj/migrate-jj-signing-key/migrate.py`, are exempt.
+
+To give a program completions:
+
+1. Add a `completion_parser()` function that returns a fresh parser from the
+   same function the program parses with, and attach `complete_with` sources to
+   arguments whose values the shell cannot guess. Import `argparse_completions`
+   only inside that function, so the program never loads it when it runs.
+2. In its `package.nix`, add `argparse-completions` and `installShellFiles` to
+   `nativeBuildInputs`, and in `postInstall` run `argparse-completions` and
+   install both scripts with `installShellCompletion`. Never check the generated
+   scripts in.
+3. Test the completions in real fish and zsh with
+   `argparse_completions.testing`.
+
+`packages/worktrees` does all three.
+
 ## Workflow Tooling
 
 This repository defines the user's agent workflow and the tools it runs on. The
