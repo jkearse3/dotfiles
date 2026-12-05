@@ -12,13 +12,13 @@ concern about this repository:
    upstream release notes or changelog between the two versions, and match
    behavior, default, and deprecation changes against that usage. Stop when no
    advisory applies, no noted change matches usage, and no signal appears.
-2. **Trace.** For each match, trace the repository's call sites to their
-   externally visible effect and check whether tests exercise the changed
-   behavior. For an advisory, check whether the repository reaches the
-   vulnerable path. Stop when the change does not affect repository behavior or
-   tests cover it.
+2. **Trace.** Trace each matched use to its externally visible effect and check
+   whether tests exercise the changed behavior. For an advisory, check whether
+   the repository reaches the vulnerable path. Stop when the change does not
+   affect repository behavior or tests cover it.
 3. **Inspect.** When notes are missing or too vague to settle a trace, or a
-   signal needs code to judge, read the upstream source diff for only that area.
+   signal needs the upstream change itself to judge, read the upstream source
+   diff for only that area.
 
 Report a reachable advisory, a concerning signal, or an untested breaking change
 that affects the repository as a finding. List dependencies left unscreened in

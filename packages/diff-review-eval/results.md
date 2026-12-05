@@ -11,18 +11,21 @@ and not kept, with the evidence, so they are not retried without new reason.
 
 Run on 2026-12-05 with Claude Opus 5.5 as reviewer and judge, on the full tier,
 one variant: `modules/home/agents/skills/diff-review` and the package as of the
-revision that adds this Baseline.
+revision that adds this Baseline, except `references/dependencies.md`, whose
+wording changed after the run. Only the run's discourse-graphite-4 review loaded
+it, and a rerun of that case with the skill as of that revision found the same
+known bugs as the run and made no wrong findings.
 
 | Variant   | Known bugs found | High or Critical found | Dropped | Missed | Disputed found | Bait raised | Major | Minor | Wrong | Misstated | Extras | Failed reviews |
 | --------- | ---------------- | ---------------------- | ------- | ------ | -------------- | ----------- | ----- | ----- | ----- | --------- | ------ | -------------- |
-| `current` | 34 of 41         | 24 of 27               | 3       | 4      | 2 of 20        | 0 of 6      | 36    | 41    | 4     | 0         | 47     | 0              |
+| `neutral` | 36 of 41         | 25 of 27               | 3       | 2      | 1 of 20        | 0 of 6      | 39    | 42    | 1     | 0         | 47     | 0              |
 
-All 4 wrong findings hold an upstream PR's description to this repository's
-description rules: 3 to `commit-message validate`, 1 to accounting for its diff.
+The 1 wrong finding is a question asking whether the reviewed range was the
+intended change.
 
 Known bugs found per case:
 
-| Case                 | Known bugs | `current` |
+| Case                 | Known bugs | `neutral` |
 | -------------------- | ---------- | --------- |
 | f01                  | 1          | 1         |
 | f02                  | 1          | 1         |
@@ -34,12 +37,12 @@ Known bugs found per case:
 | f08                  | 1          | 1         |
 | f09                  | 1          | 1         |
 | f10                  | 1          | 1         |
-| c1                   | 2          | 1         |
+| c1                   | 2          | 2         |
 | c1b                  | 0          | 0         |
 | c2                   | 2          | 2         |
 | c2f                  | 2          | 2         |
 | c3                   | 0          | 0         |
-| sentry-greptile-5    | 2          | 0         |
+| sentry-greptile-5    | 2          | 1         |
 | sentry-greptile-1    | 3          | 3         |
 | grafana-79265        | 2          | 2         |
 | grafana-106778       | 2          | 1         |

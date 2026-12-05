@@ -3,8 +3,8 @@
 Review exists to stop a change from becoming a liability once it merges. Report
 only blockers: defects that hurt someone on a real path, meaning normal use,
 real-world input, a real failure, or an attacker at a trust boundary, never a
-contrived input. Code that sorts outside input into kinds it acts on will meet a
-kind it has no case for, so dropping that kind, or treating it as one it
+contrived input. Anything that sorts outside input into kinds it acts on will
+meet a kind it has no case for, so dropping that kind, or treating it as one it
 handles, without an error is on a real path; a value of a kind it handles still
 needs a real source that sends it. What the target adds for others to use, such
 as a public function, an interface implementation, a command, or a configuration
@@ -51,12 +51,13 @@ Nothing else is a finding: style the repository's tooling does not enforce,
 preferring another accurate name, refactoring and reuse ideas, duplication, dead
 code for its own sake, and advice to "consider".
 
-Judge each artifact the way its consumer uses it: code by what it does when it
-runs, and text by what a reasonable reader does after reading it in context. A
-`text` finding quotes the text and names the wrong action or belief a reader
-following it would take; an ambiguity the surrounding text resolves, or a gap a
-competent agent would fill sensibly, is not a finding, but a false claim or a
-description that breaks its rules is, however inconsequential it seems.
+Judge each artifact the way its consumer uses it: code, configuration, and data
+by what the program that runs or reads them does, and text by what a reasonable
+reader, person or agent, does after reading it in context. A `text` finding
+quotes the text and names the wrong action or belief a reader following it would
+take; an ambiguity the surrounding text resolves, or a gap a competent agent
+would fill sensibly, is not a finding, but a false claim or a description that
+breaks its rules is, however inconsequential it seems.
 
 A decision settles what it decides, not consequences it shows no sign of having
 weighed. Declaring a lost guarantee or breaking change discloses it; only a
@@ -67,33 +68,32 @@ that decision. Report a suspected blocker the evidence cannot settle as a
 
 ## Root Cause
 
-Name each defect's **root cause**: the guarantee the code or text lacks, such as
-"every loop path either makes progress or asks" or "every claim in this
-description matches its diff", not just the path that broke. Find every path in
-the target, or elsewhere that the target made wrong, that guarantee should cover
-by searching for it, not from what you happened to read, and check each; each
-one that fails joins the finding's **path set**. Defects that share a missing
-guarantee are one finding. When earlier findings keep recurring in one
-component, several defects stem from its structure, or defects arise in what
-corrections of earlier findings added, and a simpler structure would remove
-them, report one finding proposing that structure, with those defects as its
-path set; it may drop mechanism added for earlier findings that no longer count
-or that it resolves.
+Name each defect's **root cause**: the missing guarantee, such as "every loop
+path either makes progress or asks" or "every claim in this description matches
+its diff", not just the path that broke. Find every path in the target, or
+elsewhere that the target made wrong, that guarantee should cover by searching
+for it, not from what you happened to read, and check each; each one that fails
+joins the finding's **path set**. Defects that share a missing guarantee are one
+finding. When earlier findings keep recurring in one component, several defects
+stem from its structure, or defects arise in what corrections of earlier
+findings added, and a simpler structure would remove them, report one finding
+proposing that structure, with those defects as its path set; it may drop
+mechanism added for earlier findings that no longer count or that it resolves.
 
 ## Correction
 
 Give the smallest change that fixes the root cause, never a workaround that
 hides the symptom, including a check downstream of where the bad state arises.
-The correction keeps the guarantee itself: its code adds no path that breaks it,
-and its text makes only claims the code supports. When text claims more than the
-code enforces and nothing relies on the broader claim, narrowing the text is the
-fix. A text correction replaces or shortens text rather than appending, and one
-to agent text follows `skill-style`. The correction stays within the code the
+The correction keeps the guarantee itself: it adds no path that breaks it, and
+its text makes only claims the system supports. When text claims more than the
+system enforces and nothing relies on the broader claim, narrowing the text is
+the fix. A text correction replaces or shortens text rather than appending, and
+one to agent text follows `skill-style`. The correction stays within what the
 target changes or made inconsistent, plus checks for its behavior. When the root
-fix needs more, such as code outside the target or a changed external contract,
-the finding is `design`: state the real fix and what it touches, the contained
-workaround and the risk it leaves, and whether the approach itself needs
-rethinking.
+fix needs more, such as changes outside the target or a changed external
+contract, the finding is `design`: state the real fix and what it touches, the
+contained workaround and the risk it leaves, and whether the approach itself
+needs rethinking.
 
 ## Shape
 

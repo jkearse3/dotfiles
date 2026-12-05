@@ -13,13 +13,14 @@ scope in full, reading the rest of the repository as context.
 ## Trace
 
 1. **List the behaviors and claims** the target adds, changes, or removes.
-   Behaviors are commands, keys, APIs, config, data formats, outputs, and
-   failure handling; for each mechanism the target replaces or removes, also
-   list the guarantees the old one gave, including implicit ones such as
-   validation, permission scope, error reporting, and ordering. Claims are every
-   statement in each revision description and in text the target adds or
-   changes, plus every statement elsewhere in the repository about a name the
-   step 2 search finds or a guarantee the target changes.
+   Behaviors are commands, keys, APIs, config, data formats, outputs, failure
+   handling, and instructions an agent or person follows; for each mechanism the
+   target replaces or removes, also list the guarantees the old one gave,
+   including implicit ones such as validation, permission scope, error
+   reporting, and ordering. Claims are every statement in each revision
+   description and in text the target adds or changes, plus every statement
+   elsewhere in the repository about a name the step 2 search finds or a
+   guarantee the target changes.
 2. **Trace each behavior** from every trigger to what a user, caller, or system
    observes, comparing with the base where behavior changed. Find triggers by
    searching for every reference to each name the target adds, changes, or
@@ -31,7 +32,7 @@ scope in full, reading the rest of the repository as context.
    - `behavior`: a result, such as a return value, error, or exit status, that
      no reader handles, or a failure that looks like the success or absence it
      resembles; a loop, retry, or long-running process with a path that never
-     ends or makes no progress; a guard sibling code has that the changed code
+     ends or makes no progress; a guard its siblings have that the changed one
      lacks; a state the target's types admit that a consumer mishandles or
      silently defaults on; uniqueness or a cross-record reference enforced only
      in application code, which concurrent writers race past.
@@ -41,12 +42,12 @@ scope in full, reading the rest of the repository as context.
      written for rather than the widest input it admits; credentials, personal
      data, or license-restricted material in the diff; a check that reads or
      changes production, shared, or other non-disposable state.
-   - `landing` and `text`: a listed claim the code does not bear out; check each
-     one, since text goes stale a sentence at a time and a sample misses most of
-     it. Every description must state nothing false, but only one whose
-     revision's author email is the repository's configured user email
-     (`jj config get user.email`, or `git config user.email` without jj) must
-     also account for its diff and follow the format rules: run
+   - `landing` and `text`: a listed claim that what it describes does not bear
+     out; check each one, since text goes stale a sentence at a time and a
+     sample misses most of it. Every description must state nothing false, but
+     only one whose revision's author email is the repository's configured user
+     email (`jj config get user.email`, or `git config user.email` without jj)
+     must also account for its diff and follow the format rules: run
      `printf '%s\n' "$desc" | commit-message validate --require-body --conventional`
      on each such description, dropping `--conventional` when repository docs
      define their own format, and judge the rules it cannot check by reading.
