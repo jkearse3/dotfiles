@@ -9,7 +9,6 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypeVar
 
-
 CommandError = TypeVar("CommandError", bound=Exception)
 
 
@@ -40,7 +39,8 @@ def checked_bytes(
     cwd: Path | None = None,
     stdin: bytes | None = None,
 ) -> bytes:
-    """Return COMMAND's stdout, raising ERROR_TYPE with captured diagnostics on failure."""
+    """Return COMMAND's stdout, raising ERROR_TYPE with captured diagnostics on
+    failure."""
     result = capture_bytes(command, error_type=error_type, cwd=cwd, stdin=stdin)
     if result.returncode != 0:
         detail = os.fsdecode(result.stderr).strip()

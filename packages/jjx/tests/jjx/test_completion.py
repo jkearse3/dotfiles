@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import final, override
 
 from argparse_completions.testing import SHELLS, Shell, complete, installed_script
-
 from jjx.cli import COMMANDS
 
 

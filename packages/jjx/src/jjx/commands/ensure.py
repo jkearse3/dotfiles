@@ -215,8 +215,7 @@ def _reject_git_lfs(checkout: GitCheckout) -> None:
             "core.attributesFile",
         ],
         check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
     if configured.returncode == 0:
         value = os.fsdecode(configured.stdout).strip()
@@ -676,9 +675,7 @@ def _git_config_value(root: Path, key: str, *, boolean: bool = False) -> str | N
     if boolean:
         command.append("--type=bool")
     command.extend(["--get", key])
-    result = subprocess.run(
-        command, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
+    result = subprocess.run(command, check=False, capture_output=True)
     if result.returncode == 1:
         return None
     if result.returncode != 0:
@@ -686,7 +683,7 @@ def _git_config_value(root: Path, key: str, *, boolean: bool = False) -> str | N
         suffix = f": {detail}" if detail != "" else ""
         raise EnsureError(f"could not read git config {key}{suffix}")
     value = os.fsdecode(result.stdout)
-    return value[:-1] if value.endswith("\n") else value
+    return value.removesuffix("\n")
 
 
 def _git_identity(checkout: GitCheckout) -> GitIdentity | None:
@@ -829,8 +826,7 @@ def _remote_head_branch(root: Path, remote: str) -> str | None:
     result = subprocess.run(
         ["git", "-C", os.fspath(root), "symbolic-ref", "--quiet", ref],
         check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
     if result.returncode == 1:
         return None
@@ -927,8 +923,7 @@ def _track_default_bookmark(checkout: GitCheckout) -> None:
             symbol,
         ],
         check=False,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
     if result.returncode != 0:
         detail = os.fsdecode(result.stderr).strip()
@@ -1013,7 +1008,8 @@ def _require_colocated_workspace(start: Path) -> None:
 
 
 def _jj_workspace_root(start: Path) -> Path | None:
-    """Return the nearest canonical ancestor-or-self of START holding a ``.jj`` directory."""
+    """Return the nearest canonical ancestor-or-self of START holding a ``.jj``
+    directory."""
     try:
         path = start.resolve(strict=True)
     except OSError:

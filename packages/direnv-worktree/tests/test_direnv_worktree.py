@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import os
@@ -8,7 +6,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import final, override
-
 
 BIN = Path(os.environ["DIRENV_WORKTREE_BIN"])
 PROGRAM = Path(os.environ["DIRENV_WORKTREE_PROGRAM"])
@@ -25,8 +22,7 @@ def run(
         check=check,
         cwd=cwd,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
 
 

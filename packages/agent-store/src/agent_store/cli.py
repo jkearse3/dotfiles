@@ -19,7 +19,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-
 USAGE = """\
 usage: agent-store root --workspace <absolute-workspace>
        agent-store dir --workspace <absolute-workspace> <name>

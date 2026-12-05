@@ -1,14 +1,11 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
-
-from collections.abc import MutableMapping
-from contextlib import AbstractContextManager
 
 import io
 import os
 import subprocess
 import unittest
+from collections.abc import MutableMapping
+from contextlib import AbstractContextManager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import final, override
@@ -20,9 +17,7 @@ from jjx.commands import ensure as cli
 def run(
     *arguments: str, check: bool = True, cwd: Path | None = None
 ) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(
-        arguments, cwd=cwd, check=check, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
+    return subprocess.run(arguments, cwd=cwd, check=check, capture_output=True)
 
 
 class RepositoryFixture(unittest.TestCase):
@@ -660,9 +655,11 @@ class EnsureSafetyTests(RepositoryFixture):
 
     def test_rejects_unregistered_linked_worktree_before_initialization(self) -> None:
         linked = self.linked("linked")
-        with patch.object(cli, "_worktree_paths", return_value=[self.primary]):
-            with self.assertRaisesRegex(cli.EnsureError, "not uniquely registered"):
-                _ = cli.ensure(linked)
+        with (
+            patch.object(cli, "_worktree_paths", return_value=[self.primary]),
+            self.assertRaisesRegex(cli.EnsureError, "not uniquely registered"),
+        ):
+            _ = cli.ensure(linked)
         self.assertFalse((linked / ".jj").exists())
 
     def test_rejects_existing_or_wrong_stale_target_without_mutation(self) -> None:
@@ -715,9 +712,11 @@ class EnsureSafetyTests(RepositoryFixture):
                 raise cli.EnsureError("simulated failure")
             return real_run(command, cwd=cwd)
 
-        with patch.object(cli, "_run", side_effect=fail):
-            with self.assertRaisesRegex(cli.EnsureError, "simulated failure"):
-                _ = cli.ensure(linked)
+        with (
+            patch.object(cli, "_run", side_effect=fail),
+            self.assertRaisesRegex(cli.EnsureError, "simulated failure"),
+        ):
+            _ = cli.ensure(linked)
         self.assertFalse((linked / ".jj").exists())
         self.assertTrue((linked / ".git").exists())
         self.assertEqual((linked / "tracked").read_text(), "initial\n")
@@ -727,9 +726,11 @@ class EnsureSafetyTests(RepositoryFixture):
         _ = cli.ensure(linked)
         identity = self.private_git(linked) / "jj-ensure-target"
         identity.unlink()
-        with patch("os.fsync", side_effect=OSError("simulated sync failure")):
-            with self.assertRaisesRegex(cli.EnsureError, "simulated sync failure"):
-                _ = cli.ensure(linked)
+        with (
+            patch("os.fsync", side_effect=OSError("simulated sync failure")),
+            self.assertRaisesRegex(cli.EnsureError, "simulated sync failure"),
+        ):
+            _ = cli.ensure(linked)
         self.assertFalse(identity.exists())
         self.assertEqual(cli.ensure(linked), linked)
         self.assertTrue(identity.is_file())
@@ -739,9 +740,11 @@ class EnsureSafetyTests(RepositoryFixture):
         _ = cli.ensure(linked)
         target_file = linked / ".jj" / "repo" / "store" / "git_target"
         original = target_file.read_bytes()
-        with patch("os.replace", side_effect=OSError("simulated write failure")):
-            with self.assertRaisesRegex(cli.EnsureError, "atomically repair"):
-                cli._write_target_atomic(target_file, Path("/replacement"))
+        with (
+            patch("os.replace", side_effect=OSError("simulated write failure")),
+            self.assertRaisesRegex(cli.EnsureError, "atomically repair"),
+        ):
+            cli._write_target_atomic(target_file, Path("/replacement"))
         self.assertEqual(target_file.read_bytes(), original)
 
     def test_failed_post_repair_validation_restores_target(self) -> None:
@@ -763,9 +766,11 @@ class EnsureSafetyTests(RepositoryFixture):
                 raise cli.EnsureError("simulated validation failure")
             real_validate(checkout)
 
-        with patch.object(cli, "_validate", side_effect=fail_after_repair):
-            with self.assertRaisesRegex(cli.EnsureError, "restored stale target"):
-                _ = cli.ensure(linked)
+        with (
+            patch.object(cli, "_validate", side_effect=fail_after_repair),
+            self.assertRaisesRegex(cli.EnsureError, "restored stale target"),
+        ):
+            _ = cli.ensure(linked)
         self.assertEqual(target_file.read_bytes(), stale)
 
 

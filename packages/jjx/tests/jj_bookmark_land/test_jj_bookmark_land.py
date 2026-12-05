@@ -1,14 +1,12 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import contextlib
-from contextlib import AbstractContextManager
-from collections.abc import MutableMapping, Sequence
 import io
 import os
 import subprocess
 import unittest
+from collections.abc import MutableMapping, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import cast, override
@@ -25,8 +23,7 @@ def run(
         arguments,
         cwd=cwd,
         check=check,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
 
 
@@ -98,7 +95,8 @@ class LandTests(RepositoryFixture):
         )  # fmt: skip
 
     def add_origin(self) -> None:
-        """Publish the repository's bookmarks to a local `origin` remote and fetch them."""
+        """Publish the repository's bookmarks to a local `origin` remote and fetch
+        them."""
         origin_directory = TemporaryDirectory()
         self.addCleanup(origin_directory.cleanup)
         origin = Path(origin_directory.name) / "origin.git"

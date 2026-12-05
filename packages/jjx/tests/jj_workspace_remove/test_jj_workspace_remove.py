@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import os
@@ -11,7 +9,6 @@ from tempfile import TemporaryDirectory
 from typing import final, override
 
 import jjx
-
 
 PACKAGE_PARENT = Path(jjx.__file__).resolve().parents[1]
 
@@ -27,8 +24,7 @@ def run(
         cwd=cwd,
         check=check,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
 
 

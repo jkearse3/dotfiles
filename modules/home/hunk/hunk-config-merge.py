@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """Merge tracked fallback preferences into Hunk's writable user config."""
 
 from __future__ import annotations
@@ -29,11 +27,14 @@ def merge_missing_top_level_defaults(
 ) -> bool:
     """Add absent top-level defaults without replacing user-owned values."""
     changed = False
+    # tomlkit types a document as an unparameterized dict, so its keys are
+    # declared here.
+    key: str
     for key in defaults_document:
         if key in live_document:
             continue
 
-        live_document.add(key, copy.deepcopy(defaults_document.item(key)))
+        _ = live_document.add(key, copy.deepcopy(defaults_document.item(key)))
         changed = True
 
     return changed
@@ -49,11 +50,11 @@ def write_atomic(path: Path, content: str, mode: int) -> None:
 
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as temporary_file:
-            temporary_file.write(content)
+            _ = temporary_file.write(content)
             temporary_file.flush()
             os.fsync(temporary_file.fileno())
         temporary_path.chmod(mode)
-        temporary_path.replace(path)
+        _ = temporary_path.replace(path)
     finally:
         temporary_path.unlink(missing_ok=True)
 
@@ -88,7 +89,7 @@ def main(arguments: list[str]) -> int:
 
     try:
         merge_hunk_config(Path(arguments[1]), Path(arguments[2]))
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 - every failure is reported alike
         print(f"hunk-config-merge: {error}", file=sys.stderr)
         return 1
 

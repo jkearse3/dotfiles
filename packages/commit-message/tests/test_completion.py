@@ -1,4 +1,5 @@
-"""The fish and zsh completions, run in real shells against the installed commit-message.
+"""The fish and zsh completions, run in real shells against the installed
+commit-message.
 
 The installed commit-message is the one on PATH, and its scripts are the ones
 argparse-completions generated from its parser.

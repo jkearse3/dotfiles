@@ -8,9 +8,16 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol, TextIO
 
-from .commands import bookmark_backup, bookmark_land, bookmark_queries
-from .commands import description_format, ensure, interactive, workspace_add
-from .commands import workspace_remove
+from .commands import (
+    bookmark_backup,
+    bookmark_land,
+    bookmark_queries,
+    description_format,
+    ensure,
+    interactive,
+    workspace_add,
+    workspace_remove,
+)
 
 
 class CommandHandler(Protocol):

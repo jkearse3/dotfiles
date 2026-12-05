@@ -24,7 +24,6 @@ from collections.abc import Sequence
 from enum import Enum
 from pathlib import Path
 
-
 INCLUDE_FILE = ".worktreeinclude"
 JJ_METADATA_PREFIX = b".jj/"
 GIT = os.environ.get("WORKTREE_INCLUDE_GIT", "git")
@@ -322,8 +321,8 @@ def git(
         (GIT, *arguments),
         cwd=cwd,
         input=stdin,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
+        check=False,
     )
     if result.returncode not in allowed_codes:
         if failure is not None:
@@ -341,7 +340,7 @@ def clear_git_environment() -> None:
     """Drop repository-scoped variables such as GIT_DIR that a calling Git hook
     may export, so every command resolves its repository from its own cwd."""
     result = subprocess.run(
-        (GIT, "rev-parse", "--local-env-vars"), stdout=subprocess.PIPE
+        (GIT, "rev-parse", "--local-env-vars"), stdout=subprocess.PIPE, check=False
     )
     for variable in os.fsdecode(result.stdout).splitlines():
         _ = os.environ.pop(variable, None)

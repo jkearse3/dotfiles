@@ -378,7 +378,8 @@ def fingerprint_of(public_key_file: Path) -> str | None:
 
 
 def read_public_key(public_key_file: Path) -> str | None:
-    """Return the ``<type> <key>`` fields of a public key file, or None when unreadable."""
+    """Return the ``<type> <key>`` fields of a public key file, or None when
+    unreadable."""
     try:
         fields = public_key_file.read_text(encoding="utf-8").split("\n", 1)[0].split()
     except (OSError, UnicodeDecodeError):

@@ -425,8 +425,7 @@ def looks_preformatted(line: str) -> bool:
         plain.startswith(("```", "~~~", ">", "|", "#", "$ ", "./"))
         or "\t" in plain
         or " | " in plain
-        or plain.endswith(" \\")
-        or plain.endswith("  ")
+        or plain.endswith((" \\", "  "))
         or plain[0] in "{["
         or re.fullmatch(r"(?:={3,}|-{3,}|\*{3,})", plain) is not None
         or DIFF_HEADER_RE.fullmatch(plain) is not None

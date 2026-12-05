@@ -1,4 +1,5 @@
-"""herdr-jj-workspace driving the Herdr desktop app through fake herdr-app and hc executables."""
+"""herdr-jj-workspace driving the Herdr desktop app through fake herdr-app and hc
+executables."""
 
 from __future__ import annotations
 
@@ -106,7 +107,8 @@ exit "${FAKE_FZF_STATUS:-130}"
 def app_space(
     space_id: str, folder: Path, terminal: str, *, shown: bool = False
 ) -> dict[str, object]:
-    """Return a space on this machine with one tab showing TERMINAL, shaped like one in ``herdr-app ls``."""
+    """Return a space on this machine with one tab showing TERMINAL, shaped like one in
+    ``herdr-app ls``."""
     return {
         "id": space_id,
         "name": folder.name,
@@ -137,7 +139,8 @@ def app_space(
 def terminal_record(
     address: str, start: Path, now: Path | None, space_id: str
 ) -> dict[str, object]:
-    """Return a terminal shaped like ``hc get --json``'s, started in START and now in NOW."""
+    """Return a terminal shaped like ``hc get --json``'s, started in START and now in
+    NOW."""
     record: dict[str, object] = {
         "address": address,
         "state": "live",
@@ -158,7 +161,8 @@ def terminal_record(
 class AppHostTests(unittest.TestCase):
     @override
     def setUp(self) -> None:
-        # Resolved, so paths the CLI resolves compare equal on macOS's /var -> /private/var.
+        # Resolved, so paths the CLI resolves compare equal on macOS's /var ->
+        # /private/var.
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root)
         home = self.root / "home"
@@ -282,7 +286,8 @@ class AppHostTests(unittest.TestCase):
         )
 
     def create_bookmarks_to_stack_on(self) -> None:
-        """Bookmark base on the initial commit and newer on a later sibling, so neither is trunk()."""
+        """Bookmark base on the initial commit and newer on a later sibling, so neither
+        is trunk()."""
         _ = self.jj("bookmark", "create", "base", "-r", "@-")
         _ = subprocess.run(
             ["jj", "-R", str(self.repo), "new", "--no-edit", "@-", "-m", "later"],
@@ -295,12 +300,14 @@ class AppHostTests(unittest.TestCase):
         )
 
     def create_bookmark_described(self, name: str, description: str) -> None:
-        """Bookmark NAME on a new child of the initial commit whose description is DESCRIPTION."""
+        """Bookmark NAME on a new child of the initial commit whose description is
+        DESCRIPTION."""
         _ = self.jj("new", "--no-edit", "@-", "-m", description)
         _ = self.jj("bookmark", "create", name, "-r", "latest(@-+ ~ @)")
 
     def push_main_as_trunk(self) -> None:
-        """Bookmark main on the initial commit and push it to origin, so trunk() resolves to main@origin."""
+        """Bookmark main on the initial commit and push it to origin, so trunk()
+        resolves to main@origin."""
         remote = self.root / "remote.git"
         _ = subprocess.run(
             ["git", "init", "--bare", str(remote)],
@@ -683,7 +690,8 @@ class AppHostTests(unittest.TestCase):
         self.assertEqual(self.workspace_names(), ["default"])
 
     def test_prompt_add_base_leaves_out_deleted_bookmarks(self) -> None:
-        # A bookmark deleted locally but still on a tracked remote stays listed by jj as deleted.
+        # A bookmark deleted locally but still on a tracked remote stays listed by jj as
+        # deleted.
         remote = self.root / "remote.git"
         _ = subprocess.run(
             ["git", "init", "--bare", str(remote)],
@@ -709,7 +717,8 @@ class AppHostTests(unittest.TestCase):
 
         result = self.run_cli("prompt-add", stdin="feature\n")
         self.assertEqual(result.returncode, 0, result.stderr)
-        # trunk() covers main and base, which share its commit, so only newer is listed after it.
+        # trunk() covers main and base, which share its commit, so only newer is listed
+        # after it.
         self.assertEqual(
             self.fzf_base_input.read_text().splitlines(),
             ["trunk()", f"newer \t{self.change_id('newer')} \tlater"],
@@ -760,7 +769,8 @@ class AppHostTests(unittest.TestCase):
         return self.fzf_input.read_text().split("\n")[:-1]
 
     def add_listed_repository(self, name: str) -> Path:
-        """Make ~/NAME, a jj repository with bookmark elsewhere on a commit described "other work"."""
+        """Make ~/NAME, a jj repository with bookmark elsewhere on a commit described
+        "other work"."""
         repository = self.root / "home" / name
         _ = subprocess.run(
             ["jj", "git", "init", str(repository)],
@@ -792,13 +802,15 @@ class AppHostTests(unittest.TestCase):
         return repository
 
     def add_failing_repository(self, name: str) -> Path:
-        """Make ~/NAME, whose bare .jj directory counts as a primary checkout but makes jj fail."""
+        """Make ~/NAME, whose bare .jj directory counts as a primary checkout but makes
+        jj fail."""
         repository = self.root / "home" / name
         (repository / ".jj").mkdir(parents=True)
         return repository
 
     def assert_unlisted_row(self, row: str, label: str) -> None:
-        """Assert ROW is LABEL's only row: trunk() with why its bookmarks are not listed."""
+        """Assert ROW is LABEL's only row: trunk() with why its bookmarks are not
+        listed."""
         self.assertRegex(row, rf"^{label} *\ttrunk\(\) \t\(bookmarks not listed: ")
 
     def test_prompt_add_pick_enter_picks_first_repository_on_trunk(self) -> None:
@@ -1118,7 +1130,8 @@ class AppHostTests(unittest.TestCase):
         label: str = "jj",
         release_after: str | None = None,
     ) -> None:
-        """Make the next jj command in REPOSITORY wait until it is released, logging its progress to EVENTS.
+        """Make the next jj command in REPOSITORY wait until it is released, logging its
+        progress to EVENTS.
 
         "LABEL listing" is appended once jj waits, and "LABEL released" just
         before it is released: once RELEASE_AFTER is a line of EVENTS or, with
@@ -1149,7 +1162,8 @@ class AppHostTests(unittest.TestCase):
                 return False
 
         def release() -> None:
-            # Opening the FIFO without blocking fails with ENXIO until jj has it open for reading.
+            # Opening the FIFO without blocking fails with ENXIO until jj has it open
+            # for reading.
             deadline = time.monotonic() + 10
             while True:
                 try:

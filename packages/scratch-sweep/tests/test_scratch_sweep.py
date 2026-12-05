@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import contextlib
@@ -18,7 +16,6 @@ from unittest.mock import patch
 
 from scratch_sweep import cli as scratch_sweep
 from scratch_sweep.cli import ProcessPath
-
 
 CARGO_TAG = (
     "Signature: 8a477f597d28d172789f06886806bc55\n"

@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import os
@@ -14,7 +12,6 @@ from typing import cast, final, override
 from unittest.mock import patch
 
 from jjx.commands import bookmark_backup as cli
-
 
 FEATURE_BOOKMARK = "feature/api-redesign"
 BACKUP_TIME = datetime(2026, 9, 22, 2, 5, 2, tzinfo=UTC)
@@ -31,8 +28,7 @@ def run(
         arguments,
         cwd=cwd,
         check=check,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
 
 

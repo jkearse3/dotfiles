@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 from typing import cast
 
-
 OPT_IN_KEY = "direnv.worktreeAutoAllow"
 GIT = os.environ.get("DIRENV_WORKTREE_GIT", "git")
 DIRENV = os.environ.get("DIRENV_WORKTREE_DIRENV", "direnv")
@@ -19,9 +18,7 @@ class HookError(Exception):
 
 
 def run(*arguments: str, cwd: Path | None = None) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(
-        arguments, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
+    return subprocess.run(arguments, cwd=cwd, capture_output=True, check=False)
 
 
 def git(*arguments: str, cwd: Path | None = None) -> subprocess.CompletedProcess[bytes]:
@@ -89,7 +86,10 @@ def primary_root(checkout: Path) -> Path:
 
 def direnv(*arguments: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
-        (DIRENV, *arguments), stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        (DIRENV, *arguments),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
     )
 
 

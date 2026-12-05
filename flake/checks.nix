@@ -106,9 +106,9 @@ in
           '';
         };
 
-        # `pyrefly.toml` selects the checked directories and import roots, and
-        # `ruff.toml` the files Ruff lints, so the fileset carries every Python
-        # source and project file rather than repeating those lists.
+        # `pyrefly.toml` selects the checked directories and import roots, so
+        # the fileset carries every Python source and project file rather than
+        # repeating those lists; Ruff lints every Python file in it.
         lint-python = mkLintCheck {
           name = "lint-python";
           fileset = lib.fileset.unions [

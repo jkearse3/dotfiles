@@ -3,8 +3,8 @@ from __future__ import annotations
 import argparse
 import io
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from collections.abc import Sequence
+from contextlib import redirect_stderr, redirect_stdout
 from typing import final
 from unittest.mock import patch
 

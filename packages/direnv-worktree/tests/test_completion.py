@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
-"""The fish and zsh completions, run in real shells against the installed direnv-worktree.
+"""The fish and zsh completions, run in real shells against the installed
+direnv-worktree.
 
 The installed direnv-worktree is the one on PATH, and its scripts are the ones
 argparse-completions generated from its parser.

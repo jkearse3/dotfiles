@@ -11,7 +11,6 @@ from typing import cast
 from .process import capture_text, run_status
 from .revsets import bookmark_revset, decode_json_string, exact_string_pattern
 
-
 _BOOKMARK_CANDIDATE_TEMPLATE = (
     'if(!remote, json(name) ++ "\\t" ++ '
     'if(self.conflict(), "conflicted\\tconflicted\\tconflicted bookmark", '

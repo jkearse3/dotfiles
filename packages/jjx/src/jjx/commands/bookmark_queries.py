@@ -10,7 +10,6 @@ from typing import cast
 from .process import capture_text
 from .revsets import decode_json_string
 
-
 BookmarkStackEntry = tuple[str, ...]
 QueryResult = str | Sequence[str] | None
 

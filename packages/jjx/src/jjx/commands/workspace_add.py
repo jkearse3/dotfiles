@@ -30,12 +30,12 @@ from typing import cast
 
 from .process import capture_bytes, checked_bytes
 
-
 FOLLOW_UPS: tuple[tuple[str, ...], ...] = (
     ("worktree-include",),
     ("direnv-worktree", "prepare"),
 )
-"""Commands run in order in every new workspace, each given its root as the last argument."""
+"""Commands run in order in every new workspace, each given its root as the last
+argument."""
 
 REPOSITORY_OPTIONS = ("-R", "--repository")
 
@@ -259,7 +259,8 @@ def default_destination(name: str) -> Path:
 
 
 def default_destinations_folder() -> Path:
-    """Return the folder holding the current repository's default workspace destinations.
+    """Return the folder holding the current repository's default workspace
+    destinations.
 
     The folder is ``~/.worktrees/<repository>``, where ``<repository>`` is the
     primary checkout's path relative to the home directory, or ``_/``
@@ -279,7 +280,8 @@ def default_destinations_folder() -> Path:
 
 
 def _primary_checkout() -> Path:
-    """Return the resolved root of the workspace that owns the current workspace's repository.
+    """Return the resolved root of the workspace that owns the current workspace's
+    repository.
 
     A workspace added by ``jj workspace add`` has a ``.jj/repo`` file holding
     the path, relative to its ``.jj`` folder, of the owning workspace's
@@ -432,7 +434,8 @@ def create_path_parser(prog: str) -> argparse.ArgumentParser:
 
 
 def create_completion_parser(prog: str) -> argparse.ArgumentParser:
-    """Describe the ``jj workspace add`` arguments jjx workspace add forwards, for completion.
+    """Describe the ``jj workspace add`` arguments jjx workspace add forwards, for
+    completion.
 
     jjx workspace add forwards its arguments to jj unparsed, so it never
     parses with this; shell completion offers these arguments.
@@ -460,7 +463,8 @@ def create_completion_parser(prog: str) -> argparse.ArgumentParser:
 
 
 def path_main(arguments: Sequence[str], *, prog: str) -> int:
-    """Run ``jjx workspace path``: print a default destination, or the folder holding them."""
+    """Run ``jjx workspace path``: print a default destination, or the folder holding
+    them."""
     parsed = create_path_parser(prog).parse_args(arguments)
     name = cast(str | None, parsed.name)
     try:

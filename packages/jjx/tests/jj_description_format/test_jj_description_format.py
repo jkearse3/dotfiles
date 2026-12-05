@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import io
@@ -11,7 +9,6 @@ from typing import cast, final, override
 from unittest.mock import patch
 
 from jjx.commands import description_format as cli
-
 
 MESSY_DESCRIPTION = (
     "feat(scope): add a thing\n"
@@ -30,8 +27,7 @@ def run(
         arguments,
         cwd=cwd,
         check=check,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
 
 
@@ -62,8 +58,7 @@ class RepositoryFixture(unittest.TestCase):
             cwd=self.repository,
             check=True,
             input=text.encode(),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
         )
 
     def description(self, revision: str = "@") -> str:
@@ -132,11 +127,11 @@ class ReformatTests(RepositoryFixture):
         self.describe(f"{subject}\n")
         errors = io.StringIO()
 
-        with patch("sys.stderr", errors):
-            with self.assertRaisesRegex(
-                cli.DescriptionFormatError, "failed validation"
-            ):
-                _ = cli.reformat("@", cwd=self.repository)
+        with (
+            patch("sys.stderr", errors),
+            self.assertRaisesRegex(cli.DescriptionFormatError, "failed validation"),
+        ):
+            _ = cli.reformat("@", cwd=self.repository)
 
         self.assertIn("- line 1: subject is 73 characters", errors.getvalue())
         self.assertEqual(self.description(), f"{subject}\n")

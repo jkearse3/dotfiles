@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import os
@@ -8,7 +6,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import final, override
-
 
 PROGRAM = Path(os.environ["WORKTREE_INCLUDE_PROGRAM"])
 

@@ -7,7 +7,9 @@
 #
 # The modules come from the `dependencies` of each package built with
 # nixpkgs' Python builders, which `overridePythonAttrs` marks, so a package
-# declares a third-party import once, in its `package.nix`.
+# declares a third-party import once, in its `package.nix`. Python outside
+# those packages has no `dependencies` to collect, so its modules are listed
+# here as well.
 {
   perSystem =
     { config, pkgs, ... }:
@@ -18,7 +20,14 @@
     in
     {
       _module.args.typeCheckingPython = pkgs.python3.withPackages (
-        _: pkgs.lib.unique (builtins.concatMap (package: package.dependencies) pythonPackages)
+        python3Packages:
+        pkgs.lib.unique (
+          builtins.concatMap (package: package.dependencies) pythonPackages
+          # modules/home/hunk/hunk-config-merge.py imports tomlkit; it runs with
+          # an interpreter its module builds, not as a package whose
+          # `dependencies` can be collected.
+          ++ [ python3Packages.tomlkit ]
+        )
       );
     };
 }

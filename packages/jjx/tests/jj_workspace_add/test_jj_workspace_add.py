@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from __future__ import annotations
 
 import os
@@ -14,7 +12,6 @@ from typing import final, override
 
 import jjx
 from jjx.commands import workspace_add
-
 
 PACKAGE_PARENT = Path(jjx.__file__).resolve().parents[1]
 FOLLOW_UP_STUB = """#!/bin/sh
@@ -46,8 +43,7 @@ def run(
         cwd=cwd,
         check=check,
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
     )
 
 
@@ -383,7 +379,8 @@ class DefaultDestinationTests(unittest.TestCase):
         added = self.workspace_add("--name", "feature", cwd=primary)
 
         self.assertEqual(path.returncode, 0, path.stderr)
-        # add prints the root jj reports, with symlinks resolved; path keeps $HOME's spelling.
+        # add prints the root jj reports, with symlinks resolved; path keeps $HOME's
+        # spelling.
         self.assertEqual(
             path.stdout,
             os.fsencode(self.home / ".worktrees" / "app" / "feature") + b"\n",
@@ -478,7 +475,8 @@ class DefaultDestinationTests(unittest.TestCase):
         self.assert_created(self.workspace_add("--name", "feature", cwd=primary), kept)
         _ = run("jj", "workspace", "rename", "renamed", cwd=kept, env=self.env)
 
-        # HOME is a symlink, so the destination and jj's resolved root differ in spelling.
+        # HOME is a symlink, so the destination and jj's resolved root differ in
+        # spelling.
         result = self.workspace_add("--name", "feature", cwd=primary)
 
         self.assertEqual(result.returncode, 1)

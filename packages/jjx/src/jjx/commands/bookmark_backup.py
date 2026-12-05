@@ -15,7 +15,6 @@ from typing import cast
 from .process import capture_bytes
 from .revsets import exact_string_pattern
 
-
 COMMIT_ID_PATTERN = re.compile(r"[0-9a-f]{40}")
 LOCAL_TARGET_TEMPLATE = (
     'if(!remote, if(conflict, "conflict\\n", normal_target.commit_id() ++ "\\n"))'

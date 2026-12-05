@@ -63,10 +63,10 @@ registers `packages/*/package.nix`.
 
 Lint runs as flake checks too, so `nix flake check` gates it. `lint-nix`,
 `lint-shell`, and `lint-python` run statix and deadnix, shellcheck, and Pyrefly
-plus Ruff in the sandbox over the files in the flake source, Ruff over only
-those `ruff.toml` includes; untracked files are not linted. The `lint` package
-depends on those checks and `pi-extensions-checked`, so
-`nix build --no-link .#lint` is the fast subset that builds only lint.
+plus Ruff in the sandbox over the files in the flake source; untracked files are
+not linted. The `lint` package depends on those checks and
+`pi-extensions-checked`, so `nix build --no-link .#lint` is the fast subset that
+builds only lint.
 
 ## Commands
 

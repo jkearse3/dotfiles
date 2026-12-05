@@ -61,7 +61,8 @@ def validate_name(name: str) -> None:
 
 
 def _add_jj_workspace(repo_root: Path, name: str, revision: str) -> str:
-    """Create jj workspace NAME of the repository at REPO_ROOT on REVISION; return its root.
+    """Create jj workspace NAME of the repository at REPO_ROOT on REVISION; return its
+    root.
 
     jjx chooses the checkout's folder, ``~/.worktrees/<repository>/NAME``, and
     its @ is a new commit on top of the revset REVISION. Raises WorkspaceError
@@ -88,7 +89,8 @@ def _add_jj_workspace(repo_root: Path, name: str, revision: str) -> str:
 
 
 def describe_removal(checkout: Path) -> str:
-    """Return jjx's description of removing the jj workspace at CHECKOUT, or fail if it is not removable.
+    """Return jjx's description of removing the jj workspace at CHECKOUT, or fail if it
+    is not removable.
 
     jjx refuses anything jj workspace add did not create, such as Git
     worktrees, which the app's Remove worktree menu item handles instead, and
@@ -210,7 +212,8 @@ FZF_INTERRUPTED = 130
 def pick_app_source_and_base(
     first: Path | None = None,
 ) -> tuple[JjCheckout, Base] | None:
-    """Ask in one fzf search which repository of the app's spaces, and which base in it, a new jj workspace starts from.
+    """Ask in one fzf search which repository of the app's spaces, and which base in it,
+    a new jj workspace starts from.
 
     Each fzf row pairs a repository with a base. The repositories come in
     ``_app_jj_repositories`` order, FIRST's first, and each one's rows are
@@ -327,14 +330,16 @@ class _BookmarkListing:
     """A repository of the fused picker and its ``jj bookmark list`` run."""
 
     row_prefix: str
-    """What each of the repository's fzf rows starts with: its padded label and a tab."""
+    """What each of the repository's fzf rows starts with: its padded label and a
+    tab."""
     checkout: JjCheckout
     process: subprocess.Popen[str] | OSError
     """The running jj, or why it could not start."""
 
 
 def _app_jj_repositories(first: Path | None) -> dict[str, JjCheckout]:
-    """Return the primary checkouts of the jj repositories a new app jj workspace can come from, by home-relative path.
+    """Return the primary checkouts of the jj repositories a new app jj workspace can
+    come from, by home-relative path.
 
     FIRST's jj repository comes first, even when no space is in it; a FIRST in
     no jj repository, or None, adds nothing. Then come, in sidebar order, the
@@ -360,7 +365,8 @@ def _app_jj_repositories(first: Path | None) -> dict[str, JjCheckout]:
 
 
 def _start_bookmark_list(repo_root: Path) -> subprocess.Popen[str] | OSError:
-    """Start listing the bookmarks REPO_ROOT's base picker offers, or return why jj could not start."""
+    """Start listing the bookmarks REPO_ROOT's base picker offers, or return why jj
+    could not start."""
     try:
         return subprocess.Popen(
             _BOOKMARK_LIST_COMMAND,
@@ -375,7 +381,8 @@ def _start_bookmark_list(repo_root: Path) -> subprocess.Popen[str] | OSError:
 
 
 def _kill_bookmark_lists(listings: Sequence[_BookmarkListing]) -> None:
-    """Kill each listing's jj that is still running, so nothing waits on output no one will show."""
+    """Kill each listing's jj that is still running, so nothing waits on output no one
+    will show."""
     for listing in listings:
         if (
             isinstance(listing.process, subprocess.Popen)
@@ -391,7 +398,8 @@ def _write_fused_rows(
     choices: dict[str, tuple[JjCheckout, Base]],
     stopped: threading.Event,
 ) -> None:
-    """Write RECORDED_ROWS, then each listing's fused fzf rows in order, to FZF_INPUT, recording in CHOICES what each listing's row picks.
+    """Write RECORDED_ROWS, then each listing's fused fzf rows in order, to FZF_INPUT,
+    recording in CHOICES what each listing's row picks.
 
     CHOICES must already hold RECORDED_ROWS, and each listing's row is recorded
     before fzf can print it. Stops once STOPPED is set or fzf no longer reads,
@@ -421,7 +429,8 @@ def _write_fused_rows(
 def _fused_rows(
     prefix: str, process: subprocess.Popen[str] | OSError
 ) -> dict[str, Base]:
-    """Return a repository's fused fzf rows, each mapped to its base, once its bookmark list PROCESS finishes.
+    """Return a repository's fused fzf rows, each mapped to its base, once its bookmark
+    list PROCESS finishes.
 
     Each row is PREFIX followed by a base picker line (see
     ``_parse_bookmark_bases``), ``trunk()`` first. When the bookmarks cannot be
@@ -441,7 +450,8 @@ def _fused_rows(
 def _finished_bookmark_bases(
     process: subprocess.Popen[str] | OSError,
 ) -> dict[str, Base]:
-    """Wait for the bookmark list PROCESS and return its base picker lines, each mapped to its base.
+    """Wait for the bookmark list PROCESS and return its base picker lines, each mapped
+    to its base.
 
     Raises WorkspaceError, with one line saying why, when jj could not start,
     failed, or printed a malformed row or name.
@@ -474,7 +484,8 @@ TRUNK_BASE = Base(revset=DEFAULT_REVISION, label=DEFAULT_REVISION)
 
 
 def pick_base(repo_root: Path) -> Base | None:
-    """Ask in fzf which revision a new jj workspace of the repository at REPO_ROOT starts on top of.
+    """Ask in fzf which revision a new jj workspace of the repository at REPO_ROOT
+    starts on top of.
 
     fzf lists ``trunk()`` first, so Enter with an empty query keeps the
     default, then the repository's local bookmarks, most recently committed
@@ -545,7 +556,8 @@ _BOOKMARK_LIST_COMMAND = (
 
 
 def _bookmark_bases(repo_root: Path) -> dict[str, Base]:
-    """Return fzf lines for the bookmarks REPO_ROOT's base picker lists, each mapped to its base.
+    """Return fzf lines for the bookmarks REPO_ROOT's base picker lists, each mapped to
+    its base.
 
     See ``_parse_bookmark_bases`` for the lines. Raises WorkspaceError when jj
     fails or prints a malformed row or a name that is not a JSON string.
@@ -560,7 +572,8 @@ def _bookmark_bases(repo_root: Path) -> dict[str, Base]:
 
 
 def _parse_bookmark_bases(listing: str) -> dict[str, Base]:
-    """Return fzf lines for the bookmarks in LISTING, ``_BOOKMARK_LIST_COMMAND``'s output, each mapped to its base.
+    """Return fzf lines for the bookmarks in LISTING, ``_BOOKMARK_LIST_COMMAND``'s
+    output, each mapped to its base.
 
     Lines keep the listing's order, and each is three tab-separated fields: the
     bookmark name, padded so the names align, then its change ID and first
@@ -620,7 +633,8 @@ def _fzf() -> str:
 def app_create(
     source: JjCheckout, name: str, *, revision: str, focus: bool
 ) -> dict[str, str]:
-    """Create jj workspace NAME of SOURCE's repository on REVISION and open it as a new app space.
+    """Create jj workspace NAME of SOURCE's repository on REVISION and open it as a new
+    app space.
 
     REVISION is a jj revset naming the commit the workspace's @ starts on top
     of. Returns the new checkout's path, the space showing it as ``workspace_id``
@@ -706,7 +720,8 @@ def app_remove(target: AppTarget, *, focus: bool) -> str:
 
 
 def app_caller_space() -> str:
-    """Return the app space of the terminal $HC_TERMINAL_ID names, from its ``herdr.space`` label.
+    """Return the app space of the terminal $HC_TERMINAL_ID names, from its
+    ``herdr.space`` label.
 
     The app sets that label on every terminal it shows in a pane. Raises
     WorkspaceError outside such a terminal.
@@ -770,7 +785,8 @@ class AppSpace:
 
 
 def _app_spaces() -> list[AppSpace]:
-    """Return the app window's spaces on this machine; raise WorkspaceError when no window is open."""
+    """Return the app window's spaces on this machine; raise WorkspaceError when no
+    window is open."""
     records = _app_json("herdr-app", "ls").get("spaces")
     if not isinstance(records, list):
         raise WorkspaceError("herdr-app ls returned no spaces")
@@ -796,7 +812,8 @@ def _app_spaces() -> list[AppSpace]:
 
 
 def _app_space_live_folder(space: AppSpace) -> str:
-    """Return where SPACE is now: its first terminal's folder, else the folder it was made in.
+    """Return where SPACE is now: its first terminal's folder, else the folder it was
+    made in.
 
     Falls back to ``space.folder`` when the space shows no terminal or hc
     reports no folder for it; returns "" when neither is known. Raises
@@ -810,7 +827,8 @@ def _app_space_live_folder(space: AppSpace) -> str:
 
 
 def _app_primary_space_id(primary_root: Path) -> str:
-    """Return the first space now in the primary checkout PRIMARY_ROOT, or "" when there is none.
+    """Return the first space now in the primary checkout PRIMARY_ROOT, or "" when there
+    is none.
 
     A space counts when its live folder (see ``_app_space_live_folder``) is
     PRIMARY_ROOT or a folder inside it that no other jj workspace claims.
@@ -832,7 +850,8 @@ def _select_app_space_or_warn(space_id: str) -> None:
 
 
 def _app_json(program: str, *arguments: str) -> dict[str, object]:
-    """Return the JSON object PROGRAM, herdr-app or hc found on PATH, prints for ARGUMENTS.
+    """Return the JSON object PROGRAM, herdr-app or hc found on PATH, prints for
+    ARGUMENTS.
 
     Raises WorkspaceError when it fails, for example ``herdr-app`` with no app
     window open, or prints no JSON.
@@ -876,7 +895,8 @@ def _app_failure_detail(result: subprocess.CompletedProcess[str]) -> str:
 
 
 def _objects(value: object) -> list[dict[str, object]]:
-    """Return VALUE's objects when it is a list, each non-object as empty; else no objects."""
+    """Return VALUE's objects when it is a list, each non-object as empty; else no
+    objects."""
     return (
         [_object(item) for item in cast(list[object], value)]
         if isinstance(value, list)
@@ -932,7 +952,8 @@ def _command_prompt_add(arguments: argparse.Namespace) -> int:
 
 
 def _ask_name(repo_name: str, base: Base) -> str:
-    """Ask for the new jj workspace's name, showing REPO_NAME and BASE so the name can reflect them.
+    """Ask for the new jj workspace's name, showing REPO_NAME and BASE so the name can
+    reflect them.
 
     Raises WorkspaceError when the name is not a valid workspace name.
     """

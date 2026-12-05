@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Tests agent-store against real Git and jj repositories and stub executables.
 
 `AGENT_STORE_PROGRAM` names the program under test, which the build sets to the
@@ -17,7 +16,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import final, override
-
 
 PROGRAM = Path(os.environ["AGENT_STORE_PROGRAM"])
 REAL_GIT = shutil.which("git")

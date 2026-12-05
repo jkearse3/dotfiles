@@ -1,6 +1,5 @@
-#!/usr/bin/env python3
-
-"""Repoint ``signing.key`` in per-repository jj configs from an old key path to a new one.
+"""Repoint ``signing.key`` in per-repository jj configs from an old key path to a new
+one.
 
 jjx copies git's ``user.signingKey`` into each workspace's repository config,
 ``<REPOS_DIR>/<id>/config.toml``, so those files keep the key path git had when
@@ -35,7 +34,8 @@ from pathlib import Path
 
 
 def main(arguments: list[str]) -> int:
-    """Migrate every ``*/config.toml`` under REPOS_DIR; a missing directory is a no-op."""
+    """Migrate every ``*/config.toml`` under REPOS_DIR; a missing directory is a
+    no-op."""
     parser = argparse.ArgumentParser(
         prog="migrate-jj-signing-key",
         description="Rewrite signing.key from OLD_KEY to NEW_KEY in jj repository configs.",

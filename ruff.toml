@@ -1,15 +1,8 @@
 # Ruff runs its default rules plus W505, which holds docstrings and standalone
 # comment lines to 88 columns, the formatter's line length; the formatter wraps
 # code but never prose. `.editorconfig` gives editors the same width to wrap at.
-# The `lint-python` flake check runs `ruff check` over the files `include`
-# lists, so a Python package joins it once its files pass. Editors lint every
-# Python file they open: a path given to Ruff is checked whether or not
-# `include` lists it.
-include = [
-  "packages/argparse-completions/**/*.py",
-  "packages/diff-review-eval/**/*.py",
-  "packages/worktrees/**/*.py",
-]
+# The `lint-python` flake check runs `ruff check` over every tracked Python
+# file, as editors do over each file they open.
 
 [lint]
 extend-select = ["W505"]

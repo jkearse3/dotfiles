@@ -26,7 +26,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal, cast
 
-
 EXIT_OK = 0
 EXIT_REMOVAL_FAILED = 1
 EXIT_USAGE = 2

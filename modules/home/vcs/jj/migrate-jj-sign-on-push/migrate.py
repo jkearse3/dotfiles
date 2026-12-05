@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """Rewrite jj's deprecated ``git.sign-on-push`` in per-repository configs.
 
 jj 0.47 deprecates the boolean ``git.sign-on-push`` in favor of the
@@ -38,7 +36,8 @@ REVSETS_HEADER_LINE = re.compile(
 
 
 def main(arguments: list[str]) -> int:
-    """Migrate every ``*/config.toml`` under REPOS_DIR; a missing directory is a no-op."""
+    """Migrate every ``*/config.toml`` under REPOS_DIR; a missing directory is a
+    no-op."""
     parser = argparse.ArgumentParser(
         prog="migrate-jj-sign-on-push",
         description="Rewrite git.sign-on-push to revsets.git-sign-on-push in jj repository configs.",
