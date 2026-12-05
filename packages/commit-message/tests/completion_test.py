@@ -1,90 +1,69 @@
-#!/usr/bin/env python3
+"""The fish and zsh completions, run in real shells against the installed commit-message.
+
+The installed commit-message is the one on PATH, and its scripts are the ones
+argparse-completions generated from its parser.
+"""
 
 from __future__ import annotations
 
-import subprocess
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 from typing import final
 
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-FISH_COMPLETION = PROJECT_ROOT / "commit-message.fish"
-ZSH_COMPLETION = PROJECT_ROOT / "_commit-message"
+from argparse_completions.testing import SHELLS, Shell, complete, installed_script
 
 
-def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        arguments, cwd=PROJECT_ROOT, check=True, capture_output=True, text=True
-    )
-
-
-def fish_candidates(commandline: str) -> set[str]:
-    result = run(
-        "fish",
-        "--no-config",
-        "-c",
-        "set -g fish_complete_path; source $argv[1]; complete -C $argv[2]",
-        str(FISH_COMPLETION),
-        commandline,
-    )
-    return {
-        line.partition("\t")[0] for line in result.stdout.splitlines() if line != ""
-    }
+def described(shell: Shell, commandline: str) -> dict[str, str]:
+    """Return what SHELL offers for COMMANDLINE, mapped to descriptions."""
+    executable = shutil.which("commit-message")
+    if executable is None:
+        raise RuntimeError("commit-message is not on PATH")
+    share = Path(executable).parent.parent / "share"
+    with tempfile.TemporaryDirectory() as directory:
+        return complete(
+            shell,
+            installed_script(share, shell, "commit-message"),
+            commandline,
+            cwd=Path(directory),
+        )
 
 
 @final
 class CompletionTests(unittest.TestCase):
-    def test_fish_completes_subcommands_and_options(self) -> None:
-        self.assertEqual({"format", "validate"}, fish_candidates("commit-message "))
-        self.assertIn("--body-width", fish_candidates("commit-message format --"))
-        validate_options = fish_candidates("commit-message validate --")
-        self.assertIn("--subject-width", validate_options)
-        self.assertIn("--body-width", validate_options)
-        self.assertIn("--require-footer", validate_options)
-        self.assertIn("--conventional", validate_options)
-        self.assertIn("--require-body", validate_options)
-
-    def test_zsh_defines_subcommands_and_options(self) -> None:
-        result = run(
-            "zsh",
-            "-f",
-            "-c",
-            "function _arguments { print -rl -- $@; }; source $1",
-            "completion-test",
-            str(ZSH_COMPLETION),
-        )
-        lines = result.stdout.splitlines()
-        subcommands = (
-            r"1:command:((format\:format\ a\ commit\ description "
-            + r"validate\:validate\ a\ commit\ description))"
-        )
-        self.assertIn(
-            subcommands,
-            lines,
-        )
-
-        for command, expected in (
-            ("format", "--body-width[maximum body/footer line width]:characters"),
-            ("validate", "--subject-width[maximum subject width]:characters"),
-            (
-                "validate",
-                "*--require-footer[require an exact canonical footer]:footer",
-            ),
-            ("validate", "--conventional[require a Conventional Commits subject]"),
-            ("validate", "--require-body[require a body]"),
-        ):
-            with self.subTest(command=command):
-                command_result = run(
-                    "zsh",
-                    "-f",
-                    "-c",
-                    "words=(commit-message $2); function _arguments { print -rl -- $@; }; source $1",
-                    "completion-test",
-                    str(ZSH_COMPLETION),
-                    command,
+    def test_completes_subcommands_described_by_their_parsers(self) -> None:
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.assertEqual(
+                    described(shell, "commit-message "),
+                    {
+                        "format": "Mechanically format a commit description read from stdin.",
+                        "validate": "Validate a commit description read from stdin.",
+                    },
                 )
-                self.assertIn(expected, command_result.stdout.splitlines())
+
+    def test_completes_each_subcommands_options_with_their_help(self) -> None:
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.assertEqual(
+                    described(shell, "commit-message format --")["--body-width"],
+                    "maximum body/footer line width in characters (default: 72)",
+                )
+                options = described(shell, "commit-message validate --")
+                self.assertEqual(
+                    options["--subject-width"],
+                    "maximum subject width in characters (default: 72)",
+                )
+                self.assertTrue(
+                    {
+                        "--body-width",
+                        "--conventional",
+                        "--require-body",
+                        "--require-footer",
+                    }
+                    <= options.keys()
+                )
 
 
 if __name__ == "__main__":

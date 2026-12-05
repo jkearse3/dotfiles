@@ -850,6 +850,15 @@ def create_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser main uses, for argparse-completions at build time.
+
+    No argument needs candidates of its own: completion offers the
+    subcommands and options.
+    """
+    return create_parser()
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI: format or validate a commit description read from stdin."""
     namespace = create_parser().parse_args(argv)

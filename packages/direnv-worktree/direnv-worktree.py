@@ -201,7 +201,8 @@ def clear_git_environment() -> None:
         write_stderr(result.stderr)
 
 
-def parse_arguments() -> tuple[str, list[str], argparse.Namespace]:
+def create_parser() -> argparse.ArgumentParser:
+    """Build the parser of direnv-worktree's subcommands."""
     parser = argparse.ArgumentParser(prog="direnv-worktree")
     subparsers = parser.add_subparsers(dest="command", required=True)
     _ = subparsers.add_parser(
@@ -223,7 +224,24 @@ def parse_arguments() -> tuple[str, list[str], argparse.Namespace]:
         default=".",
         help="worktree to prepare (default: the current directory)",
     )
-    namespace = parser.parse_args()
+    return parser
+
+
+def completion_parser() -> argparse.ArgumentParser:
+    """Return the parser direnv-worktree parses with, with completion sources.
+
+    argparse-completions calls this at build time; direnv-worktree never
+    imports argparse_completions when it runs.
+    """
+    from argparse_completions import Directories, argument, complete_with
+
+    parser = create_parser()
+    complete_with(argument(parser, "prepare", "path"), Directories())
+    return parser
+
+
+def parse_arguments() -> tuple[str, list[str], argparse.Namespace]:
+    namespace = create_parser().parse_args()
     return sys.argv[1], sys.argv[2:], namespace
 
 
