@@ -236,7 +236,3 @@ def main(
     except DescriptionFormatError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
