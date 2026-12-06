@@ -1,8 +1,7 @@
 // The title bar of a popup terminal: a modal dialog overlay whose layout
-// holds this block above a `{ terminal }` block, opened by the launcher mods
-// (`jj-workspace-pick`, `jj-workspace-remove`, `space-new`) for an
-// interactive CLI running in a core terminal. The overlay closes by itself
-// when that terminal's program ends.
+// holds this block above a `{ terminal }` block, opened by a launcher mod
+// such as `space-new` for an interactive CLI running in a core terminal. The
+// overlay closes by itself when that terminal's program ends.
 //
 // Props:
 // - `overlay`: this popup's overlay id, filled in by the host.

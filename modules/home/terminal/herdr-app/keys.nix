@@ -63,15 +63,6 @@
       # Renames every space at once in a dialog.
       "ctrl-w" = "mod.open:space-rename-all";
       "shift-d" = "space.close";
-      # New jj workspaces: `shift-g` picks the repository and base in one fzf
-      # search among the focused terminal's repository and those of the spaces
-      # open on this machine, the focused one first, so Enter makes the
-      # workspace there on trunk(). It takes
-      # the jj path, never the app's own Git worktree commands, which would
-      # bypass jj: every checkout here is a jj workspace. `shift-q` removes
-      # one.
-      "shift-g" = "mod.open:jj-workspace-pick";
-      "shift-q" = "mod.open:jj-workspace-remove";
       # The TUI user binding for finding agents and workspaces: the native find
       # hub, which filters its rows with fzf. `cmd-p` opens it too. The TUI's
       # workspace-picker (`w`) and go-to (`g`) keys stay unbound because the
