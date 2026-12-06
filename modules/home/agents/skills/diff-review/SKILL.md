@@ -27,9 +27,8 @@ Take from the request and context:
 - **Criteria:** only outcomes the request, a referenced artifact, or a revision
   description explicitly declares, kept verbatim with their proof methods,
   including any complete list of what the target may make visible. A spec the
-  target builds, in the shape `spec` defines, declares each acceptance criterion
-  and each `Boundaries` line as a criterion, and its acceptance criteria
-  together as that list.
+  target builds, in the shape `spec` defines, declares each acceptance
+  criterion, decision, and out-of-scope line as a criterion, and no such list.
 - **Context:** focus areas, non-goals, known issues, user decisions, and quoted
   evidence. Focus never narrows review; a non-goal excuses an absence, not a
   defect in changed behavior.

@@ -25,13 +25,13 @@ Take the change from the request and context: the request itself, a file, an
 issue, a note, a plan, a spec, or the conversation. Draw from it the outcome,
 criteria, exclusions, settled decisions, and binding requirements such as
 constraints and prescribed implementation details, keeping their wording. From a
-spec in the shape `spec` defines, take `Goal` as the outcome, the acceptance
-criteria as the criteria and the complete list of what may become visible,
-`Boundaries` as the exclusions and binding constraints, and each `Why:` line as
-a settled decision. A spec with a `Changes` section predates that shape; use it
-as input to `spec` rather than building it as written. Settled decisions count
-as user decisions, except those of a spec a handover agreed, which count as
-decisions this session took.
+spec in the shape `spec` defines, take `Goal` as the outcome, `Approach` as the
+direction, `Acceptance criteria` as the criteria, `Decisions` as settled
+decisions, and `Out of scope` as the exclusions; in a spec with `Boundaries` and
+`Why:` lines instead, read those as the exclusions and settled decisions. A spec
+with a `Changes` section predates both shapes; use it as input to `spec` rather
+than building it as written. Settled decisions count as user decisions, except
+those of a spec a handover agreed, which count as decisions this session took.
 
 ## Review Mode
 
@@ -103,19 +103,21 @@ work. The record holds:
   it over; otherwise, the visible changes the input settles, with evidence from
   `Input`, or an explanation that the work makes none;
 - `Revisions`: one list of revisions the run landed or changed, with their
-  change and commit IDs, criteria served, check commands and results, and
-  unsettled suspected defects. If interrupted, record any unfinished attempt and
-  where to find it separately from landed results;
+  change and commit IDs, criteria served, check commands and results, each
+  noticeable choice the agreement did not settle with the option it rejected,
+  and unsettled suspected defects. If interrupted, record any unfinished attempt
+  and where to find it separately from landed results;
 - `Outcome`, written at the end, with `diff-fix`'s outcome appended when a
   review runs.
 
 ## Loop
 
 1. **Confirm the outcome and order.** Read enough of the code to apply
-   Alignment. If the input leaves a visible change unsettled, use `spec` and get
-   agreement before building. Record the agreement in `Spec`; it bounds the
-   work. Sketch the dependency order for the remaining work. Keep the order and
-   boundaries of any agreed milestones instead of making a second roadmap.
+   Alignment. If the input leaves the behavior or a decision expensive to change
+   later unsettled, use `spec` and get agreement before building. Record the
+   agreement in `Spec`; it bounds the work. Sketch the dependency order for the
+   remaining work. Keep the order and boundaries of any agreed milestones
+   instead of making a second roadmap.
 2. **Plan, build, and verify the next revision.** Establish the authorized
    parent or fold target before editing, and put a fresh working copy where the
    change belongs. Plan only this revision in detail. The same agent plans,
@@ -132,9 +134,10 @@ work. The record holds:
    If delegating, give the agent the path to `run.md`, the authorized target,
    scope, and expected evidence. It edits only the task working copy and does
    not change the revision stack, move the working copy, or delegate further. It
-   returns the checked commit, check commands and results, and any unsettled
-   suspected defects, or explains what blocks the change. This session owns
-   finalization.
+   returns the checked commit, check commands and results, each noticeable
+   choice the agreement did not settle with the option it rejected, and any
+   unsettled suspected defects, or explains what blocks the change. This session
+   owns finalization.
 
 3. **Land, record, and repeat.** Verify that the diff serves the agreed criteria
    and the checks cover the tree that lands. Follow `finalize-changes` to land
@@ -145,12 +148,12 @@ work. The record holds:
    failures. Before advancing an agreed milestone, confirm its checks pass at
    its tip; reuse results on the same tree.
 
-   Record the landed revision and its verification and update any affected
-   entries after a fold. Confirm the task bookmark and empty working copy under
-   Outcomes. Take the next revision from what is now landed. When no work
-   remains, confirm the agreed criteria and review the aggregate change the same
-   way before the review, unless delegates built and reviewed every revision,
-   since their reviews then stand in for it.
+   Record the landed revision, its verification, and its noticeable choices, and
+   update any affected entries after a fold. Confirm the task bookmark and empty
+   working copy under Outcomes. Take the next revision from what is now landed.
+   When no work remains, confirm the agreed criteria and review the aggregate
+   change the same way before the review, unless delegates built and reviewed
+   every revision, since their reviews then stand in for it.
 
 ## Review
 
@@ -162,10 +165,8 @@ earliest mutable one a reviewed run created or changed through the tip, with,
 from every reviewed run combined:
 
 - the criteria: its criteria and binding requirements, and its agreed spec from
-  `Spec`, whose acceptance criteria are the complete list of what the target may
-  make visible, or the visible changes `Spec` records as that list in their
-  place, with each criterion a `diff-fix:` decision amended replaced by its
-  amended form;
+  `Spec`, or the visible changes `Spec` records in its place, with each
+  criterion a `diff-fix:` decision amended replaced by its amended form;
 - the context: its exclusions;
 - the user decisions: its settled decisions that count as user decisions, its
   `Decisions` prefixed neither `diff-fix:` nor `handover:`, and this one: fixes,
@@ -184,10 +185,11 @@ A stop before `run.md` exists only says why. Otherwise write `Outcome`: `done`,
 `blocked`, or `stopped by user`, then append `diff-fix`'s outcome when a review
 ran. After a handover, open with every choice made under it, each with the
 option it rejected and any `diff-fix:` decision that replaced it. Report the
-result, landed revisions in branch order, the bookmark, checks, and any
-remaining work, conflicts, or unsettled suspected defects, then `diff-fix`'s
-report, or why the review did not run. Link the run record and agreed spec, if
-any. When review stays deferred, end with one line naming the revisions a ready
-review would cover by the change IDs of the earliest and the tip, with their
-count, the bookmark, and the branch base, and saying that calling the draft
-ready reviews it.
+result, landed revisions in branch order, the noticeable choices `Revisions`
+records with the option each rejected, the bookmark, checks, and any remaining
+work, conflicts, or unsettled suspected defects, then `diff-fix`'s report, or
+why the review did not run. Link the run record and agreed spec, if any. When
+review stays deferred, end with one line naming the revisions a ready review
+would cover by the change IDs of the earliest and the tip, with their count, the
+bookmark, and the branch base, and saying that calling the draft ready reviews
+it.
