@@ -2,11 +2,10 @@ result*
 # The evaluation log, not a Nix build result.
 !packages/diff-review-eval/results.md
 .direnv/
-# Matches generated dependency directories and the dev shell's type symlinks
-# for Pi extensions and herdr-app mods; trailing-slash patterns would not cover
-# symlinks with these names.
+# Matches generated dependency directories and the dev shell's type symlink
+# for Pi extensions; trailing-slash patterns would not cover symlinks with
+# these names.
 node_modules
 .pi-types
-.herdr-app-types
 __pycache__/
 *.py[cod]

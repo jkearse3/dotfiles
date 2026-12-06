@@ -105,7 +105,7 @@ nonoverlapping ownership and verification, preserve unrelated work, and leave
 review and repository finalization to the coordinator. Cancellation and shutdown
 do not undo source changes. Tool selection is not an OS sandbox: children
 inherit the process's credentials and OS permissions, including an existing
-sandbox. Parent Herdr and shell-session identity markers are removed from their
+sandbox. Parent shell-session identity markers are removed from their
 environment.
 
 The TUI uses compact tool receipts instead of raw JSON. Ctrl+O expands the

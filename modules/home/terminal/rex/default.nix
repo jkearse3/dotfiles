@@ -118,8 +118,7 @@ in
     # (its default font with `font-feature = -calt/-liga/-dlig`).
     "Workspace.terminalFontName" = "JetBrainsMono Nerd Font";
     "Workspace.terminalAllowsLigatures" = false;
-    # The size the Herdr app (../herdr-app/settings.json) and Ghostty (its
-    # macOS default) use.
+    # The size Ghostty uses (its macOS default).
     "Workspace.terminalFontPointSize" = 13;
     "Workspace.terminalFontSmoothing" = false;
     # Off, so intentionally faint text stays faint.

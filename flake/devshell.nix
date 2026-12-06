@@ -44,10 +44,6 @@
         # owns. The link is replaced whenever the shell starts so a Pi version
         # bump cannot leave editors pinned to stale declarations.
         #
-        # The herdr-app mods' `tsconfig.json` extends `.herdr-app-types` the same
-        # way, linked per checkout for the same reason, and replaced on every
-        # start so a herdr-app bump cannot leave editors on the old app's API.
-        #
         # Python's setup hook exports PYTHONPATH with the site-packages of every
         # Python package above. Nothing here needs it: typeCheckingPython finds
         # its own modules, and jjx and commit-message are wrapped programs. Left
@@ -70,21 +66,6 @@
             unset piExtensionTypes
           fi
           unset piRepoRoot
-
-          herdrAppRepoRoot="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
-          if [ -z "$herdrAppRepoRoot" ]; then
-            echo "devshell: herdr-app mod types not linked; not inside a git worktree" >&2
-          elif [ ! -d "$herdrAppRepoRoot/modules/home/terminal/herdr-app" ]; then
-            echo "devshell: herdr-app mod types not linked; $herdrAppRepoRoot/modules/home/terminal/herdr-app is missing" >&2
-          else
-            herdrAppModTypes="$herdrAppRepoRoot/modules/home/terminal/herdr-app/.herdr-app-types"
-            if [ -d "$herdrAppModTypes" ] && [ ! -L "$herdrAppModTypes" ]; then
-              rm -rf "$herdrAppModTypes"
-            fi
-            ln -sfn ${config.packages.herdr-app-mod-types} "$herdrAppModTypes"
-            unset herdrAppModTypes
-          fi
-          unset herdrAppRepoRoot
         '';
       };
     };

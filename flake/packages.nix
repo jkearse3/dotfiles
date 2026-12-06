@@ -15,19 +15,6 @@
       # The pi module delivers this directory to pi; the packages below build its
       # npm dependencies, check its sources, and assemble its extension root.
       piExtensions = ../modules/home/agents/pi/extensions;
-
-      # The personal herdr-app mods, the shared code they link to, and the
-      # project config that type-checks them, laid out as in
-      # `modules/home/terminal/herdr-app` so the mods' relative links to
-      # `../../mod-lib` resolve.
-      herdrAppModSources = pkgs.lib.fileset.toSource {
-        root = ../modules/home/terminal/herdr-app;
-        fileset = pkgs.lib.fileset.unions [
-          ../modules/home/terminal/herdr-app/mods
-          ../modules/home/terminal/herdr-app/mod-lib
-          ../modules/home/terminal/herdr-app/tsconfig.json
-        ];
-      };
     in
     {
       # `rec` lets package recipes explicitly inject sibling repository packages
@@ -54,16 +41,6 @@
             worktree-include
             ;
         };
-        herdr-app = inputs.llm-agents.packages.${system}.herdr-app;
-        herdr-app-mod-types = pkgs.callPackage ../packages/herdr-app-mod-types/package.nix {
-          inherit herdr-app;
-        };
-        herdr-app-mods = pkgs.callPackage ../packages/herdr-app-mods/package.nix {
-          inherit herdr-app herdr-app-mod-types;
-          nodejs = pkgs.nodejs_24;
-          modSources = herdrAppModSources;
-        };
-        herdr-core = inputs.llm-agents.packages.${system}.herdr-core;
         nix-jj-snapshot = pkgs.callPackage ../packages/nix-jj-snapshot/package.nix { };
         pi-extension-deps = pkgs.callPackage ../packages/pi-extension-deps/package.nix {
           extensions = piExtensions;

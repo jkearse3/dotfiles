@@ -278,8 +278,8 @@ ones direnv's `use flake` runs; `NIX_SKIP_JJ_SNAPSHOT=1` skips the snapshot (see
 
 ## Remote Use
 
-Remote work runs on the machine itself, in Rex and herdr sessions reached from
-another computer or a phone over SSH through the machine's own Tailscale, at
+Remote work runs on the machine itself, in Rex sessions reached from another
+computer or a phone over SSH through the machine's own Tailscale, at
 `ssh://<user>@<host>.<tailnet>.ts.net` for Rex. Remote Login must be on, and
 each connecting device's public key goes into `~/.ssh/authorized_keys` by hand,
 because this configuration does not manage that file. The Rex iOS app makes its
@@ -304,8 +304,8 @@ be current, and Nix does not see files created since the last `jj` command.
 DOTFILES_PRIVATE_LOCAL=1 nix run .#switch-system
 ```
 
-The machine must also stay awake and reachable: Rex and herdr cannot reach a
-sleeping machine's sessions. This configuration does not manage that.
+The machine must also stay awake and reachable: Rex cannot reach a sleeping
+machine's sessions. This configuration does not manage that.
 
 ## Additional GitHub Accounts
 

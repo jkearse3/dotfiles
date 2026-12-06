@@ -804,7 +804,6 @@ function childEnvironment(): NodeJS.ProcessEnv {
   };
   for (const key of Object.keys(env)) {
     if (
-      key.startsWith("HERDR_") ||
       [
         "PI_SESSION_ID",
         "PI_SESSION_FILE",

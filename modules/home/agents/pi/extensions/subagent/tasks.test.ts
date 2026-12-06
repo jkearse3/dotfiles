@@ -90,7 +90,7 @@ process.stdin.on('end', () => {
   message('intermediate commentary', 'toolUse');
   message(prompt === 'long' ? 'x'.repeat(20000) : JSON.stringify({
     prompt: prompt + ' 😀\\u2028\\u2029', args: process.argv.slice(1),
-    cwd: process.cwd(), herdr: process.env.HERDR_PANE_ID,
+    cwd: process.cwd(),
     parentSession: process.env.PI_SESSION_ID, delegated: process.env.PI_SUBAGENT
   }));
   emit({ type: 'agent_end' });
@@ -340,9 +340,7 @@ test("session shutdown settles an in-flight foreground run before removing its r
 
 test("launch captures private artifacts, isolates resources, extracts only final text, and bills usage once", async () => {
   const f = fixture();
-  const oldHerdr = process.env.HERDR_PANE_ID;
   const oldSession = process.env.PI_SESSION_ID;
-  process.env.HERDR_PANE_ID = "parent-pane";
   process.env.PI_SESSION_ID = "parent-session";
   try {
     const started = f.tasks.start(f.assignment("assignment"));
@@ -351,7 +349,6 @@ test("launch captures private artifacts, isolates resources, extracts only final
     assert.equal(reply.tasks[0]!.status, "completed");
     const captured = JSON.parse(reply.result!);
     assert.equal(captured.prompt, "assignment 😀\u2028\u2029");
-    assert.equal(captured.herdr, undefined);
     assert.equal(captured.parentSession, undefined);
     assert.equal(captured.delegated, "1");
     assert.equal(captured.cwd, realpathSync(f.assignment("").cwd));
@@ -394,8 +391,6 @@ test("launch captures private artifacts, isolates resources, extracts only final
     await f.tasks.shutdown();
     assert.throws(() => f.tasks.start(f.assignment("new")), /closed/);
   } finally {
-    if (oldHerdr === undefined) delete process.env.HERDR_PANE_ID;
-    else process.env.HERDR_PANE_ID = oldHerdr;
     if (oldSession === undefined) delete process.env.PI_SESSION_ID;
     else process.env.PI_SESSION_ID = oldSession;
     await f.cleanup();

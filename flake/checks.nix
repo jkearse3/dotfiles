@@ -141,13 +141,12 @@ in
       };
     in
     {
-      # Builds every lint check, the pi extension checks, and the herdr-app mods,
-      # whose build checks them, so `nix build .#lint` runs all lint without
-      # the slower tests.
+      # Builds every lint check and the pi extension checks, so `nix build .#lint`
+      # runs all lint without the slower tests.
       packages.lint = pkgs.linkFarm "lint" (
         lintChecks
         // {
-          inherit (config.packages) herdr-app-mods pi-extensions-checked;
+          inherit (config.packages) pi-extensions-checked;
         }
       );
 
@@ -202,21 +201,6 @@ in
           migrate-git-key-handle-name =
             pkgs.callPackage ../modules/home/ssh/migrate-git-key-handle-name/package.nix
               { };
-
-          # The deploy tree copies `mod-lib/names.ts` into mods, and the home
-          # build runs no test of it.
-          herdr-app-names = pkgs.callPackage ../modules/home/terminal/herdr-app/names-check.nix { };
-
-          # The home build runs no test of the mod-lib files the desk-spaces
-          # sidebar draws its tree with.
-          herdr-app-mod-lib = pkgs.callPackage ../modules/home/terminal/herdr-app/mod-lib-check.nix {
-            herdrAppMods = config.packages.herdr-app-mods;
-          };
-
-          # The home build runs no test of the find mod's pure files.
-          herdr-app-find = pkgs.callPackage ../modules/home/terminal/herdr-app/find-check.nix {
-            herdrAppMods = config.packages.herdr-app-mods;
-          };
 
           # Runs the Neovim configuration's plenary specs on the plugin
           # derivations Home Manager installs (`modules/home/neovim/plugins.nix`).

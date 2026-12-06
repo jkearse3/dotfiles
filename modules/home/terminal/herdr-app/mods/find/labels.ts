@@ -1,1 +1,0 @@
-../../mod-lib/labels.ts

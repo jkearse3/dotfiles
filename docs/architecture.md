@@ -12,8 +12,8 @@ packages -> modules -> blueprints -> flake outputs
 those derivations. `flake/nixpkgs.nix` constructs the one package set, from
 `nixpkgs-unstable`, that the flake's own builds use: repository packages, apps,
 checks, formatters, development shells, and configurations. Packages taken from
-the `llm-agents` input, such as `herdr-app` and the coding agents the home
-configuration installs, keep that flake's own nixpkgs pin.
+the `llm-agents` input, such as the coding agents the home configuration
+installs, keep that flake's own nixpkgs pin.
 
 `overlays/` contains nixpkgs overlays that patch or override upstream packages.
 `flake/nixpkgs.nix` applies them to that package set.

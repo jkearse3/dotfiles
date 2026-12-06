@@ -1,10 +1,9 @@
 -- Rex keybindings: the ctrl+b prefix keymap shared with tmux
--- (../tmux/tmux.conf and tmux's defaults) and the Herdr app
--- (../herdr-app/keys.nix). Every prefix binding is a ctrl+b sequence.
--- Where tmux and Herdr disagree: shift+h/j/k/l resize as in tmux, x and
--- shift+x close the pane and tab as in Herdr, and s picks a session as in tmux.
--- shift with a thing's letter renames it: shift+s the session, as shift+t the
--- tab, where the Herdr app renames a space with shift+w.
+-- (../tmux/tmux.conf and tmux's defaults). Every prefix binding is a ctrl+b
+-- sequence. Unlike tmux, shift+x closes the tab rather than the pane, shift+s
+-- renames the session rather than synchronizing panes, shift+t renames the tab
+-- rather than the pane, and shift+d closes the session rather than choosing a
+-- client to detach.
 
 -- Pressing the prefix twice sends ctrl+b to the program in the pane.
 rex.bind("ctrl+b>ctrl+b", "pane.send_key", { key = "ctrl+b" })
@@ -53,7 +52,7 @@ rex.bind("ctrl+b>shift+7", "client.tab.close")
 rex.bind("ctrl+b>shift+,", "client.tab.move.backward")
 rex.bind("ctrl+b>shift+.", "client.tab.move.forward")
 
--- Sessions (tmux sessions, Herdr spaces)
+-- Sessions (tmux sessions)
 rex.bind("ctrl+b>s", "session.switch")
 rex.bind("ctrl+b>shift+9", "session.previous")
 rex.bind("ctrl+b>shift+0", "session.next")

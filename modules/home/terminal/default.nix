@@ -5,7 +5,6 @@
 {
   imports = [
     ./ghostty
-    ./herdr-app
     ./resterm
     ./rex
     ./tmux
@@ -20,7 +19,7 @@
   agents.sharedRules.agent-terminals = ./agent-terminals.md;
   agents.extraSkills.agent-terminals = ./agent-terminals;
 
-  # Opens reusable jj worktrees as Rex sessions and Herdr app spaces.
+  # Opens reusable jj worktrees as Rex sessions.
   home.packages = [ dotfilesPackages.worktrees ];
 
   # A short name for typing worktrees by hand. Scripts call worktrees itself,
