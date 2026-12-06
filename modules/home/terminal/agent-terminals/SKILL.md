@@ -1,12 +1,11 @@
 ---
 name: agent-terminals
 description: >-
-  Runs jobs, servers, and helper agent programs in herdr-core or Rex terminals
-  the user can watch: launching them interactively, learning when they finish,
-  collecting an agent's report from a file, and cleaning up. Use before starting
-  any job, server, or agent program in a herdr-core or Rex terminal, as the
-  Agent Terminals rule requires. Not for the harness's built-in subagents, or
-  for arranging the Herdr app's window (use herdr-app).
+  Runs jobs, servers, and helper agent programs in Rex terminals the user can
+  watch: launching them interactively, learning when they finish, collecting an
+  agent's report from a file, and cleaning up. Use before starting any job,
+  server, or agent program in a Rex terminal, as the Agent Terminals rule
+  requires. Not for the harness's built-in subagents.
 ---
 
 # Agent Terminals
@@ -17,10 +16,8 @@ says when and sets the limits; this skill says how.
 
 ## Multiplexer
 
-Use herdr-core when `HC_TERMINAL_ID` is set, even if `REX_BLOCK` is also set;
-otherwise use Rex. Read its reference now, `references/herdr-core.md` or
-`references/rex.md`: each names the tool's own command guide and the facts that
-override it.
+Read `references/rex.md` now: it names Rex's own command guide and the facts
+that override it.
 
 ## Conventions
 
@@ -28,11 +25,12 @@ override it.
   watch it work and step in; never in a headless or print mode.
 - Tell an agent you start, in its task, that another agent started it and which
   file to write its report to. It reports by writing that file and types into no
-  other terminal, except as the multiplexer's reference allows.
-- When something you started will outlast your turn, leave something watching it
-  that wakes you, such as a notification tool or your multiplexer's notes; if
-  your harness has none, check on it at the start of each of your turns. Say you
-  are watching only when something is.
+  other terminal.
+- When something you started will outlast your turn, leave a watcher that wakes
+  you when it is done, such as a background `rex wait` on a job's pane, or a
+  check for an agent's report file, since an agent stays open after its task; if
+  your harness cannot run one, check on it at the start of each of your turns.
+  Say you are watching only when something is.
 - End an agent by closing its terminal, and clean up everything you started once
   you have what you need from it.
 
