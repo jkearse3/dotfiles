@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
-# Tests bootstrap/git_key.py against stand-ins for sc_auth and ssh-keygen
-# (stubs/), whose output reproduces what the real tools printed for a
-# throwaway key (fixtures/). Usage: git-key-test.sh <python3> <git_key.py>
-# <stubs> <fixtures> <handle path relative to the home directory>. The script
-# runs as bootstrap/git-key.sh runs it, under `python3 -I`, with an empty
-# environment apart from HOME and TMPDIR in a temporary directory and the
+# Tests bootstrap/secure_enclave_keys.py against stand-ins for sc_auth and
+# ssh-keygen (stubs/), whose output reproduces what the real tools printed for a
+# throwaway key (fixtures/). Usage: secure-enclave-keys-test.sh <python3>
+# <secure_enclave_keys.py> <stubs> <fixtures> <handle path relative to the home
+# directory>. The script runs as bootstrap/secure-enclave-keys.sh runs it, under
+# `python3 -I`, with an empty environment apart from HOME and TMPDIR in a temporary directory and the
 # variables below.
 
 set -euo pipefail
@@ -20,8 +20,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 state=$work/state
 mkdir -p "$state" "$work/tmp"
-export GIT_KEY_TEST_STATE=$state
-export GIT_KEY_TEST_FIXTURES=$fixtures
+export SECURE_ENCLAVE_KEYS_TEST_STATE=$state
+export SECURE_ENCLAVE_KEYS_TEST_FIXTURES=$fixtures
 
 fail() {
 	echo "not ok - $*" >&2
@@ -50,22 +50,22 @@ expect() {
 	shift
 	: >"$state/log"
 	env -i HOME="$work/home" TMPDIR="${tmpdir:-$work/tmp}" USER=test \
-		GIT_KEY_TEST_STUBS="$stubs" GIT_KEY_TEST_STATE="$state" GIT_KEY_TEST_FIXTURES="$fixtures" \
-		GIT_KEY_TEST_EXPORT_SECONDS="${export_seconds:-30}" SSH_AUTH_SOCK=/should/not/be/used \
+		SECURE_ENCLAVE_KEYS_TEST_STUBS="$stubs" SECURE_ENCLAVE_KEYS_TEST_STATE="$state" SECURE_ENCLAVE_KEYS_TEST_FIXTURES="$fixtures" \
+		SECURE_ENCLAVE_KEYS_TEST_EXPORT_SECONDS="${export_seconds:-30}" SSH_AUTH_SOCK=/should/not/be/used \
 		SSH_ASKPASS=/should/not/be/used \
 		"$python" -I "$script" "$@" >"$work/stdout" 2>"$work/stderr" </dev/null || status=$?
-	[ "$status" = "$expected" ] || fail "git_key.py $* exited $status, expected $expected"
-	[ -z "$(ls -A "$work/tmp")" ] || fail "git_key.py $* left temporary files: $(ls -A "$work/tmp")"
+	[ "$status" = "$expected" ] || fail "secure_enclave_keys.py $* exited $status, expected $expected"
+	[ -z "$(ls -A "$work/tmp")" ] || fail "secure_enclave_keys.py $* left temporary files: $(ls -A "$work/tmp")"
 }
 
 contains() {
 	grep -qF -- "$2" "$work/$1" 2>/dev/null || grep -qF -- "$2" "$state/$1" 2>/dev/null || fail "$1 lacks: $2"
 }
 
-# Checks that a failure wrote exactly one line, its git-key: cause, to stderr.
+# Checks that a failure wrote exactly one line, its secure-enclave-keys: cause, to stderr.
 one_line_stderr() {
-	if [ "$(wc -l <"$work/stderr")" -ne 1 ] || ! grep -q '^git-key: ' "$work/stderr"; then
-		fail "stderr is not one git-key: line"
+	if [ "$(wc -l <"$work/stderr")" -ne 1 ] || ! grep -q '^secure-enclave-keys: ' "$work/stderr"; then
+		fail "stderr is not one secure-enclave-keys: line"
 	fi
 }
 
@@ -91,14 +91,14 @@ ok "the stand-in sc_auth reproduces the real tables"
 
 fresh_home
 expect 1 --frobnicate
-contains stderr "git-key: unknown argument --frobnicate; see bootstrap/git-key.sh --help"
+contains stderr "secure-enclave-keys: unknown argument --frobnicate; see bootstrap/secure-enclave-keys.sh --help"
 one_line_stderr
 lacks log "create-ctk-identity"
 ok "an unknown argument is refused in one line before anything is created"
 
 fresh_home
 expect 1 --name "Personal Laptop"
-contains stderr "git-key: unknown argument --name; see bootstrap/git-key.sh --help"
+contains stderr "secure-enclave-keys: unknown argument --name; see bootstrap/secure-enclave-keys.sh --help"
 one_line_stderr
 lacks log "create-ctk-identity"
 ok "the earlier --name is refused like any other argument"
@@ -224,7 +224,7 @@ fresh_home
 tmpdir=$work/tmp-file
 expect 1
 unset tmpdir
-contains stderr "cannot create a temporary directory ($work/tmp-file/git-key."
+contains stderr "cannot create a temporary directory ($work/tmp-file/secure-enclave-keys."
 contains stderr ": Not a directory); set TMPDIR to a writable directory, then rerun"
 one_line_stderr
 ok "a temporary directory that cannot be created is reported in one line with its error and a next step"

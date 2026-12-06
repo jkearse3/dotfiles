@@ -24,11 +24,11 @@ in
     darwinSocket = mkInternalPathOption "${homeDirectory}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" "Native Darwin 1Password SSH agent socket";
   };
 
-  # `bootstrap/git-key.sh` installs the handle of this Mac's Secure Enclave git
-  # key here, with its `.pub` beside it; the handle is the file OpenSSH uses to
-  # reach the key and holds no private key. The script runs before Home Manager
-  # exists, so it writes the same path itself; the `git-key-bootstrap` check
-  # keeps the two equal.
+  # `bootstrap/secure-enclave-keys.sh` installs the handle of this Mac's Secure
+  # Enclave git key here, with its `.pub` beside it; the handle is the file
+  # OpenSSH uses to reach the key and holds no private key. The script runs
+  # before Home Manager exists, so it writes the same path itself; the
+  # `secure-enclave-keys-bootstrap` check keeps the two equal.
   options.dotfiles.gitKey.handle = mkInternalPathOption "${homeDirectory}/.ssh/git_secure_enclave" "Handle of this Mac's Secure Enclave git key";
 
   config = {
@@ -40,7 +40,7 @@ in
       # writes anything, so a refused switch changes nothing.
       activation.checkGitKeyHandle = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
         if [ ! -f ${lib.escapeShellArg gitKeyHandle} ] || [ ! -f ${lib.escapeShellArg "${gitKeyHandle}.pub"} ]; then
-          errorEcho "No Secure Enclave git key handle at ${gitKeyHandle}; nothing was changed. Run bootstrap/git-key.sh, add the key on GitHub, then switch again (see docs/ssh.md)."
+          errorEcho "No Secure Enclave git key handle at ${gitKeyHandle}; nothing was changed. Run bootstrap/secure-enclave-keys.sh, add the key on GitHub, then switch again (see docs/ssh.md)."
           exit 1
         fi
       '';

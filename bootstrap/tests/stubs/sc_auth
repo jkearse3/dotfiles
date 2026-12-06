@@ -1,12 +1,12 @@
 #!/usr/bin/perl
 
-# Stands in for macOS `sc_auth` in the git-key behavior test. Identities live
-# in $GIT_KEY_TEST_STATE/identities as `label|hash|public key file|common name`
+# Stands in for macOS `sc_auth` in the secure-enclave-keys behavior test. Identities live
+# in $SECURE_ENCLAVE_KEYS_TEST_STATE/identities as `label|hash|public key file|common name`
 # lines. `list-ctk-identities [-t ssh]` prints them as the real sc_auth does
 # (fixtures/sc_auth-list*.txt): each column padded with spaces to its widest
 # value in characters, then one space; with `-t ssh` the hash column holds the
 # key's SHA256 fingerprint. `create-ctk-identity` takes the next fixture key;
-# `delete-ctk-identity -h` removes one. While $GIT_KEY_TEST_STATE/list-fails
+# `delete-ctk-identity -h` removes one. While $SECURE_ENCLAVE_KEYS_TEST_STATE/list-fails
 # or create-fails exists, `list-ctk-identities` or `create-ctk-identity`
 # instead prints a two-line error to stderr and exits 1.
 
@@ -18,8 +18,8 @@ use open qw(:std :encoding(UTF-8));
 use Encode qw(decode);
 
 @ARGV = map { decode('UTF-8', $_) } @ARGV;
-my $state = $ENV{GIT_KEY_TEST_STATE};
-my $fixtures = $ENV{GIT_KEY_TEST_FIXTURES};
+my $state = $ENV{SECURE_ENCLAVE_KEYS_TEST_STATE};
+my $fixtures = $ENV{SECURE_ENCLAVE_KEYS_TEST_FIXTURES};
 my $identities = "$state/identities";
 
 open(my $log, '>>', "$state/log") or die;

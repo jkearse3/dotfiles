@@ -2,7 +2,7 @@
 
 See docs/ssh.md, "Secure Enclave Key".
 
-    bootstrap/git-key.sh
+    bootstrap/secure-enclave-keys.sh
 
 It creates the Secure Enclave identity labeled ``git`` when the Mac has none,
 exports its handle to ``~/.ssh/git_secure_enclave``, and prints the public key,
@@ -12,13 +12,13 @@ the identity's Common Name is its label, and the user titles the key on each
 forge. A rerun reuses the identity and, when the handle
 already matches it, only prints. The script never contacts GitHub.
 
-``git-key.sh`` runs this file with the Python that this repository's
+``secure-enclave-keys.sh`` runs this file with the Python that this repository's
 flake.lock pins, so a fresh Mac needs only Nix. It runs macOS's own
 ``sc_auth`` and ``ssh-keygen`` from a fixed ``PATH``. Every refusal or failure
-exits 1 with one ``git-key:`` line on standard error naming the cause and the
-next step. Two variables exist for its behavior test only:
-GIT_KEY_TEST_STUBS, a directory put ahead of that ``PATH``, and
-GIT_KEY_TEST_EXPORT_SECONDS, the export time limit.
+exits 1 with one ``secure-enclave-keys:`` line on standard error naming the cause
+and the next step. Two variables exist for its behavior test only:
+SECURE_ENCLAVE_KEYS_TEST_STUBS, a directory put ahead of that ``PATH``, and
+SECURE_ENCLAVE_KEYS_TEST_EXPORT_SECONDS, the export time limit.
 """
 
 from __future__ import annotations
@@ -38,14 +38,15 @@ SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 DEFAULT_EXPORT_SECONDS = 30.0
 
 USAGE = """\
-Usage: bootstrap/git-key.sh
+Usage: bootstrap/secure-enclave-keys.sh
 
 Gives this Mac its Secure Enclave git key and prints what to add on GitHub.
 """
 
 
 class Failure(Exception):
-    """A refusal or failure, reported as one ``git-key:`` line with a next step."""
+    """A refusal or failure, reported as one ``secure-enclave-keys:`` line with a
+    next step."""
 
 
 @dataclass(frozen=True)
@@ -74,9 +75,9 @@ class KeyFiles:
 
 def main(arguments: list[str]) -> int:
     """Run the script; return its exit status."""
-    stubs = os.environ.get("GIT_KEY_TEST_STUBS", "")
+    stubs = os.environ.get("SECURE_ENCLAVE_KEYS_TEST_STUBS", "")
     os.environ["PATH"] = SYSTEM_PATH if stubs == "" else f"{stubs}:{SYSTEM_PATH}"
-    export_seconds = os.environ.get("GIT_KEY_TEST_EXPORT_SECONDS", "")
+    export_seconds = os.environ.get("SECURE_ENCLAVE_KEYS_TEST_EXPORT_SECONDS", "")
     try:
         if wants_help(arguments):
             print(USAGE, end="")
@@ -91,7 +92,7 @@ def main(arguments: list[str]) -> int:
             end="",
         )
     except Failure as failure:
-        print(f"git-key: {failure}", file=sys.stderr)
+        print(f"secure-enclave-keys: {failure}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
@@ -104,7 +105,7 @@ def wants_help(arguments: list[str]) -> bool:
         if argument in ("-h", "--help"):
             return True
         raise Failure(
-            f"unknown argument {shlex.quote(argument)}; see bootstrap/git-key.sh --help"
+            f"unknown argument {shlex.quote(argument)}; see bootstrap/secure-enclave-keys.sh --help"
         )
     return False
 
@@ -178,7 +179,8 @@ def export_and_install(
     temporary_root = os.environ.get("TMPDIR", "")
     try:
         work = tempfile.TemporaryDirectory(
-            prefix="git-key.", dir="/tmp" if temporary_root == "" else temporary_root
+            prefix="secure-enclave-keys.",
+            dir="/tmp" if temporary_root == "" else temporary_root,
         )
     except OSError as error:
         raise Failure(
@@ -315,7 +317,7 @@ def parse_identity_table(table: str) -> list[Identity]:
     if header_index is None or -1 in offsets:
         raise Failure(
             "cannot read sc_auth's identity list, which lacks its column headers; compare what "
-            + "sc_auth list-ctk-identities prints with what parse_identity_table in bootstrap/git_key.py reads"
+            + "sc_auth list-ctk-identities prints with what parse_identity_table in bootstrap/secure_enclave_keys.py reads"
         )
     hash_at, protection_at, label_at, common_at = offsets
 

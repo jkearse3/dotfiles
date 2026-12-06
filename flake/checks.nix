@@ -22,7 +22,8 @@ let
   neovimStartupHomeConfig =
     config.flake.homeConfigurations.${neovimStartupBlueprint.homeConfigurationName}.config;
   # A home configuration whose Secure Enclave key handle path
-  # `bootstrap/git-key.sh` must install to; every blueprint shares the path.
+  # `bootstrap/secure-enclave-keys.sh` must install to; every blueprint shares
+  # the path.
   gitKeyHomeConfig =
     config.flake.homeConfigurations.${config.flake.blueprints.laptop-dev-default.homeConfigurationName}.config;
 in
@@ -156,9 +157,9 @@ in
         config.packages
         // lintChecks
         // {
-          # Runs `bootstrap/git_key.py` against stand-ins for macOS's `sc_auth`
-          # and `ssh-keygen`.
-          git-key-bootstrap = pkgs.callPackage ../bootstrap/check.nix {
+          # Runs `bootstrap/secure_enclave_keys.py` against stand-ins for macOS's
+          # `sc_auth` and `ssh-keygen`.
+          secure-enclave-keys-bootstrap = pkgs.callPackage ../bootstrap/check.nix {
             handleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.dotfiles.gitKey.handle;
           };
 

@@ -6,7 +6,7 @@ Each Mac reaches GitHub and signs commits with its own key, held in the Mac's
 Secure Enclave (see [Secure Enclave Key](#secure-enclave-key)). The key needs no
 approval and cannot be copied off the Mac. GitHub SSH and commit signing use
 only that key: there is no fallback, so a Mac without it cannot reach GitHub
-over SSH or sign until `bootstrap/git-key.sh` has run.
+over SSH or sign until `bootstrap/secure-enclave-keys.sh` has run.
 
 1Password serves SSH to every other host. Each machine that needs it has a
 dedicated vault containing only the SSH keys active on that machine.
@@ -38,8 +38,8 @@ they selected, are no longer used.
 
 ## Provision A Machine
 
-Give the Mac its Secure Enclave key with `bootstrap/git-key.sh` before the first
-Nix command that evaluates this flake, as
+Give the Mac its Secure Enclave key with `bootstrap/secure-enclave-keys.sh`
+before the first Nix command that evaluates this flake, as
 [Installation](installation.md#provision-github-ssh-access) describes. Nix needs
 the key to fetch `dotfiles-private` when it evaluates the flake.
 
@@ -77,11 +77,11 @@ signing after that; whether its handle can still be exported once the
 certificate has expired is untested, so keep the handle files, which hold no
 secret.
 
-`bootstrap/git-key.sh` gives a Mac its key; it takes no arguments. It needs only
-Nix: it runs `bootstrap/git_key.py` with the Python that `flake.lock` pins,
-through `nix run --inputs-from`, which fetches nixpkgs without evaluating the
-flake or fetching `dotfiles-private`, and the script runs macOS's own `sc_auth`
-and `ssh-keygen`:
+`bootstrap/secure-enclave-keys.sh` gives a Mac its key; it takes no arguments.
+It needs only Nix: it runs `bootstrap/secure_enclave_keys.py` with the Python
+that `flake.lock` pins, through `nix run --inputs-from`, which fetches nixpkgs
+without evaluating the flake or fetching `dotfiles-private`, and the script runs
+macOS's own `sc_auth` and `ssh-keygen`:
 
 1. It creates the Secure Enclave identity labeled `git`, or reuses the one the
    Mac has.
@@ -125,7 +125,7 @@ skips grants for missing paths; restart the sandbox after running the script.
 
 ### Procedures
 
-Print the public key: rerun `bootstrap/git-key.sh`, or
+Print the public key: rerun `bootstrap/secure-enclave-keys.sh`, or
 `cat ~/.ssh/git_secure_enclave.pub`.
 
 Rename the Mac or retitle an entry: nothing on the Mac changes. GitHub cannot
@@ -139,7 +139,7 @@ Replace the key:
 sc_auth list-ctk-identities
 sc_auth delete-ctk-identity -h <hash of the git identity>
 rm ~/.ssh/git_secure_enclave ~/.ssh/git_secure_enclave.pub
-bootstrap/git-key.sh
+bootstrap/secure-enclave-keys.sh
 ```
 
 then add the new key's two entries and delete the old key's `Authentication Key`
@@ -171,12 +171,12 @@ from another machine.
 
 ### Existing Macs
 
-A Mac that used 1Password for GitHub runs `bootstrap/git-key.sh` and adds the
-two entries before the `switch-home` that moves GitHub to the key, because
-afterwards GitHub SSH and signing use only the key. Until the handle exists,
-`switch-home` refuses before changing anything and says to run the script, so
-every Home Manager switch on that Mac waits for it. The script runs in any
-state, because it skips the jj snapshot that the `nix` wrapper takes.
+A Mac that used 1Password for GitHub runs `bootstrap/secure-enclave-keys.sh` and
+adds the two entries before the `switch-home` that moves GitHub to the key,
+because afterwards GitHub SSH and signing use only the key. Until the handle
+exists, `switch-home` refuses before changing anything and says to run the
+script, so every Home Manager switch on that Mac waits for it. The script runs
+in any state, because it skips the jj snapshot that the `nix` wrapper takes.
 
 The switch repoints each jj workspace's repository config from the old signing
 selector to the handle. Activating a configuration from before this change

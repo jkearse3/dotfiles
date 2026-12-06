@@ -1,8 +1,8 @@
 #!/bin/bash
 
-# Stands in for macOS `ssh-keygen` in the git-key behavior test.
+# Stands in for macOS `ssh-keygen` in the secure-enclave-keys behavior test.
 # `-l -f <file>` runs the real /usr/bin/ssh-keygen. `-w <provider> -K -N ""`
-# exports the only Secure Enclave identity in $GIT_KEY_TEST_STATE/identities
+# exports the only Secure Enclave identity in $SECURE_ENCLAVE_KEYS_TEST_STATE/identities
 # (see sc_auth) into the current directory as `id_ecdsa_sk_rk` and its `.pub`,
 # printing what the real one printed (fixtures/ssh-keygen-download.out). Like
 # the real one, it first asks for an authenticator PIN, here only through
@@ -12,7 +12,7 @@
 # `wrong-key` makes it export a key other than the identity's.
 
 set -u
-state=$GIT_KEY_TEST_STATE
+state=$SECURE_ENCLAVE_KEYS_TEST_STATE
 printf 'ssh-keygen %s\n' "$*" >>"$state/log"
 
 mode=
@@ -74,12 +74,12 @@ download)
 	fi
 	key=$(cut -d'|' -f3 "$state/identities")
 	if [ -e "$state/wrong-key" ]; then
-		key=$GIT_KEY_TEST_FIXTURES/key3.pub
+		key=$SECURE_ENCLAVE_KEYS_TEST_FIXTURES/key3.pub
 	fi
 	echo "stand-in handle for $key" >id_ecdsa_sk_rk
 	chmod 600 id_ecdsa_sk_rk
 	cp "$key" id_ecdsa_sk_rk.pub
-	cat "$GIT_KEY_TEST_FIXTURES/ssh-keygen-download.out"
+	cat "$SECURE_ENCLAVE_KEYS_TEST_FIXTURES/ssh-keygen-download.out"
 	;;
 *)
 	echo "ssh-keygen stand-in: unsupported arguments" >&2

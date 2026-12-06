@@ -24,7 +24,7 @@ let
   # The handle of this Mac's Secure Enclave git key, which GitHub SSH and
   # commit signing use, and its public key. The handle holds no private key.
   # nono skips grants for paths that do not exist yet, so a sandbox started
-  # before `bootstrap/git-key.sh` ran must be restarted to see them.
+  # before `bootstrap/secure-enclave-keys.sh` ran must be restarted to see them.
   gitKeyFiles = [
     config.dotfiles.gitKey.handle
     "${config.dotfiles.gitKey.handle}.pub"

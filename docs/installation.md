@@ -52,7 +52,7 @@ Enclave (see [Secure Enclave Key](ssh.md#secure-enclave-key)); with the screen
 unlocked, create it:
 
 ```sh
-bootstrap/git-key.sh
+bootstrap/secure-enclave-keys.sh
 ```
 
 The script needs only Nix, installed above: it runs with the Python that this
@@ -253,11 +253,11 @@ recovery.
 ### Private flake access fails
 
 Private flake access fails until GitHub lists the Mac's Secure Enclave key as an
-authentication key. Rerun `bootstrap/git-key.sh` to print the key, confirm
-GitHub's SSH key settings list it as an `Authentication Key`, rerun the printed
-`export GIT_SSH_COMMAND=…` line in the shell that runs Nix, and rerun the
-private `git ls-remote` check. When the script cannot export the key, follow the
-restore procedure in [Procedures](ssh.md#procedures).
+authentication key. Rerun `bootstrap/secure-enclave-keys.sh` to print the key,
+confirm GitHub's SSH key settings list it as an `Authentication Key`, rerun the
+printed `export GIT_SSH_COMMAND=…` line in the shell that runs Nix, and rerun
+the private `git ls-remote` check. When the script cannot export the key, follow
+the restore procedure in [Procedures](ssh.md#procedures).
 
 ### No blueprint is selected
 

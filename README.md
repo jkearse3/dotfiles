@@ -6,7 +6,7 @@ Configurations managed with Nix.
 
 Follow the [fresh Darwin installation guide](docs/installation.md). The flake
 has a private SSH input, so a new machine must create its Secure Enclave git key
-with `bootstrap/git-key.sh`, add it on GitHub, and verify access to
+with `bootstrap/secure-enclave-keys.sh`, add it on GitHub, and verify access to
 `dotfiles-private` before the first `nix run` or `nix develop` invocation.
 
 After installing the prerequisites and initializing the colocated Jujutsu
