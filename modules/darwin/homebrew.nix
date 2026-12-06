@@ -17,6 +17,8 @@ _: {
       "google-chrome"
       "anomalyco/tap/hex"
       "notion"
+      # Rex updates itself; modules/home/terminal/rex manages its config.
+      "rex-app"
       "slack"
       "spotify"
       "stats"
