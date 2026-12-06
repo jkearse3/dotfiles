@@ -1,14 +1,12 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
   homeDirectory = config.home.homeDirectory;
-  cfg = config.dotfiles.onePasswordSsh;
   gitKeyHandle = config.dotfiles.gitKey.handle;
-  normalizedSocketTarget = lib.removePrefix "${homeDirectory}/" cfg.normalizedSocket;
+  hostsKeyHandle = config.dotfiles.hostsKey.handle;
   mkInternalPathOption =
     default: description:
     lib.mkOption {
@@ -19,11 +17,6 @@ let
     };
 in
 {
-  options.dotfiles.onePasswordSsh = {
-    normalizedSocket = mkInternalPathOption "${homeDirectory}/.1password/agent.sock" "Normalized 1Password SSH agent socket";
-    darwinSocket = mkInternalPathOption "${homeDirectory}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" "Native Darwin 1Password SSH agent socket";
-  };
-
   # `bootstrap/secure-enclave-keys.sh` installs the handles of this Mac's
   # Secure Enclave keys here, each with its `.pub` beside it: `git` for GitHub
   # SSH and commit signing, and `hosts` for SSH logins to every other host. A
@@ -37,8 +30,6 @@ in
 
   config = {
     home = {
-      sessionVariables.SSH_AUTH_SOCK = cfg.normalizedSocket;
-
       # GitHub SSH and commit signing have no fallback, so a switch made before
       # the script ran would leave git failing. This runs before Home Manager
       # writes anything, so a refused switch changes nothing.
@@ -48,10 +39,6 @@ in
           exit 1
         fi
       '';
-
-      file.${normalizedSocketTarget} = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-        source = config.lib.file.mkOutOfStoreSymlink cfg.darwinSocket;
-      };
     };
 
     programs.ssh = {
@@ -59,9 +46,12 @@ in
       package = null;
       enableDefaultConfig = false;
       settings = {
-        # GitHub uses this Mac's Secure Enclave key only. `IdentityAgent none`
-        # keeps ssh from contacting 1Password at all, so a locked or quit
-        # 1Password cannot delay or prompt a GitHub connection.
+        # Each host block offers exactly one of this Mac's Secure Enclave keys
+        # and consults no agent: GitHub gets the `git` key, every other host
+        # the `hosts` key. `IdentityFile` adds up across matching blocks, so
+        # the second block excludes GitHub rather than matching `*`. A Mac
+        # whose `hosts` handle is missing cannot log in to other hosts until
+        # `bootstrap/secure-enclave-keys.sh` installs it.
         "github.com" = {
           HostName = "github.com";
           User = "git";
@@ -70,7 +60,12 @@ in
           IdentityAgent = "none";
           SecurityKeyProvider = "/usr/lib/ssh-keychain.dylib";
         };
-        "*".IdentityAgent = cfg.normalizedSocket;
+        "* !github.com" = {
+          IdentityFile = hostsKeyHandle;
+          IdentitiesOnly = true;
+          IdentityAgent = "none";
+          SecurityKeyProvider = "/usr/lib/ssh-keychain.dylib";
+        };
       };
     };
   };

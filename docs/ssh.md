@@ -2,16 +2,14 @@
 
 ## Model
 
-Each Mac reaches GitHub and signs commits with its own key, held in the Mac's
-Secure Enclave (see [Secure Enclave Keys](#secure-enclave-keys)). The key needs
-no approval and cannot be copied off the Mac. GitHub SSH and commit signing use
-only that key: there is no fallback, so a Mac without it cannot reach GitHub
-over SSH or sign until `bootstrap/secure-enclave-keys.sh` has run.
-
-1Password serves SSH to every other host. Each machine that needs it has a
-dedicated vault containing only the SSH keys active on that machine.
-Machine-local `agent.toml` selects the vault by UUID; Home Manager configures
-the agent socket, OpenSSH, Git, Jujutsu, and nono.
+Each Mac reaches GitHub, signs commits, and logs in to other hosts with its own
+keys, held in the Mac's Secure Enclave (see
+[Secure Enclave Keys](#secure-enclave-keys)): `git` for GitHub SSH and commit
+signing, `hosts` for SSH to every other host. The keys need no approval and
+cannot be copied off the Mac. SSH consults no agent: each host gets exactly one
+key, and there is no fallback, so a Mac without its keys cannot reach GitHub
+over SSH, sign, or log in elsewhere until `bootstrap/secure-enclave-keys.sh` has
+run.
 
 One key both authenticates and signs for the GitHub account it is added to:
 
@@ -25,42 +23,28 @@ GitHub account.
 
 The local interface is:
 
-- `~/.ssh/git_secure_enclave` and its `.pub`: the Secure Enclave key's handle
-  and public key, used for GitHub.
-- `~/.1password/agent.sock`: normalized 1Password agent socket, used for other
-  hosts.
-- `~/.config/1Password/ssh/agent.toml`: machine-vault selector.
+- `~/.ssh/git_secure_enclave` and its `.pub`: the `git` key's handle and public
+  key, used for GitHub.
+- `~/.ssh/id_ecdsa_sk_rk_hosts` and its `.pub`: the `hosts` key's handle and
+  public key, used for every other host.
 
-Vault UUIDs and key contents must not enter Git or the Nix store. The
-`~/.ssh/github_personal_authentication.pub` and
-`~/.ssh/github_personal_signing.pub` selectors, and the 1Password GitHub keys
-they selected, are no longer used.
+Home Manager configures OpenSSH, Git, Jujutsu, and nono to use them. It sets no
+`SSH_AUTH_SOCK`, so the variable is macOS's own agent, or a forwarded agent in a
+session reached with `ssh -A`, and the SSH configuration ignores it.
 
 ## Provision A Machine
 
-Give the Mac its Secure Enclave key with `bootstrap/secure-enclave-keys.sh`
+Give the Mac its Secure Enclave keys with `bootstrap/secure-enclave-keys.sh`
 before the first Nix command that evaluates this flake, as
 [Installation](installation.md#provision-github-ssh-access) describes. Nix needs
-the key to fetch `dotfiles-private` when it evaluates the flake.
+the `git` key to fetch `dotfiles-private` when it evaluates the flake.
 
-Only a Mac that needs SSH to other hosts needs 1Password:
-
-1. Enable the 1Password SSH agent.
-2. Create a dedicated vault for the machine and its keys for those hosts.
-3. Configure 1Password to approve per application, so one approval covers every
-   tab of a terminal and an agent working unattended in a new tab is not blocked
-   on a prompt. Never choose **Approve for all applications**.
-4. Create machine-local `agent.toml` with the machine vault's UUID:
-
-   ```toml
-   [[ssh-keys]]
-   vault = "<machine vault UUID>"
-   ```
-
-Vault membership is the agent allowlist. Keep unrelated and stale SSH keys out
-of the machine vault. An empty `agent.toml` exposes no keys, malformed TOML
-stops the agent, and removing the file restores 1Password's broader default
-inventory.
+To let the Mac log in to another machine, add its `hosts` key to that machine's
+`~/.ssh/authorized_keys` as [Secure Enclave Keys](#secure-enclave-keys)
+describes. Log in there as a normal user rather than root, and where the machine
+is reached over Tailscale, consider limiting its SSH server to the tailnet, by
+listening only on its Tailscale address or firewalling port 22, so nothing
+outside the tailnet can reach it at all.
 
 Home Manager owns `~/.ssh/config`. Before the first switch, move any unmanaged
 file to `~/.ssh/config.before-home-manager`; abort rather than overwrite an
@@ -74,12 +58,11 @@ the screen locked too:
 
 - `git` authenticates to GitHub and signs commits. Its handle is
   `~/.ssh/git_secure_enclave`.
-- `hosts` is for logins to every other host, once the SSH configuration offers
-  it there; until then 1Password serves them (see [Model](#model)). Its handle
-  is `~/.ssh/id_ecdsa_sk_rk_hosts`.
+- `hosts` logs in to every other host. Its handle is
+  `~/.ssh/id_ecdsa_sk_rk_hosts`.
 
 Separate keys keep forge access and machine access apart: retiring either key
-leaves the other working.
+leaves the other working, and neither key is offered where the other belongs.
 
 OpenSSH reaches each key through its handle, a small file that holds no private
 key and is useless on any other Mac. The certificate macOS creates for a key
@@ -92,7 +75,8 @@ too. Those expose only one Secure Enclave key to OpenSSH: `ssh-keygen -K`
 exports one, and the provider cannot sign with any other. On them the script
 gives the Mac only its `git` key and says that the `hosts` key needs macOS 27,
 and it refuses a Mac that already has a `hosts` identity, since the one key
-those releases expose could then be `hosts` rather than `git`.
+those releases expose could then be `hosts` rather than `git`. Until the Mac
+runs macOS 27, SSH to hosts other than GitHub has no key and fails.
 
 `bootstrap/secure-enclave-keys.sh` gives a Mac its keys; it takes no arguments.
 It needs only Nix: it runs `bootstrap/secure_enclave_keys.py` with the Python
@@ -137,8 +121,11 @@ each GitHub title, such as `Personal Laptop - Authentication`, and in each
 `authorized_keys` comment. Nothing on the Mac reads those names, so renaming the
 Mac or a title never involves the keys. The `git` key says "git" rather than
 "GitHub" because it can authenticate and sign for any forge it is added on.
-Another forge needs only its own SSH host block naming the same handle, and the
-key added there.
+Another forge needs its own SSH host block naming the `git` handle, and the key
+added there. Its host also joins the exclusions of the `* !github.com` block in
+`modules/home/ssh/default.nix`, as in `* !github.com !gitlab.com`, because
+`IdentityFile` adds up across matching blocks and the forge would otherwise be
+offered the `hosts` key too.
 
 The `git` key serves both of its roles because it is created without Touch ID,
 which unattended work needs, so any process running as the user can use it; a
@@ -204,9 +191,23 @@ from another machine. Delete the `authorized_keys` lines whose comment names it.
 
 ### Existing Macs
 
-A Mac that used 1Password for GitHub runs `bootstrap/secure-enclave-keys.sh` and
-adds the two entries before the `switch-home` that moves GitHub to the key,
-because afterwards GitHub SSH and signing use only the key. Until the handle
+A Mac whose `git` key came from an earlier version of the script reruns
+`bootstrap/secure-enclave-keys.sh`, on macOS 27 or later, to get its `hosts`
+key, and adds that key to the machines it logs in to before relying on them. Its
+`git` handle stays valid. Until the `hosts` handle exists, SSH to hosts other
+than GitHub fails; GitHub and `switch-home` are unaffected.
+
+SSH to other hosts used to go through the 1Password agent, from a dedicated
+vault per Mac selected by `~/.config/1Password/ssh/agent.toml`. Once the `hosts`
+key logs in everywhere it is needed, turn off the 1Password SSH agent, archive
+the Mac's vault, delete `agent.toml`, and remove the old 1Password keys from
+each machine's `authorized_keys`; the `switch-home` that moves SSH to the
+`hosts` key removes `~/.1password/agent.sock` itself. The 1Password app and CLI
+stay for passwords.
+
+A Mac that used 1Password for GitHub runs the script and adds the `git` key's
+two entries before the `switch-home` that moves GitHub to the key, because
+afterwards GitHub SSH and signing use only the key. Until the `git` handle
 exists, `switch-home` refuses before changing anything and says to run the
 script, so every Home Manager switch on that Mac waits for it. The script runs
 in any state, because it skips the jj snapshot that the `nix` wrapper takes.
@@ -217,39 +218,47 @@ afterwards leaves those workspaces unable to sign until `jjx ensure` runs in
 each; meanwhile, `NIX_SKIP_JJ_SNAPSHOT=1` lets Nix commands run without the jj
 snapshot.
 
-The 1Password GitHub keys stay registered on GitHub, and the selector files stay
-on disk, until the user deletes them.
+The 1Password GitHub keys stay registered on GitHub, and the
+`~/.ssh/github_personal_authentication.pub` and
+`~/.ssh/github_personal_signing.pub` selector files stay on disk, unused, until
+the user deletes them.
 
 ## Verify
 
 ```sh
 ssh -G github.com
+ssh -G <other host>
 ssh -T git@github.com
 git ls-remote git@github.com:jkearse3/dotfiles-private >/dev/null
 ```
 
 The effective GitHub configuration must use `git`, `identityagent none`,
 `securitykeyprovider /usr/lib/ssh-keychain.dylib`, `IdentitiesOnly yes`, and
-`~/.ssh/git_secure_enclave` as its only `identityfile`. GitHub's successful
-`ssh -T` greeting still exits with status 1 because it provides no shell. In a
-terminal, each connection prints
+`~/.ssh/git_secure_enclave` as its only `identityfile`; `ssh -G` for any other
+host must show the same settings with `~/.ssh/id_ecdsa_sk_rk_hosts` as its only
+`identityfile`. GitHub's successful `ssh -T` greeting still exits with status 1
+because it provides no shell. In a terminal, each connection prints
 `Confirm user presence for key ECDSA-SK SHA256:…`; the key does not wait for a
 touch, and ssh prints the notice for every key of its kind.
 
+On a machine whose `authorized_keys` lists this Mac's `hosts` key,
+`ssh -v <host> true 2>&1 | grep -E 'Offering|Server accepts'` names that key's
+fingerprint, also with 1Password quit, and a Rex `ssh://` connection to it logs
+in the same way, since Rex runs the system `ssh` with this configuration.
+
 Create a disposable Git commit and confirm its raw object contains an SSH
-signature made with no 1Password approval, also with 1Password locked or quit.
-Jujutsu should sign own-authored commits as it writes them, so a push leaves
-their commit IDs and committer timestamps unchanged, and sign any own-authored
-mutable commit that is still unsigned before push. The user selects a disposable
-remote, pushes the test commit, and confirms GitHub displays `Verified`.
+signature made with no approval prompt. Jujutsu should sign own-authored commits
+as it writes them, so a push leaves their commit IDs and committer timestamps
+unchanged, and sign any own-authored mutable commit that is still unsigned
+before push. The user selects a disposable remote, pushes the test commit, and
+confirms GitHub displays `Verified`.
 
 Jujutsu signs every commit it writes, including working-copy snapshots, with the
-Secure Enclave key, so neither a locked 1Password nor an unanswered prompt stops
-it. Tooling that runs `jj` in the background, such as a prompt or editor
-integration, must still pass `--ignore-working-copy` so it never snapshots and
-never signs. The `nix` wrapper snapshots before every Nix command run inside a
-jj repository, including the ones direnv's `use flake` runs;
-`NIX_SKIP_JJ_SNAPSHOT=1` skips the snapshot (see
+Secure Enclave key, so no unanswered prompt stops it. Tooling that runs `jj` in
+the background, such as a prompt or editor integration, must still pass
+`--ignore-working-copy` so it never snapshots and never signs. The `nix` wrapper
+snapshots before every Nix command run inside a jj repository, including the
+ones direnv's `use flake` runs; `NIX_SKIP_JJ_SNAPSHOT=1` skips the snapshot (see
 [Working-Copy Snapshots](architecture.md#working-copy-snapshots)).
 
 ## Remote Use
@@ -263,22 +272,10 @@ key under Settings → Remote Hosts → SSH Key. Rex's own Tailscale pairing is 
 used: the Mac app pairs only through a separate Rex device on the tailnet, and
 cannot keep its server listening on the machine's own tailnet address across
 restarts. Commands in those panes use the machine's own keys, so no agent is
-forwarded. Fetch, push, commit signing, and the snapshot before each Nix command
-use the Secure Enclave key and need neither 1Password approval nor an unlocked
-1Password. The key keeps working across reboots once the user has logged in at
-the Mac.
-
-SSH to other hosts still uses the machine's 1Password agent, whose approvals
-stay per application: approve Rex and herdr once at the machine, and a pane
-opened remotely later uses the keys without a prompt for as long as the approval
-lasts. For that, 1Password must stay unlocked while the user is away, and a
-locked 1Password can be unlocked only at the machine. These settings live in the
-1Password app, which owns them; set them by hand on each machine that uses it:
-
-- **Security → Auto-lock:** a timeout longer than the time spent away, and
-  locking on sleep or screensaver turned off.
-- **Developer → Remember key approval:** until 1Password locks, so one approval
-  per application covers the whole session.
+forwarded. Fetch, push, commit signing, the snapshot before each Nix command,
+and SSH onward to other hosts use the Secure Enclave keys and need no approval,
+so they work from a pane opened remotely. The keys keep working across reboots
+once the user has logged in at the Mac.
 
 `sudo` asks for the password in the terminal (see
 [Installation](installation.md#activate-nix-darwin)), so `switch-system` can be
@@ -306,7 +303,7 @@ that map to the existing GitHub account share the existing key.
 ## Recovery
 
 If activation fails, restore `~/.ssh/config.before-home-manager`. If a machine
-is lost, delete its Secure Enclave key's entries in
+is lost, delete its `git` key's entries in
 [GitHub's SSH key settings](https://github.com/settings/keys) from any browser,
-as [Procedures](#procedures) describes, and archive its 1Password vault if it
-has one.
+and the `authorized_keys` lines whose comment names it, as
+[Procedures](#procedures) describes.

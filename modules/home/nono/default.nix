@@ -19,21 +19,26 @@ let
       cliPluginsExtraDirs = [ "/Applications/Docker.app/Contents/Resources/cli-plugins" ];
     }
   );
-  onePasswordSsh = config.dotfiles.onePasswordSsh;
-  onePasswordSocket = onePasswordSsh.normalizedSocket;
-  # The handle of this Mac's Secure Enclave git key, which GitHub SSH and
-  # commit signing use, and its public key. The handle holds no private key.
-  # nono skips grants for paths that do not exist yet, so a sandbox started
-  # before `bootstrap/secure-enclave-keys.sh` ran must be restarted to see them.
-  gitKeyFiles = [
-    config.dotfiles.gitKey.handle
-    "${config.dotfiles.gitKey.handle}.pub"
-  ];
+  # The handles of this Mac's Secure Enclave keys and their public keys: `git`
+  # for GitHub SSH and commit signing, `hosts` for SSH to every other host. A
+  # handle holds no private key. nono skips grants for paths that do not exist
+  # yet, so a sandbox started before `bootstrap/secure-enclave-keys.sh` ran must
+  # be restarted to see them.
+  keyFiles =
+    lib.concatMap
+      (handle: [
+        handle
+        "${handle}.pub"
+      ])
+      [
+        config.dotfiles.gitKey.handle
+        config.dotfiles.hostsKey.handle
+      ];
   mkNonoWrapper = import ./mkNonoWrapper.nix {
     pkgs = pkgs // {
       inherit nono;
     };
-    inherit dockerConfig lib onePasswordSocket;
+    inherit dockerConfig lib;
   };
   profile = {
     meta = {
@@ -122,22 +127,20 @@ let
         # SSH metadata lives under deny_credentials, so file-level grants need matching bypasses.
         "${config.home.homeDirectory}/.ssh/config"
         "${config.home.homeDirectory}/.ssh/known_hosts"
-        onePasswordSocket
       ]
-      ++ gitKeyFiles
-      ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ onePasswordSsh.darwinSocket ];
+      ++ keyFiles;
       read_file = [
         # npm/pnpm need this metadata-only config for cache and prefix discovery.
         "${config.home.homeDirectory}/.npmrc"
 
-        # SSH config is non-secret metadata. Private keys remain denied; GitHub
-        # authentication and signing use the granted Secure Enclave key handle.
+        # SSH config is non-secret metadata. Private keys remain denied; SSH and
+        # commit signing use the granted Secure Enclave key handles.
         "${config.home.homeDirectory}/.ssh/config"
       ]
-      ++ gitKeyFiles;
+      ++ keyFiles;
       allow_file = [
-        # SSH may append host keys. GitHub authentication uses the Secure Enclave key handle;
-        # other hosts authenticate through the injected SSH_AUTH_SOCK.
+        # SSH may append host keys. Authentication uses the Secure Enclave key handles; a
+        # forwarded agent in SSH_AUTH_SOCK is still injected for tools that ask it directly.
         "${config.home.homeDirectory}/.ssh/known_hosts"
 
         # No host Docker config paths are granted directly. The daemon socket is still a major

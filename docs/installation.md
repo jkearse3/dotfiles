@@ -82,8 +82,8 @@ before accepting it.
 The final command is the decisive access check. A successful `ssh -T` greeting
 from GitHub still exits with status 1 because GitHub does not provide a shell.
 
-A Mac that needs SSH to hosts other than GitHub also needs 1Password; see
-[Provision A Machine](ssh.md#provision-a-machine).
+To log in from this Mac to other machines, add its `hosts` key to their
+`~/.ssh/authorized_keys`; see [Provision A Machine](ssh.md#provision-a-machine).
 
 ## Prepare Home Manager Paths
 
@@ -183,10 +183,10 @@ Later build and switch apps read this marker, so they no longer need an explicit
 
 Open a new terminal after activation. Home Manager cannot update the environment
 of the shell that launched it; a new login shell loads the managed profile,
-whose SSH configuration uses the Secure Enclave key for GitHub, so it no longer
-needs the `GIT_SSH_COMMAND` export. The profile also selects the normalized
-1Password agent socket for other hosts and puts the `nix` wrapper that snapshots
-the Jujutsu working copy ahead of the real Nix (see
+whose SSH configuration uses the Secure Enclave `git` key for GitHub and the
+`hosts` key for every other host, so it no longer needs the `GIT_SSH_COMMAND`
+export. The profile also puts the `nix` wrapper that snapshots the Jujutsu
+working copy ahead of the real Nix (see
 [Working-Copy Snapshots](architecture.md#working-copy-snapshots)).
 
 ## Verify The Installation
@@ -233,7 +233,7 @@ git -C "$signing_test" cat-file commit HEAD | grep '^gpgsig '
 rm -rf -- "$signing_test"
 ```
 
-The commit should contain a `gpgsig` header and need no 1Password approval.
+The commit should contain a `gpgsig` header and need no approval prompt.
 Complete the GitHub `Verified` check described in
 [SSH and commit signing](ssh.md#verify) before relying on signing for published
 work. Run `exit` when verification is complete to return to Fish.
