@@ -2,14 +2,16 @@
 
 # Stands in for macOS `ssh-keygen` in the secure-enclave-keys behavior test.
 # `-l -f <file>` runs the real /usr/bin/ssh-keygen. `-w <provider> -K -N ""`
-# exports the only Secure Enclave identity in $SECURE_ENCLAVE_KEYS_TEST_STATE/identities
-# (see sc_auth) into the current directory as `id_ecdsa_sk_rk` and its `.pub`,
+# exports every Secure Enclave identity in
+# $SECURE_ENCLAVE_KEYS_TEST_STATE/identities (see sc_auth) into the current
+# directory as `id_ecdsa_sk_rk_<label>` and its `.pub`, as macOS 27 does,
 # printing what the real one printed (fixtures/ssh-keygen-download.out). Like
 # the real one, it first asks for an authenticator PIN, here only through
 # SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force, and it refuses to run with
 # SSH_AUTH_SOCK set or without `-N ""`. In the state directory, `locked` makes
-# the export fail as with a locked screen, `stuck` makes it hang, and
-# `wrong-key` makes it export a key other than the identity's.
+# the export fail as with a locked screen, `stuck` makes it hang, `wrong-key`
+# makes it export a key other than each identity's, and `single-export` makes it
+# export only the first identity, unnamed, as releases before macOS 27 do.
 
 set -u
 state=$SECURE_ENCLAVE_KEYS_TEST_STATE
@@ -72,14 +74,22 @@ download)
 		echo "Unable to load resident keys: invalid format" >&2
 		exit 255
 	fi
-	key=$(cut -d'|' -f3 "$state/identities")
-	if [ -e "$state/wrong-key" ]; then
-		key=$SECURE_ENCLAVE_KEYS_TEST_FIXTURES/key3.pub
-	fi
-	echo "stand-in handle for $key" >id_ecdsa_sk_rk
-	chmod 600 id_ecdsa_sk_rk
-	cp "$key" id_ecdsa_sk_rk.pub
-	cat "$SECURE_ENCLAVE_KEYS_TEST_FIXTURES/ssh-keygen-download.out"
+	head -n 1 "$SECURE_ENCLAVE_KEYS_TEST_FIXTURES/ssh-keygen-download.out"
+	while IFS='|' read -r label _ key _; do
+		[ -n "$label" ] || continue
+		if [ -e "$state/wrong-key" ]; then
+			key=$SECURE_ENCLAVE_KEYS_TEST_FIXTURES/key3.pub
+		fi
+		name=id_ecdsa_sk_rk_$label
+		if [ -e "$state/single-export" ]; then
+			name=id_ecdsa_sk_rk
+		fi
+		echo "stand-in handle for $key" >"$name"
+		chmod 600 "$name"
+		cp "$key" "$name.pub"
+		echo "Saved ECDSA-SK key ssh: to $name"
+		[ ! -e "$state/single-export" ] || break
+	done <"$state/identities"
 	;;
 *)
 	echo "ssh-keygen stand-in: unsupported arguments" >&2

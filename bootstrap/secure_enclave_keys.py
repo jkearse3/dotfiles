@@ -1,16 +1,25 @@
-"""Give this Mac its Secure Enclave git key for GitHub SSH and commit signing.
+"""Give this Mac its Secure Enclave SSH keys: ``git`` for GitHub, ``hosts`` for logins.
 
-See docs/ssh.md, "Secure Enclave Key".
+See docs/ssh.md, "Secure Enclave Keys".
 
     bootstrap/secure-enclave-keys.sh
 
-It creates the Secure Enclave identity labeled ``git`` when the Mac has none,
-exports its handle to ``~/.ssh/git_secure_enclave``, and prints the public key,
-how to add it on GitHub, and the ``GIT_SSH_COMMAND`` line that lets Nix fetch
-dotfiles-private before Home Manager configures SSH. Nothing per-Mac is stored:
-the identity's Common Name is its label, and the user titles the key on each
-forge. A rerun reuses the identity and, when the handle
-already matches it, only prints. The script never contacts GitHub.
+It creates whichever of the Secure Enclave identities labeled ``git`` and
+``hosts`` the Mac lacks, exports their handles to ``~/.ssh/git_secure_enclave``
+and ``~/.ssh/id_ecdsa_sk_rk_hosts``, and prints each public key with where to
+add it, and the ``GIT_SSH_COMMAND`` line that lets Nix fetch dotfiles-private
+before Home Manager configures SSH. The ``git`` key authenticates to GitHub and
+signs commits; the ``hosts`` key is for logins to every other host. Nothing per-Mac
+is stored: each identity's Common Name is its label, and the user names the Mac
+where each key is added. A rerun reuses the identities and, when both handles
+already match them, only prints. The script never contacts GitHub or any host.
+
+The ``hosts`` key needs macOS 27 or later, whose ``ssh-keygen -K`` saves each
+key to ``id_ecdsa_sk_rk_<label>``. Earlier releases expose only one Secure
+Enclave key to OpenSSH, which ``ssh-keygen -K`` saves unnamed as
+``id_ecdsa_sk_rk``, so there the script gives the Mac only its ``git`` key,
+says that the ``hosts`` key needs macOS 27, and refuses a Mac that already has
+a ``hosts`` identity.
 
 ``secure-enclave-keys.sh`` runs this file with the Python that this repository's
 flake.lock pins, so a fresh Mac needs only Nix. It runs macOS's own
@@ -32,7 +41,6 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-LABEL = "git"
 PROVIDER = "/usr/lib/ssh-keychain.dylib"
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 DEFAULT_EXPORT_SECONDS = 30.0
@@ -40,7 +48,8 @@ DEFAULT_EXPORT_SECONDS = 30.0
 USAGE = """\
 Usage: bootstrap/secure-enclave-keys.sh
 
-Gives this Mac its Secure Enclave git key and prints what to add on GitHub.
+Gives this Mac its Secure Enclave git key, and on macOS 27 or later its hosts
+key, and prints where to add each.
 """
 
 
@@ -73,18 +82,39 @@ class KeyFiles:
         return self.handle.with_name(f"{self.handle.name}.pub")
 
 
+@dataclass(frozen=True)
+class Key:
+    """One Secure Enclave key: its identity's label and its installed files."""
+
+    label: str
+    files: KeyFiles
+
+
+@dataclass(frozen=True)
+class Located:
+    """A key whose identity exists, with that identity's hash and fingerprint."""
+
+    key: Key
+    key_hash: str
+    fingerprint: str
+
+
 def main(arguments: list[str]) -> int:
     """Run the script; return its exit status."""
     stubs = os.environ.get("SECURE_ENCLAVE_KEYS_TEST_STUBS", "")
     os.environ["PATH"] = SYSTEM_PATH if stubs == "" else f"{stubs}:{SYSTEM_PATH}"
     export_seconds = os.environ.get("SECURE_ENCLAVE_KEYS_TEST_EXPORT_SECONDS", "")
+    ssh_directory = Path.home() / ".ssh"
     try:
         if wants_help(arguments):
             print(USAGE, end="")
             return 0
         print(
-            give_key(
-                KeyFiles(Path.home() / ".ssh" / "git_secure_enclave"),
+            give_keys(
+                (
+                    Key("git", KeyFiles(ssh_directory / "git_secure_enclave")),
+                    Key("hosts", KeyFiles(ssh_directory / "id_ecdsa_sk_rk_hosts")),
+                ),
                 DEFAULT_EXPORT_SECONDS
                 if export_seconds == ""
                 else float(export_seconds),
@@ -110,70 +140,131 @@ def wants_help(arguments: list[str]) -> bool:
     return False
 
 
-def give_key(files: KeyFiles, export_seconds: float) -> str:
-    """Create or reuse the identity, install its handle, and return the output."""
+def give_keys(keys: tuple[Key, ...], export_seconds: float) -> str:
+    """Create or reuse each key's identity, install its handle, and return the
+    output.
+
+    ``keys`` lists the ``git`` key first. Before macOS 27 only that key is
+    given, and a Mac that already has an identity for another key is refused.
+    """
+    labels = [key.label for key in keys]
+    described = " and ".join(labels)
+    version = macos_version()
+    exports_named = macos_major(version) >= 27
     identities = list_identities()
-    if len(identities) > 1 or (len(identities) == 1 and identities[0].label != LABEL):
+    found = [identity.label for identity in identities]
+    if any(label not in labels for label in found) or len(set(found)) != len(found):
         raise Failure(
-            f"this Mac has Secure Enclave identities other than one labeled {LABEL}, and this script "
-            + 'handles only that one; list them with sc_auth list-ctk-identities and see docs/ssh.md, "Procedures"'
+            f"this Mac has Secure Enclave identities other than one each labeled {described}, and this "
+            + 'script handles only those; list them with sc_auth list-ctk-identities and see docs/ssh.md, "Procedures"'
         )
 
-    if len(identities) == 0:
+    if not exports_named:
+        keys = keys[:1]
+        labels = labels[:1]
+        for identity in identities:
+            if identity.label not in labels:
+                raise Failure(
+                    f"this Mac has a Secure Enclave {identity.label} identity, but macOS {version} exposes only one "
+                    + f"Secure Enclave key to SSH, so the {labels[0]} key cannot work beside it; delete it "
+                    + f"(sc_auth delete-ctk-identity -h {identity.key_hash}) or update to macOS 27 or later, then rerun"
+                )
+
+    missing = [key for key in keys if key.label not in found]
+    for key in missing:
         # Without -N, sc_auth uses the label as the Common Name.
         _ = run_or_fail(
-            "cannot create the Secure Enclave identity",
+            f"cannot create the Secure Enclave {key.label} identity",
             "fix what sc_auth reports, then rerun",
             [
                 "sc_auth",
                 "create-ctk-identity",
                 "-l",
-                LABEL,
+                key.label,
                 "-k",
                 "p-256-ne",
                 "-t",
                 "none",
             ],
         )
+    if len(missing) > 0:
         identities = list_identities()
-        if len(identities) != 1 or identities[0].label != LABEL:
+        if sorted(identity.label for identity in identities) != sorted(labels):
             raise Failure(
-                "created the Secure Enclave identity, but sc_auth does not list it alone; "
+                f"created the Secure Enclave identities, but sc_auth does not list exactly {' and '.join(labels)}; "
                 + "see what sc_auth list-ctk-identities lists, then rerun"
             )
 
-    identity = identities[0]
-    fingerprints = [
-        row.key_hash for row in list_identities("-t", "ssh") if row.label == LABEL
-    ]
-    if len(fingerprints) != 1 or not fingerprints[0].startswith("SHA256:"):
-        raise Failure(
-            f"cannot read the SSH fingerprint of the {LABEL} identity from sc_auth list-ctk-identities -t ssh; "
-            + f"delete the identity (sc_auth delete-ctk-identity -h {identity.key_hash}), {files.handle}, and "
-            + f"{files.public_key}, then rerun and add the new key on GitHub"
-        )
-    fingerprint = fingerprints[0]
+    hashes = {identity.label: identity.key_hash for identity in identities}
+    fingerprints = {row.label: row.key_hash for row in list_identities("-t", "ssh")}
+    located: list[Located] = []
+    for key in keys:
+        fingerprint = fingerprints.get(key.label, "")
+        if not fingerprint.startswith("SHA256:"):
+            raise Failure(
+                f"cannot read the SSH fingerprint of the {key.label} identity from sc_auth list-ctk-identities -t ssh; "
+                + f"delete the identity (sc_auth delete-ctk-identity -h {hashes[key.label]}), {key.files.handle}, and "
+                + f"{key.files.public_key}, then rerun and add the new key where the old one was"
+            )
+        located.append(Located(key, hashes[key.label], fingerprint))
 
     # The os.path probes here and below answer False when they cannot look, such
     # as into a ~/.ssh this user cannot search, where Path.is_file and
     # Path.is_dir raise; the step that next touches the path then reports the
     # error in one line.
-    if os.path.isfile(files.handle):
-        public_key = read_public_key(files.public_key)
-        if public_key is not None and fingerprint_of(files.public_key) == fingerprint:
-            return output(public_key, files)
+    public_keys: dict[str, str] = {}
+    stale: list[Located] = []
+    for entry in located:
+        files = entry.key.files
+        public_key = (
+            read_public_key(files.public_key) if os.path.isfile(files.handle) else None
+        )
+        if (
+            public_key is not None
+            and fingerprint_of(files.public_key) == entry.fingerprint
+        ):
+            public_keys[entry.key.label] = public_key
+        else:
+            stale.append(entry)
 
-    public_key = export_and_install(identity, fingerprint, files, export_seconds)
-    return output(public_key, files)
+    if len(stale) > 0:
+        public_keys |= export_and_install(stale, export_seconds, exports_named)
+    return output(keys, public_keys, version)
+
+
+def macos_version() -> str:
+    """Return the macOS version ``sw_vers -productVersion`` prints, such as
+    ``27.2.1``."""
+    return run_or_fail(
+        "cannot read the macOS version",
+        "make sw_vers -productVersion work in this terminal, then rerun",
+        ["sw_vers", "-productVersion"],
+    ).strip()
+
+
+def macos_major(version: str) -> int:
+    """Return the major release of a macOS ``version``; refuse one that has none."""
+    major = version.split(".")[0]
+    if not major.isdigit():
+        raise Failure(
+            f"cannot read the macOS version from sw_vers -productVersion, which printed {shlex.quote(version)}; "
+            + "make it print a version such as 27.2.1, then rerun"
+        )
+    return int(major)
 
 
 def export_and_install(
-    identity: Identity, fingerprint: str, files: KeyFiles, export_seconds: float
-) -> str:
-    """Export the identity's handle and install it; return its public key.
+    stale: list[Located], export_seconds: float, exports_named: bool
+) -> dict[str, str]:
+    """Export every key's handle and install the stale ones; return their public
+    keys by label.
 
-    The export runs in a private temporary directory, which is removed, and its
-    result is installed only when its fingerprint is the identity's.
+    One ``ssh-keygen -K`` exports every identity in a private temporary
+    directory, which is removed. ``exports_named`` says whether it saves each
+    key to ``id_ecdsa_sk_rk_<label>``, as macOS 27 and later do; otherwise it
+    saves the one key it exposes to ``id_ecdsa_sk_rk``. Nothing is installed
+    unless every stale key's export exists and matches its identity's
+    fingerprint.
     """
     temporary_next_step = "set TMPDIR to a writable directory, then rerun"
     temporary_root = os.environ.get("TMPDIR", "")
@@ -199,25 +290,59 @@ def export_and_install(
                 f"cannot create a temporary directory ({reason(error)}); {temporary_next_step}"
             ) from None
 
-        exported_handle = export_directory / "id_ecdsa_sk_rk"
-        exported_public_key = export_directory / "id_ecdsa_sk_rk.pub"
-        public_key = None
-        if export_handle(export_directory, askpass, export_seconds) and os.path.isfile(
-            exported_handle
-        ):
-            public_key = read_public_key(exported_public_key)
-        if public_key is None:
-            raise Failure(
-                "cannot export the key's handle; unlock the screen and rerun. If it fails with the screen "
-                + f"unlocked, delete the identity (sc_auth delete-ctk-identity -h {identity.key_hash}) and rerun"
+        def exported_handle_of(entry: Located) -> Path:
+            name = "id_ecdsa_sk_rk"
+            return export_directory / (
+                f"{name}_{entry.key.label}" if exports_named else name
             )
-        if fingerprint_of(exported_public_key) != fingerprint:
-            raise Failure(
-                f"the exported key does not match the {LABEL} identity ({fingerprint}); left {files.handle} "
-                + f"unchanged. Delete the identity (sc_auth delete-ctk-identity -h {identity.key_hash}) and rerun"
+
+        exported = export_handle(export_directory, askpass, export_seconds)
+        public_keys: dict[str, str] = {}
+        for entry in stale:
+            exported_handle = exported_handle_of(entry)
+            public_key = (
+                read_public_key(
+                    exported_handle.with_name(f"{exported_handle.name}.pub")
+                )
+                if exported and os.path.isfile(exported_handle)
+                else None
             )
-        install(exported_handle, exported_public_key, files)
-    return public_key
+            if (
+                public_key is None
+                and exports_named
+                and os.path.isfile(export_directory / "id_ecdsa_sk_rk")
+            ):
+                # sw_vers reports macOS 27 or later, but ssh-keygen exported
+                # one key, unnamed, as earlier releases do.
+                raise Failure(
+                    "ssh-keygen -K exported only one Secure Enclave key, unnamed, as releases before macOS 27 do, "
+                    + "though sw_vers reports a later one; make sure /usr/bin/ssh-keygen is macOS's own, then rerun"
+                )
+            if public_key is None:
+                raise Failure(
+                    f"cannot export the {entry.key.label} key's handle; unlock the screen and rerun. If it fails "
+                    + "with the screen unlocked, delete the identity "
+                    + f"(sc_auth delete-ctk-identity -h {entry.key_hash}) and rerun"
+                )
+            if (
+                fingerprint_of(exported_handle.with_name(f"{exported_handle.name}.pub"))
+                != entry.fingerprint
+            ):
+                raise Failure(
+                    f"the exported key does not match the {entry.key.label} identity ({entry.fingerprint}); left "
+                    + f"{entry.key.files.handle} unchanged. Delete the identity "
+                    + f"(sc_auth delete-ctk-identity -h {entry.key_hash}) and rerun"
+                )
+            public_keys[entry.key.label] = public_key
+
+        for entry in stale:
+            exported_handle = exported_handle_of(entry)
+            install(
+                exported_handle,
+                exported_handle.with_name(f"{exported_handle.name}.pub"),
+                entry.key.files,
+            )
+    return public_keys
 
 
 def export_handle(directory: Path, askpass: Path, seconds: float) -> bool:
@@ -389,21 +514,44 @@ def read_public_key(public_key_file: Path) -> str | None:
     return " ".join(fields[:2]) if len(fields) >= 2 else None
 
 
-def output(public_key: str, files: KeyFiles) -> str:
-    """The success output: the key, how to add it on GitHub, and GIT_SSH_COMMAND."""
+def output(keys: tuple[Key, ...], public_keys: dict[str, str], version: str) -> str:
+    """The success output: each key and where to add it, and GIT_SSH_COMMAND.
+
+    Without a ``hosts`` public key, as before macOS 27, the ``hosts`` section
+    says which release that key needs instead.
+    """
+    files = {key.label: key.files for key in keys}
     ssh_command = (
-        f"ssh -i {shlex.quote(str(files.handle))} -o IdentitiesOnly=yes -o IdentityAgent=none "
+        f"ssh -i {shlex.quote(str(files['git'].handle))} -o IdentitiesOnly=yes -o IdentityAgent=none "
         + f"-o SecurityKeyProvider={PROVIDER}"
     )
-    return f"""\
-This Mac's Secure Enclave git key:
+    hosts_section = (
+        f"""\
+This Mac's Secure Enclave hosts key, for SSH logins to every other host:
 
-  {public_key}
+  {public_keys["hosts"]}
+
+Add it to ~/.ssh/authorized_keys on each machine this Mac should log in to,
+as one line ending in a comment that names this Mac, such as
+hosts@personal-laptop.
+"""
+        if "hosts" in public_keys
+        else f"""\
+This Mac runs macOS {version}, which exposes only one Secure Enclave key to
+SSH. The hosts key, for SSH logins to every other host, needs macOS 27 or
+later; update macOS, then rerun this script to create it.
+"""
+    )
+    return f"""\
+This Mac's Secure Enclave git key, for GitHub:
+
+  {public_keys["git"]}
 
 Add it on GitHub at https://github.com/settings/ssh/new twice, once as an
 Authentication Key and once as a Signing Key, each with a title you choose
 for this Mac.
 
+{hosts_section}
 Until Home Manager configures SSH, run this in the shell used for the install:
 
   export GIT_SSH_COMMAND="{double_quoted_body(ssh_command)}"

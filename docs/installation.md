@@ -48,8 +48,9 @@ cd "$HOME/dotfiles"
 The flake includes `dotfiles-private` as an SSH input, and Nix fetches it before
 it evaluates anything, so the Mac needs a key GitHub accepts before the first
 `nix run .#…` or `nix develop` invocation. The Mac's key lives in its Secure
-Enclave (see [Secure Enclave Key](ssh.md#secure-enclave-key)); with the screen
-unlocked, create it:
+Enclave (see [Secure Enclave Keys](ssh.md#secure-enclave-keys)); with the screen
+unlocked, create it and, on macOS 27 or later, the Mac's `hosts` key for logins
+to other hosts:
 
 ```sh
 bootstrap/secure-enclave-keys.sh
@@ -57,12 +58,15 @@ bootstrap/secure-enclave-keys.sh
 
 The script needs only Nix, installed above: it runs with the Python that this
 repository's `flake.lock` pins and does not fetch `dotfiles-private`. It prints
-the public key and two entries to add at <https://github.com/settings/ssh/new>,
-signed in to the GitHub account: the same key once as an `Authentication Key`
-and once as a `Signing Key`, each with a title you choose for this Mac. It ends
-with an `export GIT_SSH_COMMAND=…` line; run that line in the terminal that will
-run the remaining steps, up to Home Manager activation, so Nix fetches
-`dotfiles-private` with the key.
+the `git` public key and two entries to add at
+<https://github.com/settings/ssh/new>, signed in to the GitHub account: the same
+key once as an `Authentication Key` and once as a `Signing Key`, each with a
+title you choose for this Mac. It also prints the `hosts` key, which goes into
+`~/.ssh/authorized_keys` on the machines this Mac logs in to. The `hosts` key
+needs macOS 27 or later; on earlier releases the script creates only the `git`
+key and says so. It ends with an `export GIT_SSH_COMMAND=…` line; run that line
+in the terminal that will run the remaining steps, up to Home Manager
+activation, so Nix fetches `dotfiles-private` with the key.
 
 Verify that GitHub accepts the key for the private repository:
 

@@ -3,8 +3,8 @@
 ## Model
 
 Each Mac reaches GitHub and signs commits with its own key, held in the Mac's
-Secure Enclave (see [Secure Enclave Key](#secure-enclave-key)). The key needs no
-approval and cannot be copied off the Mac. GitHub SSH and commit signing use
+Secure Enclave (see [Secure Enclave Keys](#secure-enclave-keys)). The key needs
+no approval and cannot be copied off the Mac. GitHub SSH and commit signing use
 only that key: there is no fallback, so a Mac without it cannot reach GitHub
 over SSH or sign until `bootstrap/secure-enclave-keys.sh` has run.
 
@@ -66,97 +66,130 @@ Home Manager owns `~/.ssh/config`. Before the first switch, move any unmanaged
 file to `~/.ssh/config.before-home-manager`; abort rather than overwrite an
 existing backup, and retain it until verification succeeds.
 
-## Secure Enclave Key
+## Secure Enclave Keys
 
-macOS creates the key inside the Mac's Secure Enclave, so it cannot be copied
-off the Mac, and it signs without Touch ID or any approval, with the screen
-locked too. OpenSSH reaches it through its handle, `~/.ssh/git_secure_enclave`,
-a small file that holds no private key and is useless on any other Mac. The
-certificate macOS creates for the key expires after a year, and the key keeps
-signing after that; whether its handle can still be exported once the
-certificate has expired is untested, so keep the handle files, which hold no
-secret.
+Each Mac has up to two keys, each created inside its Secure Enclave, so neither
+can be copied off the Mac, and both sign without Touch ID or any approval, with
+the screen locked too:
 
-`bootstrap/secure-enclave-keys.sh` gives a Mac its key; it takes no arguments.
+- `git` authenticates to GitHub and signs commits. Its handle is
+  `~/.ssh/git_secure_enclave`.
+- `hosts` is for logins to every other host, once the SSH configuration offers
+  it there; until then 1Password serves them (see [Model](#model)). Its handle
+  is `~/.ssh/id_ecdsa_sk_rk_hosts`.
+
+Separate keys keep forge access and machine access apart: retiring either key
+leaves the other working.
+
+OpenSSH reaches each key through its handle, a small file that holds no private
+key and is useless on any other Mac. The certificate macOS creates for a key
+expires after a year, and the key keeps signing after that; whether its handle
+can still be exported once the certificate has expired is untested, so keep the
+handle files, which hold no secret.
+
+The `hosts` key needs macOS 27 or later; the `git` key works on earlier releases
+too. Those expose only one Secure Enclave key to OpenSSH: `ssh-keygen -K`
+exports one, and the provider cannot sign with any other. On them the script
+gives the Mac only its `git` key and says that the `hosts` key needs macOS 27,
+and it refuses a Mac that already has a `hosts` identity, since the one key
+those releases expose could then be `hosts` rather than `git`.
+
+`bootstrap/secure-enclave-keys.sh` gives a Mac its keys; it takes no arguments.
 It needs only Nix: it runs `bootstrap/secure_enclave_keys.py` with the Python
 that `flake.lock` pins, through `nix run --inputs-from`, which fetches nixpkgs
 without evaluating the flake or fetching `dotfiles-private`, and the script runs
 macOS's own `sc_auth` and `ssh-keygen`:
 
-1. It creates the Secure Enclave identity labeled `git`, or reuses the one the
-   Mac has.
-2. With the screen unlocked, it exports the identity's handle to
-   `~/.ssh/git_secure_enclave`, with the public key beside it.
-3. It prints the public key, how to add it on GitHub, and an
+1. It creates whichever of the Secure Enclave identities labeled `git` and
+   `hosts` the Mac lacks, only `git` before macOS 27, and reuses the ones it
+   has.
+2. With the screen unlocked, it exports the handle of each key whose handle is
+   missing or stale, with the public key beside it.
+3. It prints each public key with where it goes, and an
    `export GIT_SSH_COMMAND=…` line for installing before Home Manager configures
    SSH.
 
-The user adds the key at <https://github.com/settings/ssh/new> twice, signed in
-to the GitHub account: once with key type `Authentication Key` and once with
-`Signing Key`. GitHub lists a key only in the role it was added for, so one key
-serves both roles only when it is added twice. The script never contacts GitHub.
+The user adds the `git` key at <https://github.com/settings/ssh/new> twice,
+signed in to the GitHub account: once with key type `Authentication Key` and
+once with `Signing Key`. GitHub lists a key only in the role it was added for,
+so one key serves both roles only when it is added twice.
 
-A rerun reuses the key. When the handle already matches it, the script only
-prints, so it also works with the screen locked or over SSH. It handles only a
-Mac with no Secure Enclave identity or just the `git` one; it refuses when
-`sc_auth list-ctk-identities` lists any other.
+The user adds the `hosts` key to `~/.ssh/authorized_keys` on each machine this
+Mac logs in to, as one line ending in a comment that names this Mac:
 
-Nothing on the Mac carries a per-Mac name. The identity's label and Common Name
-are both `git`, the same on every Mac. The user titles the key on each forge;
-naming the Mac in each title, such as `Personal Laptop - Authentication`, makes
-a lost Mac's entries easy to find, but nothing on the Mac reads the titles, so
-renaming the Mac or a title never involves the key. The names say "git" rather
-than "GitHub" because the key can authenticate and sign for any forge it is
-added on. Another forge needs only its own SSH host block naming the same
-handle, and the key added there. A dedicated authentication key for some forge
-or account would be added beside this key, which keeps signing.
+```text
+sk-ecdsa-sha2-nistp256@openssh.com AAAA… hosts@personal-laptop
+```
 
-One key serves both roles because it is created without Touch ID, which
-unattended work needs, so any process running as the user can use it; a second
-key would add setup without adding safety. What it protects against is copying:
-no file on the Mac, backup, or migration carries the private key.
+The key itself carries no comment, so the comment is what tells a reader which
+Mac a line belongs to, and retiring a Mac means deleting the lines that name it.
+A default OpenSSH server, on macOS or Linux, accepts the key as it is. The
+script never contacts GitHub or any host.
 
-An organization that enforces SAML single sign-on accepts the key only after it
-is authorized for that organization in
+A rerun reuses the keys. When every handle already matches its key, the script
+only prints, so it also works with the screen locked or over SSH. It handles
+only a Mac whose Secure Enclave identities are among `git` and `hosts`, one of
+each at most; it refuses when `sc_auth list-ctk-identities` lists any other.
+
+Nothing on the Mac carries a per-Mac name. Each identity's label and Common Name
+are the same on every Mac. The user names the Mac where each key is added: in
+each GitHub title, such as `Personal Laptop - Authentication`, and in each
+`authorized_keys` comment. Nothing on the Mac reads those names, so renaming the
+Mac or a title never involves the keys. The `git` key says "git" rather than
+"GitHub" because it can authenticate and sign for any forge it is added on.
+Another forge needs only its own SSH host block naming the same handle, and the
+key added there.
+
+The `git` key serves both of its roles because it is created without Touch ID,
+which unattended work needs, so any process running as the user can use it; a
+separate signing key would add setup without adding safety. The `hosts` key is
+created without Touch ID for the same reason, so a session reached remotely can
+log in onward. What both protect against is copying: no file on the Mac, backup,
+or migration carries a private key.
+
+An organization that enforces SAML single sign-on accepts the `git` key only
+after it is authorized for that organization in
 [GitHub's SSH key settings](https://github.com/settings/keys).
 
-A nono sandbox started before the handle existed does not see it, because nono
+A nono sandbox started before a handle existed does not see it, because nono
 skips grants for missing paths; restart the sandbox after running the script.
 
 ### Procedures
 
-Print the public key: rerun `bootstrap/secure-enclave-keys.sh`, or
-`cat ~/.ssh/git_secure_enclave.pub`.
+Print the public keys: rerun `bootstrap/secure-enclave-keys.sh`, or
+`cat ~/.ssh/git_secure_enclave.pub ~/.ssh/id_ecdsa_sk_rk_hosts.pub`.
 
 Rename the Mac or retitle an entry: nothing on the Mac changes. GitHub cannot
 edit a key's title, so delete the entry in
 [GitHub's SSH key settings](https://github.com/settings/keys) and add the same
-public key again under the new title.
+public key again under the new title. Edit the comment on each `authorized_keys`
+line.
 
-Replace the key:
+Replace a key, where `<label>` is `git` or `hosts`:
 
 ```sh
 sc_auth list-ctk-identities
-sc_auth delete-ctk-identity -h <hash of the git identity>
-rm ~/.ssh/git_secure_enclave ~/.ssh/git_secure_enclave.pub
+sc_auth delete-ctk-identity -h <hash of the <label> identity>
+rm ~/.ssh/<label>_secure_enclave ~/.ssh/<label>_secure_enclave.pub
 bootstrap/secure-enclave-keys.sh
 ```
 
-then add the new key's two entries and delete the old key's `Authentication Key`
-entry in [GitHub's SSH key settings](https://github.com/settings/keys). Keep the
-old key's `Signing Key` entry until every commit it signed is pushed, or for
-good: GitHub checks a commit's signature when it is pushed, so deleting the
-entry first leaves those commits `Unverified`, and the deleted key can sign
-nothing new.
+For `git`, add the new key's two entries and delete the old key's
+`Authentication Key` entry in
+[GitHub's SSH key settings](https://github.com/settings/keys). Keep the old
+key's `Signing Key` entry until every commit it signed is pushed, or for good:
+GitHub checks a commit's signature when it is pushed, so deleting the entry
+first leaves those commits `Unverified`, and the deleted key can sign nothing
+new. For `hosts`, replace the old key's line in each `authorized_keys`.
 
-Retire the key: delete the identity and the handle files as above, and the
-`Authentication Key` entry, keeping or deleting the `Signing Key` entry as
-above.
+Retire a key: delete the identity and the handle files as above. For `git`,
+delete the `Authentication Key` entry, keeping or deleting the `Signing Key`
+entry as above; for `hosts`, delete its `authorized_keys` lines.
 
 Restore: a Mac restored from a backup, or migrated from another, can have a
-handle or identity that names a key its Secure Enclave does not hold, and GitHub
-SSH and signing fail. So can an export that fails with the screen unlocked.
-Replace the key.
+handle or identity that names a key its Secure Enclave does not hold, and SSH
+and signing with that key fail. So can an export that fails with the screen
+unlocked. Replace the key.
 
 Another Secure Enclave identity: the script refuses when the Mac has one, such
 as a smart-card identity, one another tool created, or the `git-personal`
@@ -167,7 +200,7 @@ belongs to; a Mac that must keep another identity cannot use this setup.
 A lost Mac: delete its `Authentication Key` entry in
 [GitHub's SSH key settings](https://github.com/settings/keys) from any browser,
 and its `Signing Key` entry too unless commits it signed are still to be pushed
-from another machine.
+from another machine. Delete the `authorized_keys` lines whose comment names it.
 
 ### Existing Macs
 

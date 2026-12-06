@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# Gives this Mac its Secure Enclave git key for GitHub SSH and commit signing.
+# Gives this Mac its Secure Enclave git key for GitHub SSH and commit signing,
+# and on macOS 27 or later its hosts key for logins to every other host.
 #
 #   bootstrap/secure-enclave-keys.sh
 #

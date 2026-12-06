@@ -24,12 +24,16 @@ in
     darwinSocket = mkInternalPathOption "${homeDirectory}/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock" "Native Darwin 1Password SSH agent socket";
   };
 
-  # `bootstrap/secure-enclave-keys.sh` installs the handle of this Mac's Secure
-  # Enclave git key here, with its `.pub` beside it; the handle is the file
-  # OpenSSH uses to reach the key and holds no private key. The script runs
-  # before Home Manager exists, so it writes the same path itself; the
-  # `secure-enclave-keys-bootstrap` check keeps the two equal.
-  options.dotfiles.gitKey.handle = mkInternalPathOption "${homeDirectory}/.ssh/git_secure_enclave" "Handle of this Mac's Secure Enclave git key";
+  # `bootstrap/secure-enclave-keys.sh` installs the handles of this Mac's
+  # Secure Enclave keys here, each with its `.pub` beside it: `git` for GitHub
+  # SSH and commit signing, and `hosts` for SSH logins to every other host. A
+  # handle is the file OpenSSH uses to reach its key and holds no private key.
+  # The script runs before Home Manager exists, so it writes the same paths
+  # itself; the `secure-enclave-keys-bootstrap` check keeps them equal.
+  options.dotfiles = {
+    gitKey.handle = mkInternalPathOption "${homeDirectory}/.ssh/git_secure_enclave" "Handle of this Mac's Secure Enclave git key";
+    hostsKey.handle = mkInternalPathOption "${homeDirectory}/.ssh/id_ecdsa_sk_rk_hosts" "Handle of this Mac's Secure Enclave hosts key";
+  };
 
   config = {
     home = {
