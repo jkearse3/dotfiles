@@ -64,14 +64,6 @@
           modSources = herdrAppModSources;
         };
         herdr-core = inputs.llm-agents.packages.${system}.herdr-core;
-        herdr-jj-workspaces = pkgs.callPackage ../packages/herdr-jj-workspaces/package.nix {
-          inherit
-            argparse-completions
-            herdr-app
-            herdr-core
-            jjx
-            ;
-        };
         nix-jj-snapshot = pkgs.callPackage ../packages/nix-jj-snapshot/package.nix { };
         pi-extension-deps = pkgs.callPackage ../packages/pi-extension-deps/package.nix {
           extensions = piExtensions;

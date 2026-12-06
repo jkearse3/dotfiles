@@ -1,7 +1,6 @@
 # `dotfiles-paths.json`, which maps program names for the mods to absolute
 # store paths.
 {
-  dotfilesPackages,
   jujutsu,
   pkgs,
   spaceNew,
@@ -15,7 +14,6 @@
 # because it holds store paths.
 (pkgs.formats.json { }).generate "herdr-app-dotfiles-paths.json" {
   fzf = "${pkgs.fzf}/bin/fzf";
-  herdr-jj-workspace = "${dotfilesPackages.herdr-jj-workspaces}/bin/herdr-jj-workspace";
   herdr-space-new = "${spaceNew}";
   jj = "${jujutsu}/bin/jj";
 }
