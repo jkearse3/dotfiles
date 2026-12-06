@@ -1,4 +1,4 @@
-"""worktrees: reusable jj worktrees, each opened in terminal app sessions and spaces.
+"""worktrees: reusable jj worktrees, each opened in terminal app sessions.
 
 A worktree is a jj workspace of a registered repository, labelled
 ``REPO/NAME`` with REPO the name its repository is registered under and NAME
@@ -9,10 +9,10 @@ once, at creation, and keeps that name after a rename. Only repositories in
 the registry, ``repositories.json`` (see ``worktrees.registry``), are
 managed: ``new`` registers its repository under its folder name, ``repo add``
 registers one under any name, ``repo rename`` renames one and relabels its
-worktrees' sessions and spaces, ``repo remove`` unregisters one, and ``repo
+worktrees' sessions, ``repo remove`` unregisters one, and ``repo
 list`` lists them. While only the old plain registry exists, every command
 but ``repo migrate`` refuses; ``repo migrate`` converts it and relabels the
-sessions and spaces still under path-based labels. ``new`` creates a
+sessions still under path-based labels. ``new`` creates a
 worktree under ``~/.worktrees`` without touching any app; ``open`` shows it
 in the app it runs in, or the apps ``--app`` names, creating a surface where
 it has none; and ``list`` lists every worktree with its state and where it is
@@ -22,8 +22,8 @@ is safe onto a new change on trunk() and ``close`` closes every surface it is
 open in; each leaves the other alone. ``remove`` deletes a worktree's folder
 once it is open nowhere, no program runs in it, and its work is safe.
 Refusals name the commands that clear them. Given no worktree, open, rename,
-reset, close, and remove pick one in fzf. Surfaces, Rex sessions and Herdr
-app spaces, are reached through ``worktrees.surfaces``.
+reset, close, and remove pick one in fzf. Surfaces, such as Rex
+sessions, are reached through ``worktrees.surfaces``.
 """
 
 from __future__ import annotations
@@ -431,7 +431,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         "--names", action="store_true", help="print only the names, one per line"
     )
     migrate_help = (
-        "convert the old registry to repositories.json, and relabel sessions and spaces from path-based labels "
+        f"convert the old registry to repositories.json, and relabel {plural_app_surfaces} from path-based labels "
         + "to repository names"
     )
     repo_migrate = repo_commands.add_parser(

@@ -1,4 +1,4 @@
-"""open: showing a worktree in Rex and Herdr."""
+"""open: showing a worktree in Rex."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class OpenTests(WorktreesTestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertIn(
-            "not running in Rex or Herdr; choose an app with --app (rex, herdr)",
+            "not running in Rex; choose an app with --app (rex)",
             result.stderr,
         )
         self.assertEqual(self.rex_calls(), [])

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shlex
 import shutil
 import subprocess
@@ -19,11 +18,10 @@ from .support import (
 
 @final
 class RenameTests(WorktreesTestCase):
-    def test_rename_renames_the_workspace_and_every_session_and_space_keeping_the_folder(
+    def test_rename_renames_the_workspace_and_every_session_keeping_the_folder(
         self,
     ) -> None:
-        space_id = self.new_herdr_worktree()
-        _ = self.run_ok("open", "a1", "--app", "rex")
+        self.new_worktree()
         session_ids = [
             session["session_id"]
             for session in self.sessions()
@@ -43,7 +41,7 @@ class RenameTests(WorktreesTestCase):
 
         self.assertEqual(
             result.stdout,
-            f"Renamed {self.label} to {new_label}, with 2 Rex sessions and 1 Herdr space; "
+            f"Renamed {self.label} to {new_label}, with 2 Rex sessions; "
             + f"its folder stays ~/.worktrees/{self.repo_folder}/a1\n",
         )
         self.assertEqual(
@@ -61,15 +59,11 @@ class RenameTests(WorktreesTestCase):
                 {"session_id": "session:dup", "label": new_label},
             ],
         )
-        self.assertEqual(
-            [(space["id"], space["name"]) for space in self.herdr_spaces()],
-            [("spcmine", "dotfiles"), (space_id, new_label)],
-        )
         self.assertEqual(self.git_worktrees(), git_worktrees)
         self.assertTrue((self.worktree / "tracked").exists())
         listed = self.run_ok("list").stdout.splitlines()[1]
         self.assertEqual(listed.split()[:2], [new_label, "free"])
-        self.assertIn("Rex (2), Herdr", listed)
+        self.assertIn("Rex (2)", listed)
 
     def test_rename_open_in_no_app_says_so(self) -> None:
         _ = self.run_ok("new", "a1")
@@ -78,17 +72,9 @@ class RenameTests(WorktreesTestCase):
 
         self.assertEqual(
             result.stdout,
-            f"Renamed {self.label} to {self.repo_name}/nice; no session or space was renamed; "
+            f"Renamed {self.label} to {self.repo_name}/nice; no session was renamed; "
             + f"its folder stays ~/.worktrees/{self.repo_folder}/a1\n",
         )
-
-    def test_rename_without_a_herdr_window_says_nothing_about_herdr(self) -> None:
-        self.new_worktree()
-
-        result = self.run_ok("rename", "a1", "nice", HERDR_STUB_NO_WINDOW="1")
-
-        self.assertIn(", with 1 Rex session; its folder stays", result.stdout)
-        self.assertNotIn("Herdr", result.stdout + result.stderr)
 
     def test_rename_keeps_sessions_already_labelled_with_the_new_name(self) -> None:
         self.new_worktree()
@@ -123,7 +109,6 @@ class RenameTests(WorktreesTestCase):
             result.stdout, f"{self.label} already has that name; nothing to rename\n"
         )
         self.assertEqual(self.rex_calls(), [])
-        self.assertEqual(self.herdr_calls(), [])
 
     def test_rename_refuses_and_changes_nothing(self) -> None:
         self.new_worktree()
@@ -162,13 +147,6 @@ class RenameTests(WorktreesTestCase):
                 "could not connect to the Rex server",
             )
         )
-        results.append(
-            (
-                ("HERDR_STUB_BROKEN",),
-                self.run_cli("rename", "a1", "nice", HERDR_STUB_BROKEN="1"),
-                "herdr-app ls failed: the window did not answer",
-            )
-        )
 
         for case, result, message in results:
             with self.subTest(case=case):
@@ -187,7 +165,6 @@ class RenameTests(WorktreesTestCase):
         self.set_rex(
             sessions=with_blank_id, clients=[LOCAL_APP, REMOTE_APP, CLI_CLIENT]
         )
-        spaces = self.herdr_spaces()
         blank_id = self.run_cli("rename", "a1", "nice")
         self.assertEqual(blank_id.returncode, 1, blank_id.stdout)
         self.assertIn(
@@ -197,7 +174,6 @@ class RenameTests(WorktreesTestCase):
             sorted(self.workspace_names()), ["a1", "a2", "default", "gone"]
         )
         self.assertEqual(self.sessions(), with_blank_id)
-        self.assertEqual(self.herdr_spaces(), spaces)
 
         unparsed = self.run_cli("rename", "a1", "-x")
         self.assertEqual(unparsed.returncode, 2)
@@ -223,36 +199,30 @@ class RenameTests(WorktreesTestCase):
         self.assertIn(f"Renamed {self.label} to {self.repo_name}/nice", renamed.stdout)
         self.assertIn("nice", self.workspace_names())
 
-    def test_rename_reports_a_space_that_kept_the_old_label_with_the_command_that_renames_it(
+    def test_rename_reports_a_session_that_kept_the_old_label_with_the_command_that_renames_it(
         self,
     ) -> None:
-        space_id = self.new_herdr_worktree()
-        _ = self.run_ok("open", "a1", "--app", "rex")
+        self.new_worktree()
+        session_id = self.sessions()[-1]["session_id"]
         new_label = f"{self.repo_name}/nice"
 
-        result = self.run_cli("rename", "a1", "nice", HERDR_STUB_FAIL_RENAME="1")
+        result = self.run_cli("rename", "a1", "nice", REX_STUB_FAIL_RENAME="1")
 
         self.assertEqual(result.returncode, 1)
         self.assertIn(
-            f"Renamed {self.label} to {new_label}, with 1 Rex session;", result.stdout
+            f"Renamed {self.label} to {new_label}; no session was renamed;",
+            result.stdout,
         )
-        command = shlex.join(
-            [
-                "herdr-app",
-                "do",
-                "space.rename",
-                json.dumps({"id": space_id, "name": new_label}),
-            ]
-        )
-        self.assertIn(f"1 Herdr space kept the label {self.label}", result.stderr)
+        command = shlex.join(["rex", "session", "rename", session_id, new_label])
+        self.assertIn(f"1 Rex session kept the label {self.label}", result.stderr)
         self.assertIn(
-            f"- Herdr space {space_id}: herdr-app do space.rename failed: the space is busy",
+            f"- Rex session {session_id}: rex session rename {session_id} failed: error: the session is busy",
             result.stderr,
         )
         self.assertIn(f"rename it with: {command}", result.stderr)
         self.assertIn("nice", self.workspace_names())
         self.assertEqual(
-            [session["label"] for session in self.sessions()], ["dotfiles", new_label]
+            [session["label"] for session in self.sessions()], ["dotfiles", self.label]
         )
 
     def test_rename_without_a_worktree_picks_one_with_fzf(self) -> None:
@@ -266,7 +236,7 @@ class RenameTests(WorktreesTestCase):
         help_text = " ".join(self.run_ok("rename", "--help").stdout.split())
 
         self.assertIn(
-            "Rename a worktree and every Rex session and Herdr space it is open in; its folder keeps its path and its name.",
+            "Rename a worktree and every Rex session it is open in; its folder keeps its path and its name.",
             help_text,
         )
         self.assertIn("OLD NAME in the current repository, or REPO/NAME", help_text)

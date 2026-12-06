@@ -106,7 +106,7 @@ def _rename_summary(
     if len(done) > 0:
         summary += ", with " + joined(surface_counts(done), "and")
     else:
-        summary += "; no session or space was renamed"
+        summary += "; no session was renamed"
     if len(adopted) > 0:
         verb = "belongs" if len(adopted) == 1 else "belong"
         summary += f"; {joined(surface_counts(adopted), 'and')} already named {renamed.label} now {verb} to it"

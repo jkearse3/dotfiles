@@ -9,9 +9,7 @@ from .support import (
     LOCAL_APP,
     REMOTE_APP,
     UNRELATED_SESSION,
-    UNRELATED_SPACE,
     WorktreesTestCase,
-    herdr_space,
 )
 
 
@@ -100,7 +98,7 @@ class LabelLimitTests(WorktreesTestCase):
         label = f"{self.repo_name}/{name}"
         room = 128 - len(f"{self.repo_name}/".encode())
 
-        result = self.run_cli("open", name, "--app", "herdr", "--app", "rex")
+        result = self.run_cli("open", name, "--app", "rex")
 
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn(
@@ -109,9 +107,7 @@ class LabelLimitTests(WorktreesTestCase):
             result.stderr,
         )
         self.assertEqual([call for call in self.rex_calls() if call[0] == "new"], [])
-        self.assertEqual(self.herdr_actions(), [])
         self.assertEqual(self.sessions(), [UNRELATED_SESSION])
-        self.assertEqual(self.herdr_spaces(), [UNRELATED_SPACE])
 
         # Showing surfaces that already exist needs no check.
         self.set_rex(
@@ -121,13 +117,9 @@ class LabelLimitTests(WorktreesTestCase):
             ],
             clients=[LOCAL_APP, REMOTE_APP, CLI_CLIENT],
         )
-        self.set_herdr(
-            spaces=[UNRELATED_SPACE, herdr_space("spclong", label, str(folder))]
-        )
-        shown = self.run_ok("open", name, "--app", "herdr", "--app", "rex")
+        shown = self.run_ok("open", name, "--app", "rex")
         self.assertEqual(shown.stdout, f"{folder}\n")
         self.assertEqual(self.performed()[0]["args"], {"session_id": "session:long"})
-        self.assertEqual(self.herdr_actions(), [("space.select", {"id": "spclong"})])
 
     def test_a_repository_name_filling_the_limit_leaves_no_room_for_a_name(
         self,

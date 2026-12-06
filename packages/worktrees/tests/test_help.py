@@ -36,19 +36,15 @@ class HelpTests(WorktreesTestCase):
         # argparse wraps help to the terminal width.
         help_text = " ".join(self.run_ok("--help").stdout.split())
 
+        self.assertIn("Reusable jj worktrees, opened in Rex sessions.", help_text)
         self.assertIn(
-            "Reusable jj worktrees, opened in Rex sessions and Herdr spaces.", help_text
-        )
-        self.assertIn(
-            "show a worktree in Rex or Herdr, creating its Rex session or Herdr space there if needed",
+            "show a worktree in Rex, creating its Rex session there if needed",
             help_text,
         )
-        self.assertIn("its Rex sessions and Herdr spaces stay", help_text)
+        self.assertIn("its Rex sessions stay", help_text)
+        self.assertIn("close every Rex session a worktree is open in;", help_text)
         self.assertIn(
-            "close every Rex session and Herdr space a worktree is open in;", help_text
-        )
-        self.assertIn(
-            "refuses while it is open in Rex or Herdr, programs run in it, or it has unsaved work",
+            "refuses while it is open in Rex, programs run in it, or it has unsaved work",
             help_text,
         )
         self.assertIn(
@@ -81,7 +77,7 @@ class HelpTests(WorktreesTestCase):
             add,
         )
         self.assertIn(
-            "convert the old registry to repositories.json, and relabel sessions and spaces",
+            "convert the old registry to repositories.json, and relabel Rex sessions",
             help_of("repo"),
         )
         self.assertIn(
@@ -100,15 +96,15 @@ class HelpTests(WorktreesTestCase):
             return " ".join(self.run_ok(*command, "--help").stdout.split())
 
         self.assertIn(
-            "close only APP's sessions or spaces; repeat for several (default: every app; rex, herdr)",
+            "close only APP's sessions; repeat for several (default: every app; rex)",
             help_of("close"),
         )
-        self.assertIn("(default: the app this runs in; rex, herdr)", help_of("open"))
+        self.assertIn("(default: the app this runs in; rex)", help_of("open"))
         self.assertIn(
-            'lists an {"app", "id"} object per Rex session or Herdr space it is open in',
+            'lists an {"app", "id"} object per Rex session it is open in',
             help_of("list"),
         )
         self.assertIn(
-            "its worktrees and their Rex sessions and Herdr spaces stay, unmanaged",
+            "its worktrees and their Rex sessions stay, unmanaged",
             help_of("repo"),
         )

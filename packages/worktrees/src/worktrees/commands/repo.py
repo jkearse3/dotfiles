@@ -26,7 +26,6 @@ from worktrees.relabel import (
 )
 from worktrees.surfaces import (
     LabelLimitBreach,
-    NoWindowError,
     OpenSurface,
     Surface,
     SurfaceDriver,
@@ -192,9 +191,8 @@ def rename_repository(
     breaks the NAME rule or names another repository, a worktree's new label
     is longer than one app in DRIVERS accepts, or the worktrees of OLD's
     existing folder cannot be listed; and SurfaceError, changing nothing,
-    when an app cannot be listed or lists a surface without an ID. Herdr
-    with no window open has no spaces. A repository whose folder is gone has
-    no worktrees, so no app is asked.
+    when an app cannot be listed or lists a surface without an ID. A
+    repository whose folder is gone has no worktrees, so no app is asked.
 
     A surface that fails to relabel after the registry changed does not stop
     the others; the summary is printed, and the WorktreeError raised gives
@@ -249,7 +247,7 @@ def rename_repository(
     if len(counted) > 0:
         summary += ", with " + joined(surface_counts(counted), "and")
     else:
-        summary += "; no session or space was renamed"
+        summary += "; no session was renamed"
     print(summary)
     if len(failures) > 0:
         _ = sys.stdout.flush()
@@ -476,8 +474,8 @@ def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None
     hand. A worktree's surfaces are not relabelled in an app whose label
     limit its current label breaks; that, like every conversion's worktree
     breaking a limit, is warned about. Every app is listed before anything
-    is relabelled; an app that cannot be listed, Herdr with no window open
-    included, is reported as not checked and the rest go on.
+    is relabelled; an app that cannot be listed is reported as not checked
+    and the rest go on.
 
     stdout gets one line per change, or ``Nothing to migrate``; stderr then
     gets the warnings, the labels left alone, and the apps not checked. With
@@ -580,7 +578,7 @@ def _surfaces_by_path_based_label(
     """List the surfaces carrying each label in PATH_BASED, app by app in DRIVERS order.
 
     Returns each app listed with its surfaces by label, and a report line for
-    each app that could not be listed, Herdr with no window open included.
+    each app that could not be listed.
     With no labels to look for, no app is asked.
     """
     if len(path_based) == 0:
@@ -595,13 +593,8 @@ def _surfaces_by_path_based_label(
         try:
             listed.append((driver, driver.strict_surfaces_of(stand_ins)))
         except SurfaceError as error:
-            # A missing window's own message ends by saying to run again, which
-            # this line says already.
-            reason = (
-                "no window is open" if isinstance(error, NoWindowError) else str(error)
-            )
             not_checked.append(
-                f"{PROGRAM}: {driver.app_name} not checked: {reason}; "
+                f"{PROGRAM}: {driver.app_name} not checked: {error}; "
                 + f"run worktrees repo migrate again to relabel its {driver.surface_noun}s"
             )
     return listed, not_checked

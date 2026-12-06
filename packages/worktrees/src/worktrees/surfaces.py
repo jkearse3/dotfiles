@@ -1,12 +1,12 @@
 """Surfaces: the terminal app containers worktrees open in, behind one driver interface.
 
 A surface is the top-level container a terminal app shows a worktree's terminals
-in, such as a Rex session or a Herdr app space. A worktree can be open in any
+in, such as a Rex session. A worktree can be open in any
 number of surfaces, across apps and within one. The commands reach a terminal
 app only through SurfaceDriver, so supporting another app means writing
 another driver and adding it to ``all_drivers``; ``--app`` then accepts its
 ``app_id``. "Surface" is this code's word only: what users see is each app's
-own noun, such as ``session`` or ``space``.
+own noun, such as ``session``.
 
 Each driver decides which of its surfaces belong to a worktree, from the
 worktree's label (``REPO/NAME``) or its path, and touches no surface the
@@ -30,13 +30,6 @@ from worktrees.worktree import Worktree
 
 class SurfaceError(Exception):
     """A concise, user-facing failure from a terminal app."""
-
-
-class NoWindowError(SurfaceError):
-    """The app has no window open on this machine to ask or act in.
-
-    The message also says how to open one.
-    """
 
 
 @dataclass(frozen=True)
@@ -83,7 +76,7 @@ class SurfaceDriver(Protocol):
         """Return the surfaces belonging to each of WORKTREES, keyed by label.
 
         A worktree with none is absent. An app with nowhere to show surfaces,
-        such as Herdr with no window open, has none.
+        such as one whose window is closed, has none.
         """
         ...
 
@@ -94,8 +87,7 @@ class SurfaceDriver(Protocol):
 
         Where surfaces_of reports none because the app has nowhere to show
         surfaces, this raises SurfaceError instead. repo migrate uses it to
-        tell an app it could not check, such as Herdr with no window open,
-        which raises NoWindowError, from one with no surfaces to relabel.
+        tell an app it could not check from one with no surfaces to relabel.
         """
         ...
 
@@ -203,13 +195,12 @@ def all_drivers() -> list[SurfaceDriver]:
     """Return a driver for every supported terminal app, in a fixed order.
 
     list and remove look in all of them; open and close act in the ones
-    ``--app`` names, and close in all of them without it. Rex comes first, so
-    listings name it before Herdr. Creating a driver contacts no app.
+    ``--app`` names, and close in all of them without it. Listings name the
+    apps in this order. Creating a driver contacts no app.
     """
-    from worktrees.herdr import HerdrDriver
     from worktrees.rex import RexDriver
 
-    return [RexDriver(), HerdrDriver()]
+    return [RexDriver()]
 
 
 @dataclass(frozen=True)

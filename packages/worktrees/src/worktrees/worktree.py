@@ -11,7 +11,7 @@ workspace add --name NAME``, which puts it at ``~/.worktrees/<path>/NAME``,
 where jjx derives ``<path>`` from the main checkout's path and ``jjx
 workspace path`` reports it, so this module never repeats that rule. Before
 labels used registry names, that ``<path>`` was REPO; ``repo migrate`` still
-reads it to find sessions and spaces under those path-based labels. The
+reads it to find sessions under those path-based labels. The
 folder is named once, at creation: ``rename`` changes only the jj workspace
 name, so a renamed worktree's folder keeps its old name. Nothing is stored
 about a worktree beyond the checkout itself: its state is read from jj each

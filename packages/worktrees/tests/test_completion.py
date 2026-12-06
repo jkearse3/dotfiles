@@ -204,7 +204,7 @@ class CompletionTests(unittest.TestCase):
                     )
                     self.assertEqual(
                         self.candidates(shell, f"worktrees {command} --app "),
-                        {"rex", "herdr"},
+                        {"rex"},
                     )
                 self.assertTrue(
                     {"--json", "--names"} <= self.candidates(shell, "worktrees list --")

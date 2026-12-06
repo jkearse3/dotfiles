@@ -1,8 +1,6 @@
 {
   argparse-completions,
   fzf,
-  herdr-app,
-  herdr-core,
   jjx,
   jujutsu,
   lsof,
@@ -44,9 +42,8 @@ pkgs.python3Packages.buildPythonApplication {
   '';
 
   # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.
-  # herdr-app and hc come last on PATH, so the caller's and tests' fake
-  # executables win. Tests replace fzf and lsof through $WORKTREES_FZF_PATH and
-  # $WORKTREES_LSOF_PATH, and rex, herdr-app, and hc with fakes on PATH.
+  # Tests replace fzf and lsof through $WORKTREES_FZF_PATH and
+  # $WORKTREES_LSOF_PATH, and rex with a fake on PATH.
   postFixup = ''
     wrapProgram "$out/bin/worktrees" \
       --set-default WORKTREES_FZF_PATH "${lib.getExe fzf}" \
@@ -55,12 +52,6 @@ pkgs.python3Packages.buildPythonApplication {
         lib.makeBinPath [
           jjx
           jujutsu
-        ]
-      }" \
-      --suffix PATH : "${
-        lib.makeBinPath [
-          herdr-app
-          herdr-core
         ]
       }"
   '';

@@ -1,6 +1,6 @@
 """The shared fixture: worktrees run against real jj repositories.
 
-The rex, herdr-app, hc, fzf, and lsof executables are fakes.
+The rex, fzf, and lsof executables are fakes.
 """
 
 from __future__ import annotations
@@ -78,97 +78,6 @@ with open(state_path, "w") as file:
     json.dump(state, file)
 """
 
-# A fake herdr-app keeping the Herdr window's spaces in the JSON file
-# $HERDR_STUB_STATE and logging each call's arguments as a JSON array line in
-# $HERDR_STUB_LOG. A new space gets one tab named 1 holding one terminal; like
-# the running window, space.new accepts only name and folder. With
-# $HERDR_STUB_NO_WINDOW set, every call fails as when no Herdr window is open;
-# with $HERDR_STUB_BROKEN set, every call fails otherwise; with
-# $HERDR_STUB_FAIL_RENAME set, renaming a space fails.
-FAKE_HERDR_APP = """\
-import json, os, sys
-
-arguments = sys.argv[1:]
-with open(os.environ["HERDR_STUB_LOG"], "a") as log:
-    log.write(json.dumps(arguments) + "\\n")
-if os.environ.get("HERDR_STUB_NO_WINDOW"):
-    print("herdr-app: no Herdr window at /app/herdr-app.sock: No such file or directory (os error 2)", file=sys.stderr)
-    sys.exit(2)
-if os.environ.get("HERDR_STUB_BROKEN"):
-    print(json.dumps({"error": "the window did not answer"}))
-    sys.exit(1)
-state_path = os.environ["HERDR_STUB_STATE"]
-with open(state_path) as file:
-    state = json.load(file)
-
-def reply(value):
-    print(json.dumps(value))
-
-def fail(message):
-    print(json.dumps({"error": message}))
-    sys.exit(1)
-
-match arguments:
-    case ["ls"]:
-        reply({"spaces": state["spaces"]})
-    case ["do", "space.new", request]:
-        request = json.loads(request)
-        if set(request) - {"name", "folder"}:
-            fail(f"space.new: unknown argument(s): {sorted(set(request) - {'name', 'folder'})}")
-        number = len(state["spaces"])
-        space_id = f"spcnew{number}"
-        terminal = {"terminal": f"tnew{number}", "pane": f"pnew{number}"}
-        tab = {"id": f"tbnew{number}", "name": "1", "terminals": [terminal]}
-        state["spaces"].append(
-            {"id": space_id, "name": request["name"], "folder": request["folder"], "machine": None, "tabs": [tab]}
-        )
-        reply({"space": space_id, "tab": tab["id"], "terminal": terminal["terminal"]})
-    case ["do", "space.select", request]:
-        reply({"ok": True})
-    case ["do", "space.close", request]:
-        request = json.loads(request)
-        if request.get("confirmed") is not True:
-            fail("space.close asks first unless confirmed")
-        state["spaces"] = [space for space in state["spaces"] if space["id"] != request["id"]]
-        reply({"ok": True})
-    case ["do", "space.rename", request]:
-        request = json.loads(request)
-        if os.environ.get("HERDR_STUB_FAIL_RENAME"):
-            fail("the space is busy")
-        if not request.get("id") or not request.get("name"):
-            fail("space.rename without an id or name asks the person")
-        for space in state["spaces"]:
-            if space["id"] == request["id"]:
-                space["name"] = request["name"]
-        reply({"ok": True})
-    case _:
-        print(f"fake herdr-app: unexpected {arguments}", file=sys.stderr)
-        sys.exit(2)
-
-with open(state_path, "w") as file:
-    json.dump(state, file)
-"""
-
-# A fake hc whose get reports the Herdr space of each terminal $HERDR_STUB_STATE
-# maps under "terminals", as its herdr.space label, or no labels for a terminal
-# mapped to null; it fails, as hc does, for any other terminal.
-FAKE_HC = """\
-import json, os, sys
-
-with open(os.environ["HERDR_STUB_STATE"]) as file:
-    terminals = json.load(file)["terminals"]
-match sys.argv[1:]:
-    case ["get", address, "--json"] if address in terminals:
-        space_id = terminals[address]
-        print(json.dumps({"address": address, "labels": {} if space_id is None else {"herdr.space": space_id}}))
-    case ["get", address, "--json"]:
-        print(json.dumps({"error": {"kind": "not_found", "message": f"no terminal {address}"}}), file=sys.stderr)
-        sys.exit(1)
-    case arguments:
-        print(f"fake hc: unexpected {arguments}", file=sys.stderr)
-        sys.exit(2)
-"""
-
 # A fake lsof printing $FAKE_LSOF_OUTPUT, lsof -F pcRn fields with {caller}
 # standing for the process that ran it, or nothing; with $FAKE_LSOF_FAIL it
 # fails as lsof does when it cannot list processes.
@@ -214,39 +123,6 @@ CLI_CLIENT: dict[str, object] = {
 UNRELATED_SESSION = {"session_id": "session:mine", "label": "dotfiles"}
 
 
-def herdr_space(
-    space_id: str, name: str, folder: str, *, machine: str | None = None
-) -> dict[str, object]:
-    """A Herdr space as herdr-app ls reports it.
-
-    It has two tabs holding three terminals.
-    """
-    return {
-        "id": space_id,
-        "name": name,
-        "folder": folder,
-        "machine": machine,
-        "tabs": [
-            {
-                "id": f"{space_id}-tab1",
-                "name": "1",
-                "terminals": [{"terminal": f"{space_id}-t1"}],
-            },
-            {
-                "id": f"{space_id}-tab2",
-                "name": "fix login",
-                "terminals": [
-                    {"terminal": f"{space_id}-t2"},
-                    {"terminal": f"{space_id}-t3"},
-                ],
-            },
-        ],
-    }
-
-
-UNRELATED_SPACE = herdr_space("spcmine", "dotfiles", "/dotfiles")
-
-
 class WorktreesTestCase(unittest.TestCase):
     """A temporary home, jj repository, and fake terminal apps for each test.
 
@@ -265,8 +141,6 @@ class WorktreesTestCase(unittest.TestCase):
         stubs.mkdir()
         for name, script in (
             ("rex", FAKE_REX),
-            ("herdr-app", FAKE_HERDR_APP),
-            ("hc", FAKE_HC),
             ("fzf", FAKE_FZF),
             ("lsof", FAKE_LSOF),
         ):
@@ -275,8 +149,6 @@ class WorktreesTestCase(unittest.TestCase):
             stub.chmod(0o755)
         self.log = self.root / "stub.log"
         self.state = self.root / "rex-state.json"
-        self.herdr_log = self.root / "herdr-stub.log"
-        self.herdr_state = self.root / "herdr-state.json"
         self.repo = self.root / "repo"
         # Labels start with the name new registers the repository under, its
         # folder name.
@@ -293,7 +165,7 @@ class WorktreesTestCase(unittest.TestCase):
             **{
                 name: value
                 for name, value in os.environ.items()
-                if not name.startswith(("REX_", "HC_", "HERDR_", "WORKTREES_"))
+                if not name.startswith(("REX_", "WORKTREES_"))
             },
             "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}",
             "HOME": str(home),
@@ -304,8 +176,6 @@ class WorktreesTestCase(unittest.TestCase):
             "JJ_EMAIL": "test@example.com",
             "STUB_LOG": str(self.log),
             "REX_STUB_STATE": str(self.state),
-            "HERDR_STUB_LOG": str(self.herdr_log),
-            "HERDR_STUB_STATE": str(self.herdr_state),
             "WORKTREES_FZF_PATH": str(stubs / "fzf"),
             "WORKTREES_LSOF_PATH": str(stubs / "lsof"),
             # As in a Rex terminal, so open acts in Rex without --app.
@@ -314,7 +184,6 @@ class WorktreesTestCase(unittest.TestCase):
         self.set_rex(
             sessions=[UNRELATED_SESSION], clients=[LOCAL_APP, REMOTE_APP, CLI_CLIENT]
         )
-        self.set_herdr(spaces=[UNRELATED_SPACE])
 
         _ = subprocess.run(
             ["git", "init", "--initial-branch=main", str(self.repo)],
@@ -349,46 +218,6 @@ class WorktreesTestCase(unittest.TestCase):
             json.dumps({"sessions": sessions, "clients": clients})
         )
 
-    def set_herdr(
-        self,
-        *,
-        spaces: list[dict[str, object]],
-        terminals: dict[str, str | None] | None = None,
-    ) -> None:
-        """Set the Herdr window's spaces, and the space hc reports for each terminal.
-
-        A terminal whose space is None has no space label.
-        """
-        _ = self.herdr_state.write_text(
-            json.dumps(
-                {
-                    "spaces": spaces,
-                    "terminals": terminals if terminals is not None else {},
-                }
-            )
-        )
-
-    def herdr_spaces(self) -> list[dict[str, object]]:
-        return cast(
-            list[dict[str, object]], json.loads(self.herdr_state.read_text())["spaces"]
-        )
-
-    def herdr_calls(self) -> list[list[str]]:
-        if not self.herdr_log.exists():
-            return []
-        return [
-            cast(list[str], json.loads(line))
-            for line in self.herdr_log.read_text().splitlines()
-        ]
-
-    def herdr_actions(self) -> list[tuple[str, dict[str, object]]]:
-        """Return each herdr-app do call as its command and arguments."""
-        return [
-            (call[1], cast(dict[str, object], json.loads(call[2])))
-            for call in self.herdr_calls()
-            if call[0] == "do"
-        ]
-
     def sessions(self) -> list[dict[str, str]]:
         return cast(
             list[dict[str, str]], json.loads(self.state.read_text())["sessions"]
@@ -413,7 +242,6 @@ class WorktreesTestCase(unittest.TestCase):
         self, *arguments: str, cwd: Path | None = None, **env: str
     ) -> subprocess.CompletedProcess[str]:
         _ = self.log.write_text("")
-        _ = self.herdr_log.write_text("")
         return subprocess.run(
             [CLI, *arguments],
             cwd=cwd if cwd is not None else self.repo,
@@ -486,17 +314,6 @@ class WorktreesTestCase(unittest.TestCase):
         folder = self.root / f"elsewhere-{name}"
         _ = self.jj(self.repo, "workspace", "add", "--name", name, str(folder))
         return folder
-
-    # Herdr
-
-    def new_herdr_worktree(self, name: str = "a1") -> str:
-        """Create worktree NAME open in one Herdr space and no Rex session.
-
-        Returns the space's ID.
-        """
-        _ = self.run_ok("new", name)
-        _ = self.run_ok("open", name, "--app", "herdr", REX_BLOCK="")
-        return str(self.herdr_spaces()[-1]["id"])
 
     def git_worktrees(self) -> str:
         return subprocess.run(
