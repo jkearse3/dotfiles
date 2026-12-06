@@ -201,8 +201,9 @@ manually.
   fish and zsh completions with `argparse-completions`; the scripts are
   generated, not checked in.
 - `package.nix` — Nix build (`buildPythonApplication`); generates and installs
-  the completions, wraps the binary so `git` and `jj` are on `PATH`, and runs
-  the test suites plus a `--help` smoke test as install checks.
+  the completions, wraps the binary so the tools it runs (`git`, `jj`, `fzf`,
+  `commit-message`, `direnv-worktree`, and `worktree-include`) are on `PATH`,
+  and runs the test suites plus a `--help` smoke test as install checks.
 
 ## Development
 
