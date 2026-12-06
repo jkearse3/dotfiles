@@ -67,20 +67,20 @@ pkgs.python3Packages.buildPythonApplication {
     jujutsu
     pkgs.fish
     pkgs.git
-    pkgs.python3Packages.unittestCheckHook
     pkgs.zsh
-  ];
-  # From the package root, so the tests import as the `tests` package and
-  # share its `support` module.
-  unittestFlags = [
-    "-s"
-    "tests"
-    "-t"
-    "."
   ];
   preCheck = ''
     export WORKTREES_CLI="$out/bin/worktrees"
     export PATH="$out/bin:$PATH"
+  '';
+  # Each test builds its own temporary home and repositories, so the runner
+  # runs them side by side across $NIX_BUILD_CORES processes; one at a time
+  # they take minutes. It runs from the package root, so the tests import as
+  # the `tests` package and share its `support` module.
+  checkPhase = ''
+    runHook preCheck
+    ${pkgs.python3Packages.python.interpreter} -m tests.run_parallel
+    runHook postCheck
   '';
   pythonImportsCheck = [ "worktrees" ];
 
