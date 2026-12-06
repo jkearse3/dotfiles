@@ -221,7 +221,7 @@ git ls-remote git@github.com:jkearse3/dotfiles-private >/dev/null
 
 The effective GitHub configuration should use user `git`, `identityagent none`,
 `securitykeyprovider /usr/lib/ssh-keychain.dylib`, `IdentitiesOnly yes`, and
-`~/.ssh/git_secure_enclave` as its only `identityfile`.
+`~/.ssh/id_ecdsa_sk_rk_git` as its only `identityfile`.
 
 Verify that Git signs with the Secure Enclave key configured by Home Manager:
 

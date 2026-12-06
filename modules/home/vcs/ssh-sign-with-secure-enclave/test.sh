@@ -18,8 +18,8 @@ fail() {
 
 # jj: data on stdin, signature on stdout.
 printf 'commit data\n' | SSH_AUTH_SOCK=/agent.sock SSH_ASKPASS=/askpass SSH_ASKPASS_REQUIRE=force \
-	"$signer" -Y sign -f /home/test/.ssh/git_secure_enclave -n git >"$record/stdout" 2>"$record/stderr"
-[ "$(cat "$record/args")" = "-Y sign -f /home/test/.ssh/git_secure_enclave -n git" ] || fail "arguments: $(cat "$record/args")"
+	"$signer" -Y sign -f /home/test/.ssh/id_ecdsa_sk_rk_git -n git >"$record/stdout" 2>"$record/stderr"
+[ "$(cat "$record/args")" = "-Y sign -f /home/test/.ssh/id_ecdsa_sk_rk_git -n git" ] || fail "arguments: $(cat "$record/args")"
 [ "$(cat "$record/stdin")" = "commit data" ] || fail "stdin was not passed through"
 [ "$(cat "$record/stdout")" = "SIGNATURE" ] || fail "stdout holds more than ssh-keygen's output: $(cat "$record/stdout")"
 grep -qx 'SSH_AUTH_SOCK=<unset>' "$record/env" || fail "SSH_AUTH_SOCK reached ssh-keygen"
@@ -32,7 +32,7 @@ echo "ok - jj's call signs with the Secure Enclave provider and no 1Password age
 # git: data in a file, arguments in another order, exit status passed back.
 : >"$record/fail"
 status=0
-"$signer" -Y sign -n git -f /home/test/.ssh/git_secure_enclave /tmp/data </dev/null >/dev/null 2>&1 || status=$?
+"$signer" -Y sign -n git -f /home/test/.ssh/id_ecdsa_sk_rk_git /tmp/data </dev/null >/dev/null 2>&1 || status=$?
 [ "$status" = 3 ] || fail "exit status $status, expected ssh-keygen's 3"
-[ "$(cat "$record/args")" = "-Y sign -n git -f /home/test/.ssh/git_secure_enclave /tmp/data" ] || fail "arguments: $(cat "$record/args")"
+[ "$(cat "$record/args")" = "-Y sign -n git -f /home/test/.ssh/id_ecdsa_sk_rk_git /tmp/data" ] || fail "arguments: $(cat "$record/args")"
 echo "ok - git's call passes its arguments and ssh-keygen's exit status"

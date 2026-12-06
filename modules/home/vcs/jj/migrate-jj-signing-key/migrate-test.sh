@@ -13,7 +13,7 @@ trap 'rm -rf -- "$root"' EXIT
 
 repos="$root/repos"
 old=/home/test/.ssh/github_personal_signing.pub
-new=$root/git_secure_enclave
+new=$root/id_ecdsa_sk_rk_git
 
 # Writes stdin to the config of repository `$1`.
 write_config() {

@@ -5,7 +5,7 @@ See docs/ssh.md, "Secure Enclave Keys".
     bootstrap/secure-enclave-keys.sh
 
 It creates whichever of the Secure Enclave identities labeled ``git`` and
-``hosts`` the Mac lacks, exports their handles to ``~/.ssh/git_secure_enclave``
+``hosts`` the Mac lacks, exports their handles to ``~/.ssh/id_ecdsa_sk_rk_git``
 and ``~/.ssh/id_ecdsa_sk_rk_hosts``, and prints each public key with where to
 add it, and the ``GIT_SSH_COMMAND`` line that lets Nix fetch dotfiles-private
 before Home Manager configures SSH. The ``git`` key authenticates to GitHub and
@@ -112,7 +112,7 @@ def main(arguments: list[str]) -> int:
         print(
             give_keys(
                 (
-                    Key("git", KeyFiles(ssh_directory / "git_secure_enclave")),
+                    Key("git", KeyFiles(ssh_directory / "id_ecdsa_sk_rk_git")),
                     Key("hosts", KeyFiles(ssh_directory / "id_ecdsa_sk_rk_hosts")),
                 ),
                 DEFAULT_EXPORT_SECONDS

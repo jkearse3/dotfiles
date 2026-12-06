@@ -23,7 +23,7 @@ GitHub account.
 
 The local interface is:
 
-- `~/.ssh/git_secure_enclave` and its `.pub`: the `git` key's handle and public
+- `~/.ssh/id_ecdsa_sk_rk_git` and its `.pub`: the `git` key's handle and public
   key, used for GitHub.
 - `~/.ssh/id_ecdsa_sk_rk_hosts` and its `.pub`: the `hosts` key's handle and
   public key, used for every other host.
@@ -57,7 +57,7 @@ can be copied off the Mac, and both sign without Touch ID or any approval, with
 the screen locked too:
 
 - `git` authenticates to GitHub and signs commits. Its handle is
-  `~/.ssh/git_secure_enclave`.
+  `~/.ssh/id_ecdsa_sk_rk_git`.
 - `hosts` logs in to every other host. Its handle is
   `~/.ssh/id_ecdsa_sk_rk_hosts`.
 
@@ -144,7 +144,7 @@ skips grants for missing paths; restart the sandbox after running the script.
 ### Procedures
 
 Print the public keys: rerun `bootstrap/secure-enclave-keys.sh`, or
-`cat ~/.ssh/git_secure_enclave.pub ~/.ssh/id_ecdsa_sk_rk_hosts.pub`.
+`cat ~/.ssh/id_ecdsa_sk_rk_git.pub ~/.ssh/id_ecdsa_sk_rk_hosts.pub`.
 
 Rename the Mac or retitle an entry: nothing on the Mac changes. GitHub cannot
 edit a key's title, so delete the entry in
@@ -157,7 +157,7 @@ Replace a key, where `<label>` is `git` or `hosts`:
 ```sh
 sc_auth list-ctk-identities
 sc_auth delete-ctk-identity -h <hash of the <label> identity>
-rm ~/.ssh/<label>_secure_enclave ~/.ssh/<label>_secure_enclave.pub
+rm ~/.ssh/id_ecdsa_sk_rk_<label> ~/.ssh/id_ecdsa_sk_rk_<label>.pub
 bootstrap/secure-enclave-keys.sh
 ```
 
@@ -197,6 +197,21 @@ key, and adds that key to the machines it logs in to before relying on them. Its
 `git` handle stays valid. Until the `hosts` handle exists, SSH to hosts other
 than GitHub fails; GitHub and `switch-home` are unaffected.
 
+Earlier versions installed the `git` key's handle as
+`~/.ssh/git_secure_enclave`. `switch-home` moves it and its `.pub` to
+`~/.ssh/id_ecdsa_sk_rk_git`, the conventional `id_ecdsa_sk_rk_<label>` name, and
+repoints each jj workspace's signing config to match; the key itself, and its
+entries on GitHub, stay the same. A Mac that reruns the script before switching
+gets a fresh export under the new name instead, and the old file is left unused;
+delete it. To activate a Home Manager generation from before this rename, first
+move the handle back with
+`mv ~/.ssh/id_ecdsa_sk_rk_git ~/.ssh/git_secure_enclave` and
+`mv ~/.ssh/id_ecdsa_sk_rk_git.pub ~/.ssh/git_secure_enclave.pub`; otherwise that
+generation's git, jj, and SSH configs name a missing file. After activating it,
+run `jjx ensure` in each jj workspace: the switch repointed each workspace's
+`signing.key` at `~/.ssh/id_ecdsa_sk_rk_git`, and `jjx ensure` rewrites it from
+git's current `user.signingKey`, without which signing on push fails.
+
 SSH to other hosts used to go through the 1Password agent, from a dedicated
 vault per Mac selected by `~/.config/1Password/ssh/agent.toml`. Once the `hosts`
 key logs in everywhere it is needed, turn off the 1Password SSH agent, archive
@@ -234,7 +249,7 @@ git ls-remote git@github.com:jkearse3/dotfiles-private >/dev/null
 
 The effective GitHub configuration must use `git`, `identityagent none`,
 `securitykeyprovider /usr/lib/ssh-keychain.dylib`, `IdentitiesOnly yes`, and
-`~/.ssh/git_secure_enclave` as its only `identityfile`; `ssh -G` for any other
+`~/.ssh/id_ecdsa_sk_rk_git` as its only `identityfile`; `ssh -G` for any other
 host must show the same settings with `~/.ssh/id_ecdsa_sk_rk_hosts` as its only
 `identityfile`. GitHub's successful `ssh -T` greeting still exits with status 1
 because it provides no shell. In a terminal, each connection prints

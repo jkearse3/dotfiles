@@ -197,6 +197,12 @@ in
           # `nix flake check` does not build a home configuration.
           migrate-neovim-site = pkgs.callPackage ../modules/home/neovim/migrate-neovim-site/package.nix { };
 
+          # The home build runs this git key handle migration's fixture test,
+          # but `nix flake check` does not build a home configuration.
+          migrate-git-key-handle-name =
+            pkgs.callPackage ../modules/home/ssh/migrate-git-key-handle-name/package.nix
+              { };
+
           # The deploy tree copies `mod-lib/names.ts` into mods, and the home
           # build runs no test of it.
           herdr-app-names = pkgs.callPackage ../modules/home/terminal/herdr-app/names-check.nix { };
