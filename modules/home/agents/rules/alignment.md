@@ -1,16 +1,11 @@
 # Alignment
 
-Before building a change that someone could notice without reading its code,
-such as a user, an API client, an operator, or the author of another module,
-agree it with the user as the `spec` skill describes: the problem, the approach,
-the behavior that must hold, the decisions that are expensive to change later,
-and what is out of scope, scaled to the change. Changes the user already
-specified count as agreed, and under a handover a spec is agreed once it leaves
-no question open.
+Before building a change someone could notice without reading its code, agree it
+with the user through the `spec` skill, scaled to the change. A change the user
+already specified counts as agreed, as does a spec under a handover once it
+leaves no question open.
 
-An agreed spec binds what it states; decide every other detail as the work
-reveals it, as the reasoning rules describe. Stop and present the evidence
-instead of working around it when building would contradict a criterion,
-decision, or out-of-scope line, shows one cannot hold, or needs a decision the
-user owns that the spec does not settle; under a handover, decide it if the
-reasoning rules let you, amend the spec, and list the amendment.
+An agreed spec binds what it states. If building would break it, show it cannot
+hold, or need a user-owned decision it leaves open, stop and present the
+evidence instead of working around it; under a handover, decide it if the
+reasoning rules allow, amend the spec, and list the amendment.
