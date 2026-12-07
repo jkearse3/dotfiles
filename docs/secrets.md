@@ -60,6 +60,34 @@ secretspec config global provider list
 Then store each consumer's secret values — see [Consumers](#consumers).
 Consumers whose active secrets are all optional run without this step.
 
+### macOS Keychain without prompts
+
+macOS ties each Keychain item to the code signature of the program that created
+it. Nix builds `secretspec` with an ad-hoc signature that changes on every
+rebuild, so each upgrade makes Keychain ask for the login password again, and
+plain **Allow** asks on every launch. Create each item once with an access list
+that lets any application read it:
+
+```sh
+security delete-generic-password -s secretspec/dotfiles/default/<NAME>  # if present
+read -rs value && security add-generic-password -A -a "$USER" \
+  -s secretspec/dotfiles/default/<NAME> -w "$value"; unset value
+```
+
+The service name is SecretSpec's default
+`secretspec/<project>/<profile>/<NAME>`, and the account is the current
+username. `secretspec set` updates an existing item in place and keeps its
+access list, so later rotations need no repeat.
+
+To convert an existing item without handling its value, open it in Keychain
+Access, choose **Access Control**, and select **Allow all applications to access
+this item**.
+
+Any process running as you can then read the item without a prompt. That suits
+the secrets declared here, which agents receive in their environment and every
+command they run inherits: keep them low-value, scoped, and revocable. A secret
+that needs a prompt to protect it does not belong in an agent scope.
+
 ## Troubleshooting
 
 - **"not commissioned for the dotfiles provider"** — the `dotfiles` alias is not
@@ -72,9 +100,8 @@ Consumers whose active secrets are all optional run without this step.
   inspection errors also fail visibly. A nonempty `SECRETSPEC_PROVIDER` skips
   alias discovery, not scoped SecretSpec resolution; it never triggers an
   anonymous retry on failure.
-- **Keychain prompts or access failures** — Keychain authorization and signing
-  are separate from launcher scope filtering. This integration does not change
-  Keychain access policy or remediate prompts.
+- **Keychain password prompts on macOS** — see
+  [macOS Keychain without prompts](#macos-keychain-without-prompts).
 
 ## Backup and recovery
 
@@ -90,8 +117,11 @@ for all of them; only the scope, its secrets, and their handling differ.
 ### OpenCode and Pi (`EXA_API_KEY`)
 
 OpenCode and Pi resolve their respective `opencode` and `pi` scopes, whose only
-secret is the optional `EXA_API_KEY` — an [Exa](https://exa.ai) search key. Run
-these from the repository root to store, inspect, rotate, or remove it:
+secret is the optional `EXA_API_KEY` — an [Exa](https://exa.ai) search key. On
+macOS, create the item first as described in
+[macOS Keychain without prompts](#macos-keychain-without-prompts);
+`secretspec set` then keeps its access list. Run these from the repository root
+to store, inspect, rotate, or remove it:
 
 ```sh
 # Store or replace (hidden prompt; never on the command line).
