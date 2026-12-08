@@ -58,6 +58,7 @@ withSystem blueprint.system (
           pi
           ;
         inherit opencode;
+        mermaid-ascii = inputs.mermaid-ascii.packages.${system}.default;
       };
       dotfilesUser = blueprint.user;
       # The binary cache settings that `flake.nix` declares, so the home

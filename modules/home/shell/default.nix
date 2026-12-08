@@ -22,6 +22,7 @@
   # BSD `tar` stays: it also extracts zip archives and preserves macOS extended
   # attributes, which GNU tar does not.
   home.packages = [
+    dotfilesPackages.mermaid-ascii
     dotfilesPackages.ports
     pkgs.ast-grep
     pkgs.bottom

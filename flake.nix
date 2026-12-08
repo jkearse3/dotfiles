@@ -46,6 +46,16 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Renders Mermaid flowcharts and sequence diagrams as terminal text, which
+    # needs no image support from the terminal.
+    mermaid-ascii = {
+      url = "github:AlexanderGrooff/mermaid-ascii";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      # The package never reads `alex`, the author's personal flake collection,
+      # so it follows an input already locked instead of pinning its own tree.
+      inputs.alex.follows = "nixpkgs-unstable";
+    };
+
     dotfiles-private.url = "git+ssh://git@github.com/jkearse3/dotfiles-private";
   };
 
