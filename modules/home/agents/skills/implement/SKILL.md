@@ -26,12 +26,13 @@ issue, a note, a plan, a spec, or the conversation. Draw from it the outcome,
 criteria, exclusions, settled decisions, and binding requirements such as
 constraints and prescribed implementation details, keeping their wording. From a
 spec in the shape `spec` defines, take `Goal` as the outcome, `Approach` as the
-direction, `Acceptance criteria` as the criteria, `Decisions` as settled
-decisions, and `Out of scope` as the exclusions; in a spec with `Boundaries` and
-`Why:` lines instead, read those as the exclusions and settled decisions. A spec
-with a `Changes` section predates both shapes; use it as input to `spec` rather
-than building it as written. Settled decisions count as user decisions, except
-those of a spec a handover agreed, which count as decisions this session took.
+direction and its pieces as the agreed structure, `Acceptance criteria` as the
+criteria, `Decisions` as settled decisions, and `Out of scope` as the
+exclusions; in a spec with `Boundaries` and `Why:` lines instead, read those as
+the exclusions and settled decisions. A spec with a `Changes` section predates
+both shapes; use it as input to `spec` rather than building it as written.
+Settled decisions count as user decisions, except those of a spec a handover
+agreed, which count as decisions this session took.
 
 ## Review Mode
 
@@ -126,7 +127,9 @@ work. The record holds:
    judged by `references/findings.md`, fixing what it finds and reporting what
    it cannot settle. Follow `coding-style`. Do not pause between planning and
    editing unless a user-owned decision the handover, if any, does not cover
-   remains, or the work would depart from the agreement in a way the Alignment
+   remains, the work would add, change, or remove a piece, as `spec`'s Depth
+   section defines it, that the agreed `Approach` does not list and no handover
+   covers, or the work would depart from the agreement in a way the Alignment
    rule does not let you amend. If that happens during editing, stop before
    landing, keep any unfinished work separate from the verified tip, and present
    the deviation and evidence.
