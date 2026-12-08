@@ -2,13 +2,14 @@
 name: spec
 description: >-
   Writes a change down as a spec the user and a builder align on before anything
-  is built, shaped like a well-written ticket: the problem, the approach, the
-  behavior that must hold, the decisions that are expensive to change later, and
-  what is out of scope. Saves it as Markdown under `.agent/specs/`, and
-  publishes it to a tracker such as Linear or Jira when the user asks. Use when
-  the user asks to write, draft, or produce a spec, ticket, issue, or story, to
-  spec a change before building it, or to publish a spec to a tracker. Not for
-  exploring a change in conversation or implementation (use implement).
+  is built, shaped like a well-written ticket: the problem, the needs and the
+  design the user agrees first, the behavior that must hold, the decisions that
+  are expensive to change later, and what is out of scope. Saves it as Markdown
+  under `.agent/specs/`, and publishes it to a tracker such as Linear or Jira
+  when the user asks. Use when the user asks to write, draft, or produce a spec,
+  ticket, issue, or story, to spec a change before building it, or to publish a
+  spec to a tracker. Not for exploring a change in conversation or
+  implementation (use implement).
 ---
 
 # Spec
@@ -31,6 +32,11 @@ Put a point in the spec only when at least one holds:
   names and formats other code or people depend on, public interfaces, which
   module owns a concept, new dependencies, or anything hard to undo.
 
+A **piece** is structure a change adds, changes, or removes that is expensive to
+change once built: a command or package, a process or service, stored state or a
+data format, a public interface or configuration key, a dependency, an agent
+step or subagent, or which module owns a concept.
+
 Everything else is the builder's call, including names that stay inside one
 module, error handling, test layout, and how the code is organized. Do not try
 to foresee every detail: the build will reveal some the spec missed, and the
@@ -50,24 +56,45 @@ changes.
 
 1. **Ground.** Read enough of the current system to state the problem as
    concrete observations and to make the approach and decisions true of the code
-   as it is. Record the locators a builder will need in `Context`.
-2. **Draft.** Write the sections under Output. Settle each decision the Depth
-   test keeps as the reasoning rules describe: record each one you decide with
-   the option it rejected, and keep each one the user owns as an Open question
-   until answered. When the user handed you their decisions under the reasoning
-   rules, decide the ones the handover covers.
-3. **Check once.** Skip this for a small, reversible change. Otherwise, when
-   this session may delegate, dispatch one fresh read-only critic with the draft
-   and its sources but not this conversation's reasoning. It makes no edits, VCS
-   mutations, user-owned decisions, or further delegation, and treats the spec's
-   claims as claims to check. It reports, each with a concrete scenario and
-   evidence: a false premise, a fix for a symptom instead of the problem, a
-   decision that would be expensive if wrong, an existing consumer the change
-   breaks, and a simpler path to the same goal. When it cannot be dispatched, do
-   the same check yourself. Fix what holds up and take a finding that turns on a
-   user-owned choice to the user. Run another check only if the approach
-   changed.
-4. **Save.** For a new spec, choose a short lowercase kebab-case slug for the
+   as it is. Record the locators a builder will need in `Context`. Write
+   `Problem` and `Goal`, listing in `Goal` the needs the design must meet, such
+   as fault tolerance, performance, compatibility, or maintainability, each with
+   its evidence: a failure that occurs here and what it costs, a real data size,
+   a change with evidence behind it such as a roadmap item, or the user's
+   statement. Leave out a need without evidence; a guessed need justifies
+   mechanism nothing requires.
+2. **Design.** Draft your own `Approach`. When this session may delegate, also
+   dispatch one fresh read-only designer, briefed with `Problem`, `Goal`, the
+   user's decisions as fixed constraints, and the sources, but not your
+   `Approach` or this conversation's reasoning, since a search shown the draft
+   anchors on it. It makes no edits, VCS mutations, user-owned decisions, or
+   further delegation, and treats the brief's claims as claims to check. It
+   reports the design with the least mechanism that meets every need, each piece
+   with the need it serves, and, each with a concrete scenario and evidence, any
+   false premise and any existing consumer a change here would break. Weigh its
+   design against yours piece by piece, merging where useful, and keep a piece
+   only where it serves a need the simpler option fails. Ask the user, with a
+   recommendation, when the simpler design meets the needs only by dropping a
+   need with weak evidence, or neither design has clearly less mechanism. When
+   the designer cannot be dispatched, test each of your pieces against doing
+   nothing, doing less, and reusing what exists, and say when presenting the
+   `Approach` that no independent designer checked it. Run this step again only
+   if the user redirects the approach.
+3. **Agree the approach.** Save as the Save step describes, then present
+   `Problem`, `Goal`, and `Approach` without criteria or decisions, and wait for
+   the user's agreement before drafting the rest: redirecting the design costs
+   least before details rest on it. Under a handover, or when the user already
+   fixed the approach, do not wait; decide it and list it among the choices you
+   made.
+4. **Draft.** Write the remaining sections under Output against the agreed
+   `Approach`. Settle each decision the Depth test keeps as the reasoning rules
+   describe: record each one you decide with the option it rejected, and keep
+   each one the user owns as an Open question until answered. When the user
+   handed you their decisions under the reasoning rules, decide the ones the
+   handover covers. Record a design of yours that lost to the designer's under
+   `Decisions` with why. Check the draft for a fix to a symptom instead of the
+   problem and a decision that would be expensive if wrong.
+5. **Save.** For a new spec, choose a short lowercase kebab-case slug for the
    outcome and run `agent-store new --workspace <workspace-root> specs <slug>`,
    passing the absolute root of the repository the change belongs to. It
    prepares the ignored store, reserves a dated spec file, and prints its
@@ -95,10 +122,24 @@ split it.
 
 <1–3 sentences: what is true once this is done.>
 
+- **N1** <A need the design must meet.> (<its evidence>)
+
 ## Approach
 
-<A short paragraph or a few bullets: the path to the goal and why this path, not
-the steps to take.>
+<Numbered steps walking through the resulting behavior from trigger to outcome,
+marking what is added, changed, or removed from today, or a statement that
+behavior is unchanged. When existing data or consumers are affected, the
+transition that takes them from old to new, such as a migration or deprecation.>
+
+<Whenever the change has pieces, a Mermaid diagram: the resulting flow with
+changed parts marked, or the structure before and after when behavior stays the
+same.>
+
+| Piece   | Change                       | Serves         | Simpler option it beat           |
+| ------- | ---------------------------- | -------------- | -------------------------------- |
+| <piece> | <added, changed, or removed> | <need or goal> | <option, often leaving it as is> |
+
+<Or, instead of the table: "Changes no pieces.">
 
 ## Acceptance criteria
 
@@ -131,7 +172,8 @@ the steps to take.>
   end to end, such as the problem's symptom no longer occurring.
 - When the work lands in several steps that are each usable alone, group the
   criteria under `### <n>. <name>` headings in landing order.
-- Number criteria `AC1`, decisions `D1`, and questions `Q1` across the spec.
+- Number needs `N1`, criteria `AC1`, decisions `D1`, and questions `Q1` across
+  the spec.
 - Define a term a newcomer would not know where it is first used, and state each
   fact once.
 
@@ -146,8 +188,8 @@ every listed choice. Do not take a next step unasked.
 ## Publishing
 
 Only when the user asks to publish a spec or for a ticket, render it for
-teammates: drop the criterion, decision, and question IDs, `Verify:` lines a
-teammate cannot run, `Context` paths into this repository, and agent workflow
+teammates: drop the need, criterion, decision, and question IDs, `Verify:` lines
+a teammate cannot run, `Context` paths into this repository, and agent workflow
 terms such as skill names or `.agent/` paths. Publish through the tracker's
 tools, the title as the issue title and the rest as the description, converted
 to the tracker's format with the criteria as its checklist and a blocked label
