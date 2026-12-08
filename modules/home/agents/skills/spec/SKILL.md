@@ -132,8 +132,9 @@ behavior is unchanged. When existing data or consumers are affected, the
 transition that takes them from old to new, such as a migration or deprecation.>
 
 <Whenever the change has pieces, a Mermaid diagram: the resulting flow with
-changed parts marked, or the structure before and after when behavior stays the
-same.>
+changed parts marked in their labels, such as `A["parser (new)"]`, since text
+rendering drops colors, or the structure before and after when behavior stays
+the same.>
 
 | Piece   | Change                       | Serves         | Simpler option it beat           |
 | ------- | ---------------------------- | -------------- | -------------------------------- |
