@@ -1,10 +1,11 @@
 ---
 name: verify
 description: >-
-  Gathers focused evidence about an outcome and writes a local HTML report, even
-  when blocked. Use when the user directly asks to verify behavior, such as
-  “check that the invite flow works” or “confirm the fix.” Not for routine
-  checks Pi initiates on its own during implementation.
+  Gathers focused evidence about an outcome and writes a local Markdown report,
+  even when blocked, serving it locally with margin when margin is installed.
+  Use when the user directly asks to verify behavior, such as “check that the
+  invite flow works” or “confirm the fix.” Not for routine checks Pi initiates
+  on its own during implementation.
 ---
 
 # Verify
@@ -32,39 +33,61 @@ In Pi, `/skill:verify` is an optional shortcut. Verify behavior; don't fix it.
 
 ## Write the report
 
-Every explicit run produces `verification.html`, even if nothing could run. Copy
-the bundled [report template](report-template.html), replace its placeholders,
-and keep its layout and styles. Include the scope, environment, starting state,
-and totals for all three statuses. Repeat the check block for each expectation,
-keeping only its matching badge. In the collapsed details, record the commands
-or actions actually run and enough setup to repeat them. If none ran, say so and
-name the unmet prerequisite; do not present proposed steps as executed.
+Every explicit run produces `verification.md`, even if nothing could run. Copy
+the bundled [report template](report-template.md), replace its placeholders, and
+keep its layout. Include the scope, environment, starting state, and totals for
+all three statuses. Repeat the check section for each expectation, starting its
+heading with the check's status: `Passed`, `Failed`, or `Not checked`. For a
+check that was not checked, label the observation `Blocked by` and name the
+blocker. Under "What ran", list the commands or actions actually run and enough
+setup to repeat them. If none ran, say so and name the unmet prerequisite; do
+not present proposed steps as executed.
 
 Put the report and any evidence in the same per-run temporary directory outside
 the repository, not in scratch that gets swept on agent exit. Collect only the
 evidence needed for the report and save it before cleanup. Link only sanitized
 files in that directory using relative paths and associate them with the checks
-they support; give screenshots descriptive alt text. Leave the no-evidence
-message if there are no safe supporting files. Keep secrets and personal data
-out of the report, commands it quotes, and artifacts. Escape text and attribute
-values; do not insert raw markup from the system or logs. No server or external
-assets are needed to read the report.
+they support; give screenshots descriptive alt text. Capture screenshots at a
+device pixel ratio of 2, so they stay sharp when the reader zooms in: with
+`playwright-cli`, open the session with a config whose
+`browser.contextOptions.deviceScaleFactor` is 2, and pass `--hires` to
+`screenshot`. When a check has no safe supporting files, write `none included`
+as its evidence. Keep secrets and personal data out of the report, commands it
+quotes, and artifacts.
 
-After cleanup, check that each relative evidence file is still readable from
-disk. Preview the report offline with an available renderer that can open
-`file://` URLs. Do not open a visible window by default. If no suitable renderer
-is available or the preview fails, say that rendering was not checked. Say which
-evidence files, if any, could not be read.
+Text from the system, logs, or commands must not change the report's structure.
+Quote commands and output in fenced code blocks whose fence is longer than any
+run of backticks inside them, and escape Markdown syntax in other quoted text.
+Do not write raw HTML, including comments: margin shows it as text.
 
-If the report was saved, return a brief result, a clickable Markdown `file:///`
-link to the report, and the literal absolute path separately in inline code so
-it can be copied. Percent-encode characters as needed in the URI, not in the
-copyable path. For example:
+After cleanup, check that each relative link and image in the report resolves to
+a readable file on disk, and say which, if any, do not.
+
+## Serve the report
+
+When the report was saved and `margin` is on `PATH`, serve it, because a browser
+on another machine, such as a Rex client's, receives only the one file it opens
+and loses the evidence beside it. Start `margin open <report>` so it outlives
+your turn, in its own terminal inside Rex as the Agent Terminals rule requires,
+and take the URL it prints; margin opens the page in the user's browser itself.
+Leave it running until the user asks you to stop it; then close its terminal, or
+end its process outside Rex. If `margin` is missing or fails to start, skip
+serving and say why. Check the served page with an available headless browser:
+its checks, images, and evidence links load. If none is available, say that
+rendering was not checked.
+
+## Return
+
+If the report was saved, return a brief result; the served URL, if any, with the
+terminal serving it and that it runs until the user asks to stop it; a clickable
+Markdown `file:///` link to the report; and the literal absolute path separately
+in inline code so it can be copied. Percent-encode characters as needed in the
+URI, not in the copyable path. For example:
 
 ```markdown
-[Open report](file:///tmp/verify%20%231/verification.html)
+[Open report](file:///tmp/verify%20%231/verification.md)
 
-`/tmp/verify #1/verification.html`
+`/tmp/verify #1/verification.md`
 ```
 
 If the report could not be saved, explain why instead of returning a link or
