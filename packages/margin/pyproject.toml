@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "margin"
 version = "0.0.0"
-description = "Open a local Markdown file as a rendered page, with its diagrams and attachments"
+description = "Open a local Markdown file as a rendered page, with its diagrams and attachments, and comment on it"
 requires-python = ">=3.12"
 dependencies = ["markdown-it-py", "mdit-py-plugins"]
 
@@ -13,4 +13,4 @@ dependencies = ["markdown-it-py", "mdit-py-plugins"]
 margin = "margin.cli:main"
 
 [tool.setuptools.package-data]
-margin = ["page.css", "page.js"]
+margin = ["anchor.js", "page.css", "page.js"]

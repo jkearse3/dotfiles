@@ -1,4 +1,8 @@
-{ argparse-completions, pkgs }:
+{
+  agent-store,
+  argparse-completions,
+  pkgs,
+}:
 
 let
   inherit (pkgs) lib;
@@ -44,7 +48,8 @@ pkgs.python3Packages.buildPythonApplication {
 
   postFixup = ''
     wrapProgram "$out/bin/margin" \
-      --set MARGIN_MERMAID_JS "$out/share/margin/mermaid.min.js"
+      --set MARGIN_MERMAID_JS "$out/share/margin/mermaid.min.js" \
+      --prefix PATH : "${lib.makeBinPath [ agent-store ]}"
   '';
 
   # Python packages run their checks after fixup, so the tests drive the
@@ -54,15 +59,23 @@ pkgs.python3Packages.buildPythonApplication {
     # shells with.
     argparse-completions
     pkgs.fish
+    pkgs.git
+    # Runs tests/anchor.test.mjs, which checks the page's passage finding.
+    pkgs.nodejs
     pkgs.python3Packages.unittestCheckHook
     pkgs.zsh
   ];
+  # From the package root, so the tests import as the `tests` package and
+  # share its `support` module.
   unittestFlags = [
     "-s"
     "tests"
+    "-t"
+    "."
   ];
   preCheck = ''
     export PATH="$out/bin:$PATH"
+    node --test tests/anchor.test.mjs
   '';
   pythonImportsCheck = [ "margin" ];
 

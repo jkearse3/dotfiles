@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from margin.comments import CommentStore
+from margin.repository import repository_root
 from margin.server import serve
 
 # The package wrapper sets this to the Mermaid bundle it ships.
@@ -40,7 +42,10 @@ def create_parser() -> argparse.ArgumentParser:
             "Open a Markdown file as a rendered page in the browser, with its "
             "Mermaid diagrams and relative attachments, served locally until "
             "Ctrl-C. Any other file, such as an HTML report, is served as it is "
-            "beside its relative files, with its scripts blocked."
+            "beside its relative files, with its scripts blocked. Text selected "
+            "in a Markdown page can be commented on; comments are kept in the "
+            "repository's ignored .agent/margin store, or under "
+            "$XDG_STATE_HOME/margin outside a repository."
         ),
     )
     _ = open_command.add_argument(
@@ -79,30 +84,20 @@ def main() -> int:
         print(f"margin: {_MERMAID_SCRIPT_ENV} is not set", file=sys.stderr)
         return 1
 
+    # The enclosing repository, so links to files elsewhere in it work.
+    repository = repository_root(args.document)
+    root = args.document.resolve().parent if repository is None else repository
     try:
         serve(
-            served_root(args.document),
+            root,
             args.document,
             mermaid_script=Path(mermaid_script),
+            comments=CommentStore(args.document),
             on_ready=_announce_and_open,
         )
     except KeyboardInterrupt:
         pass
     return 0
-
-
-def served_root(document: Path) -> Path:
-    """Return the directory margin serves for DOCUMENT.
-
-    That is the nearest enclosing jj or Git working copy, so links to files
-    elsewhere in the repository work, or the document's own directory when it
-    is in none.
-    """
-    directory = document.resolve().parent
-    for candidate in (directory, *directory.parents):
-        if (candidate / ".jj").is_dir() or (candidate / ".git").exists():
-            return candidate
-    return directory
 
 
 def _announce_and_open(url: str) -> None:

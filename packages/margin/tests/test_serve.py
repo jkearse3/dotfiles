@@ -11,64 +11,12 @@ import subprocess
 import tempfile
 import time
 import unittest
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import final, override
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
-
-def start_margin(
-    document: Path, environment: dict[str, str] | None = None
-) -> tuple[subprocess.Popen[str], str]:
-    """Start margin on DOCUMENT and return the process and the URL it printed.
-
-    $BROWSER is a command that opens nothing; ENVIRONMENT adds to or overrides
-    the rest of the test's environment. The caller stops the process with
-    stop_margin.
-    """
-    process = subprocess.Popen(
-        ["margin", "open", str(document)],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-        env={
-            **os.environ,
-            "BROWSER": "true",
-            **({} if environment is None else environment),
-        },
-    )
-    assert process.stdout is not None
-    url = process.stdout.readline().strip()
-    if not url:
-        process.kill()
-        raise RuntimeError("margin printed no URL")
-    return process, url
-
-
-def stop_margin(process: subprocess.Popen[str]) -> None:
-    """Stop a margin start_margin started and release its pipe."""
-    process.terminate()
-    _ = process.wait()
-    if process.stdout is not None:
-        process.stdout.close()
-
-
-def fetch(url: str) -> tuple[int, str, bytes]:
-    """Return the status, content type, and body of a GET of URL."""
-    try:
-        with urllib.request.urlopen(url) as response:
-            return response.status, response.headers["Content-Type"], response.read()
-    except urllib.error.HTTPError as error:
-        with error:
-            return error.code, error.headers.get("Content-Type", ""), b""
-
-
-def sibling(url: str, path: str) -> str:
-    """Return URL with its path replaced by PATH."""
-    parts = urlsplit(url)
-    return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
-
+from .support import fetch, sibling, start_margin, stop_margin
 
 DOCUMENT = """\
 # Plan
@@ -91,6 +39,11 @@ flowchart TD
 @final
 class ServeTests(unittest.TestCase):
     """margin serving docs/plan.md inside a jj working copy."""
+
+    repository: Path
+    process: subprocess.Popen[str]
+    url: str
+    token: str
 
     @override
     def setUp(self) -> None:
@@ -117,8 +70,11 @@ class ServeTests(unittest.TestCase):
         self.assertTrue(content_type.startswith("text/html"))
         page = body.decode()
         self.assertIn("<title>Plan</title>", page)
-        self.assertIn("<table>", page)
-        self.assertIn('<pre class="mermaid">flowchart TD\n  A --&gt; B\n</pre>', page)
+        self.assertIn('<table data-source-line="3">', page)
+        self.assertIn(
+            '<pre class="mermaid" data-source-line="11">flowchart TD\n  A --&gt; B\n</pre>',
+            page,
+        )
         self.assertIn('src="/-/mermaid.min.js"', page)
 
     def test_escapes_raw_html_in_the_document(self) -> None:

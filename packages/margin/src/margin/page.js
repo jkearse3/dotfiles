@@ -1,6 +1,27 @@
-// Draws each Mermaid fence. A fence that fails to parse keeps its source and
-// shows the parser's error above it, so one bad diagram never hides the page.
+// Draws the page's Mermaid diagrams, then shows the document's comments beside
+// it and lets the reader add, resolve, reopen, and delete them. The server
+// answers the document's URL with the query margin=comments (see server.py).
+// anchor.js, loaded before this script, finds each commented passage.
+
+const COMMENTS_URL = `${location.pathname}?margin=comments`;
+const QUOTE_PREVIEW_LENGTH = 160;
+
+const documentElement = document.querySelector(".margin-document");
+const sidebar = document.querySelector(".margin-comments");
+
+let comments = [];
+let draft = null;
+let errorMessage = null;
+
 (async () => {
+  await drawDiagrams();
+  document.addEventListener("mouseup", offerCommentOnSelection);
+  await loadComments();
+})();
+
+// A fence that fails to parse keeps its source and shows the parser's error
+// above it, so one bad diagram never hides the page.
+async function drawDiagrams() {
   if (typeof mermaid === "undefined") {
     return;
   }
@@ -55,4 +76,334 @@
       fence.before(message);
     }
   }
-})();
+}
+
+// --- Talking to the server ---------------------------------------------------
+
+async function loadComments() {
+  await request(fetch(COMMENTS_URL, { cache: "no-store" }));
+}
+
+async function changeComments(change) {
+  await request(
+    fetch(COMMENTS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(change),
+    }),
+  );
+}
+
+// Applies the server's answer: the comments as they now are, or an error.
+async function request(pending) {
+  try {
+    const response = await pending;
+    const answer = await response.json();
+    if (!response.ok) {
+      errorMessage = answer.error ?? `The server answered ${response.status}.`;
+    } else {
+      comments = answer.comments;
+      errorMessage = null;
+    }
+  } catch (error) {
+    errorMessage = `margin is not reachable; is it still running? (${error})`;
+  }
+  render();
+}
+
+// --- The document's text ------------------------------------------------------
+
+// The document's text nodes in order, outside diagrams and their errors, with
+// each node's offset in their concatenation. Quotes and offsets refer to this
+// text, so they do not depend on how the browser serializes a selection.
+function indexText() {
+  const nodes = [];
+  let text = "";
+  const walker = document.createTreeWalker(
+    documentElement,
+    NodeFilter.SHOW_TEXT,
+    {
+      acceptNode: (node) =>
+        node.parentElement.closest("pre.mermaid, .mermaid-error")
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT,
+    },
+  );
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    nodes.push({ node, start: text.length });
+    text += node.data;
+  }
+  return { nodes, text };
+}
+
+// The offset in the indexed text of the DOM point (container, offset).
+function textOffset(index, container, offset) {
+  const point = document.createRange();
+  point.setStart(container, offset);
+  for (const entry of index.nodes) {
+    if (entry.node === container) {
+      return entry.start + offset;
+    }
+    if (point.comparePoint(entry.node, 0) >= 0) {
+      return entry.start;
+    }
+  }
+  return index.text.length;
+}
+
+function sourceLineAt(index, offset) {
+  const entry = index.nodes.findLast((candidate) => candidate.start <= offset);
+  const block = entry?.node.parentElement.closest("[data-source-line]");
+  return block ? Number(block.dataset.sourceLine) : null;
+}
+
+// --- Highlights ---------------------------------------------------------------
+
+function clearHighlights() {
+  for (const mark of documentElement.querySelectorAll(
+    "mark.margin-highlight",
+  )) {
+    mark.replaceWith(...mark.childNodes);
+  }
+  documentElement.normalize();
+}
+
+// Wraps the indexed text [start, end) in marks for comment ID. Whitespace
+// between blocks is left alone, so tables and lists keep a valid structure.
+function highlight(start, end, id) {
+  const index = indexText();
+  const marks = [];
+  for (const { node, start: nodeStart } of index.nodes) {
+    const nodeEnd = nodeStart + node.data.length;
+    if (nodeEnd <= start || nodeStart >= end) {
+      continue;
+    }
+    let segment = node;
+    if (start > nodeStart) {
+      segment = segment.splitText(start - nodeStart);
+    }
+    if (end < nodeEnd) {
+      segment.splitText(end - Math.max(start, nodeStart));
+    }
+    if (segment.data.trim() === "") {
+      continue;
+    }
+    const mark = document.createElement("mark");
+    mark.className = "margin-highlight";
+    mark.dataset.commentId = id;
+    segment.replaceWith(mark);
+    mark.append(segment);
+    marks.push(mark);
+  }
+  return marks;
+}
+
+// --- Selecting text to comment on ---------------------------------------------
+
+function offerCommentOnSelection(event) {
+  if (event.target.closest(".margin-comments, .margin-comment-button")) {
+    return;
+  }
+  document.querySelector(".margin-comment-button")?.remove();
+
+  const selection = window.getSelection();
+  if (selection.isCollapsed || selection.rangeCount === 0) {
+    return;
+  }
+  const range = selection.getRangeAt(0);
+  if (!documentElement.contains(range.commonAncestorContainer)) {
+    return;
+  }
+
+  const index = indexText();
+  const start = textOffset(index, range.startContainer, range.startOffset);
+  const end = textOffset(index, range.endContainer, range.endOffset);
+  const quote = index.text.slice(start, end);
+  if (quote.trim() === "") {
+    return;
+  }
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "margin-comment-button";
+  button.textContent = "Comment";
+  const box = range.getBoundingClientRect();
+  button.style.top = `${window.scrollY + box.bottom + 6}px`;
+  button.style.left = `${window.scrollX + box.left}px`;
+  button.addEventListener("click", () => {
+    button.remove();
+    draft = {
+      ...quoteWithContext(index.text, start, end),
+      line_hint: sourceLineAt(index, start),
+    };
+    render();
+    sidebar.querySelector("textarea")?.focus();
+  });
+  document.body.append(button);
+}
+
+// --- The sidebar --------------------------------------------------------------
+
+function render() {
+  clearHighlights();
+  const placed = new Map();
+  for (const comment of comments) {
+    if (comment.status !== "open") {
+      continue;
+    }
+    const index = indexText();
+    const found = locateQuote(index.text, comment, (offset) =>
+      sourceLineAt(index, offset),
+    );
+    if (found !== null) {
+      placed.set(comment.id, highlight(found.start, found.end, comment.id));
+    }
+  }
+  renderSidebar(placed);
+}
+
+function renderSidebar(placed) {
+  sidebar.replaceChildren();
+
+  const heading = element("h2", "margin-comments-heading", "Comments");
+  sidebar.append(heading);
+
+  if (errorMessage !== null) {
+    sidebar.append(element("p", "margin-error", errorMessage));
+  }
+  if (draft !== null) {
+    sidebar.append(draftForm());
+  }
+
+  const open = comments.filter((comment) => comment.status === "open");
+  const resolved = comments.filter((comment) => comment.status === "resolved");
+  const stale = open.filter((comment) => !placed.has(comment.id));
+  const anchored = open.filter((comment) => placed.has(comment.id));
+
+  if (comments.length === 0 && draft === null) {
+    sidebar.append(
+      element(
+        "p",
+        "margin-hint",
+        "Select text in the document to comment on it.",
+      ),
+    );
+  }
+  for (const comment of anchored) {
+    sidebar.append(commentCard(comment, placed.get(comment.id)));
+  }
+  if (stale.length > 0) {
+    sidebar.append(element("h3", "margin-section", "Passage no longer found"));
+    for (const comment of stale) {
+      sidebar.append(commentCard(comment, []));
+    }
+  }
+  if (resolved.length > 0) {
+    sidebar.append(element("h3", "margin-section", "Resolved"));
+    for (const comment of resolved) {
+      sidebar.append(commentCard(comment, []));
+    }
+  }
+}
+
+function draftForm() {
+  const form = element("form", "margin-card margin-draft");
+  form.append(element("blockquote", "margin-quote", preview(draft.quote)));
+  const body = element("textarea");
+  body.rows = 4;
+  body.placeholder = "Comment";
+  body.required = true;
+  form.append(body);
+
+  const actions = element("div", "margin-actions");
+  const save = element("button", null, "Save");
+  save.type = "submit";
+  const cancel = element("button", null, "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => {
+    draft = null;
+    render();
+  });
+  actions.append(save, cancel);
+  form.append(actions);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (body.value.trim() === "") {
+      return;
+    }
+    const comment = { ...draft, body: body.value };
+    await changeComments({ action: "add", comment });
+    if (errorMessage === null) {
+      draft = null;
+      window.getSelection().removeAllRanges();
+      render();
+    }
+  });
+  return form;
+}
+
+function commentCard(comment, marks) {
+  const card = element("article", `margin-card margin-${comment.status}`);
+  card.append(element("blockquote", "margin-quote", preview(comment.quote)));
+  card.append(element("p", "margin-body", comment.body));
+
+  const actions = element("div", "margin-actions");
+  const nextStatus = comment.status === "open" ? "resolved" : "open";
+  const toggle = element(
+    "button",
+    null,
+    comment.status === "open" ? "Resolve" : "Reopen",
+  );
+  toggle.type = "button";
+  toggle.addEventListener("click", () =>
+    changeComments({
+      action: "set-status",
+      id: comment.id,
+      status: nextStatus,
+    }),
+  );
+  const remove = element("button", null, "Delete");
+  remove.type = "button";
+  remove.addEventListener("click", () => {
+    if (confirm("Delete this comment?")) {
+      changeComments({ action: "delete", id: comment.id });
+    }
+  });
+  actions.append(toggle, remove);
+  card.append(actions);
+
+  if (marks.length > 0) {
+    card.classList.add("margin-anchored");
+    card.addEventListener("click", (event) => {
+      if (event.target.closest("button")) {
+        return;
+      }
+      marks[0].scrollIntoView({ behavior: "smooth", block: "center" });
+      for (const mark of marks) {
+        mark.classList.remove("margin-flash");
+        void mark.offsetWidth;
+        mark.classList.add("margin-flash");
+      }
+    });
+  }
+  return card;
+}
+
+function preview(quote) {
+  const collapsed = quote.replace(/\s+/g, " ").trim();
+  return collapsed.length > QUOTE_PREVIEW_LENGTH
+    ? `${collapsed.slice(0, QUOTE_PREVIEW_LENGTH)}…`
+    : collapsed;
+}
+
+function element(tag, className, text) {
+  const created = document.createElement(tag);
+  if (className) {
+    created.className = className;
+  }
+  if (text !== undefined) {
+    created.textContent = text;
+  }
+  return created;
+}

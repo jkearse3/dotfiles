@@ -83,6 +83,13 @@ body {
   font-weight: 700;
 }
 
+/* The document on the left; the comments in a ruled panel on the right. */
+.margin-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sidebar);
+  min-height: calc(100vh - var(--header-height));
+}
+
 .margin-document {
   box-sizing: border-box;
   width: 100%;
@@ -91,6 +98,16 @@ body {
   margin-inline: auto;
   padding: 2lh 4ch 4lh;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 120ch) {
+  .margin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .margin-document {
+    padding-inline: 2ch;
+  }
 }
 
 /* --- The document -------------------------------------------------------- */
@@ -326,7 +343,8 @@ body {
   white-space: pre-wrap;
 }
 
-.mermaid-error::before {
+.mermaid-error::before,
+.margin-error::before {
   content: "ERROR";
   display: block;
   width: fit-content;
@@ -391,4 +409,181 @@ body {
   margin: 3lh 0 1lh;
   border: 0;
   border-top: 1px solid var(--color-rule);
+}
+
+/* A commented passage. */
+mark.margin-highlight {
+  background: var(--color-highlight);
+  color: var(--color-accent);
+  text-decoration: underline 1px var(--color-accent);
+  text-underline-offset: 3px;
+}
+
+mark.margin-flash {
+  animation: margin-flash 1.2s steps(6) both;
+}
+
+@keyframes margin-flash {
+  from {
+    background: var(--color-accent);
+    color: var(--color-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  mark.margin-flash {
+    animation: none;
+  }
+}
+
+/* --- Comments ------------------------------------------------------------ */
+
+.margin-comments {
+  position: sticky;
+  top: var(--header-height);
+  align-self: start;
+  box-sizing: border-box;
+  height: calc(100vh - var(--header-height));
+  padding: 2lh 2ch;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-rule);
+  background: var(--color-panel);
+}
+
+@media (max-width: 120ch) {
+  .margin-comments {
+    position: static;
+    height: auto;
+    border-top: 1px solid var(--color-rule);
+    border-left: 0;
+  }
+}
+
+.margin-comments-heading,
+.margin-section {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.margin-comments-heading {
+  margin-bottom: 1lh;
+  padding-bottom: calc(0.5lh - 1px);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.margin-section {
+  margin: 2lh 0 1lh;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.margin-card {
+  margin: 0 0 1lh;
+  padding: calc(0.5lh - 1px) 1ch;
+  border: 1px solid var(--color-rule);
+  background: var(--color-bg);
+}
+
+.margin-card.margin-anchored {
+  cursor: pointer;
+}
+
+.margin-card.margin-anchored:hover {
+  border-color: var(--color-accent);
+}
+
+.margin-card.margin-resolved {
+  color: var(--color-muted);
+}
+
+.margin-quote {
+  margin: 0 0 0.5lh;
+  padding-left: 2ch;
+  text-indent: -2ch;
+  color: var(--color-muted);
+}
+
+.margin-quote::before {
+  content: "> ";
+}
+
+.margin-body {
+  margin: 0 0 0.5lh;
+  white-space: pre-wrap;
+}
+
+.margin-draft textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 0.5lh;
+  padding: 0 1ch;
+  border: 1px solid var(--color-rule);
+  border-radius: 0;
+  background: var(--color-panel);
+  color: var(--color-fg);
+  font: inherit;
+  resize: vertical;
+}
+
+.margin-draft textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.margin-actions {
+  display: flex;
+  gap: 1ch;
+}
+
+/* Buttons read as bracketed labels and light up on hover. */
+.margin-actions button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.margin-actions button::before {
+  content: "[";
+}
+
+.margin-actions button::after {
+  content: "]";
+}
+
+.margin-actions button:hover {
+  color: var(--color-accent);
+}
+
+/* The Comment button floats under a selection, inverted so it stands out. */
+.margin-comment-button {
+  position: absolute;
+  z-index: 3;
+  padding: 0 1ch;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font: inherit;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.margin-error {
+  margin: 0 0 1lh;
+  padding: calc(0.5lh - 1px) 1ch;
+  border: 1px solid var(--color-accent);
+}
+
+.margin-hint {
+  margin: 0;
+  color: var(--color-muted);
 }

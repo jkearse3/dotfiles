@@ -42,7 +42,7 @@
             ;
         };
         margin = pkgs.callPackage ../packages/margin/package.nix {
-          inherit argparse-completions;
+          inherit agent-store argparse-completions;
         };
         nix-jj-snapshot = pkgs.callPackage ../packages/nix-jj-snapshot/package.nix { };
         pi-extension-deps = pkgs.callPackage ../packages/pi-extension-deps/package.nix {

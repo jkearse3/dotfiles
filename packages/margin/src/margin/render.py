@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 
 # Served by the server at this fixed path; the page loads it before page.js.
 MERMAID_SCRIPT_PATH = "/-/mermaid.min.js"
+# The attribute on each top-level block naming the source line it starts on.
+SOURCE_LINE_ATTRIBUTE = "data-source-line"
 
 
 def render_page(markdown_text: str, *, label: str) -> str:
@@ -33,6 +35,7 @@ def render_page(markdown_text: str, *, label: str) -> str:
     """
     parser = _markdown_parser()
     tokens = parser.parse(markdown_text)
+    _mark_source_lines(tokens)
     body = parser.renderer.render(tokens, parser.options, {})
     heading = _first_heading(tokens)
     title = label if heading is None else heading
@@ -41,6 +44,7 @@ def render_page(markdown_text: str, *, label: str) -> str:
         title=html.escape(title),
         label=html.escape(label),
         style=_asset_text("page.css"),
+        anchor_script=_asset_text("anchor.js"),
         script=_asset_text("page.js"),
         mermaid_script=MERMAID_SCRIPT_PATH,
         body=body,
@@ -71,8 +75,24 @@ def _render_fence(
     token = tokens[idx]
     info_words = token.info.split()
     if len(info_words) > 0 and info_words[0] == "mermaid":
-        return f'<pre class="mermaid">{html.escape(token.content)}</pre>\n'
+        # Only top-level fences carry a source line; nested ones have none.
+        line = token.attrGet(SOURCE_LINE_ATTRIBUTE)
+        line_attribute = (
+            ""
+            if line is None
+            else f' {SOURCE_LINE_ATTRIBUTE}="{html.escape(str(line))}"'
+        )
+        content = html.escape(token.content)
+        return f'<pre class="mermaid"{line_attribute}>{content}</pre>\n'
     return renderer.fence(tokens, idx, options, env)
+
+
+def _mark_source_lines(tokens: Sequence[Token]) -> None:
+    # Each top-level block records the 1-based source line it starts on, so a
+    # comment can note roughly where its passage was.
+    for token in tokens:
+        if token.level == 0 and token.nesting != -1 and token.map is not None:
+            token.attrSet(SOURCE_LINE_ATTRIBUTE, str(token.map[0] + 1))
 
 
 def _first_heading(tokens: Sequence[Token]) -> str | None:
@@ -98,10 +118,16 @@ _PAGE_TEMPLATE = """<!doctype html>
 </head>
 <body>
 <header class="margin-header">{label}</header>
+<div class="margin-layout">
 <main class="margin-document">
 {body}
 </main>
+<aside class="margin-comments" aria-label="Comments"></aside>
+</div>
 <script src="{mermaid_script}"></script>
+<script>
+{anchor_script}
+</script>
 <script>
 {script}
 </script>
