@@ -1,5 +1,6 @@
 // Draws the page's Mermaid diagrams, then shows the document's comments beside
-// it and lets the reader add, resolve, reopen, and delete them. The server
+// it and lets the reader add, resolve, reopen, and delete them. Clicking an
+// image opens it in a full-window viewer. The server
 // answers the document's URL with the query margin=comments (see server.py).
 // anchor.js, loaded before this script, finds each commented passage.
 
@@ -16,6 +17,7 @@ let errorMessage = null;
 
 (async () => {
   await drawDiagrams();
+  documentElement.addEventListener("click", viewClickedImage);
   document.addEventListener("mouseup", offerCommentOnSelection);
   await loadComments();
 })();
@@ -241,6 +243,89 @@ function offerCommentOnSelection(event) {
     sidebar.querySelector("textarea")?.focus();
   });
   document.body.append(button);
+}
+
+// --- The image viewer --------------------------------------------------------
+
+// Opens an image that is not already a link in a modal viewer: fitted to the
+// window first, then at its full size, centered on the clicked point, with
+// each click on it. Escape, the close button, or a click beside the image
+// closes the viewer.
+function viewClickedImage(event) {
+  const image = event.target.closest("img");
+  if (image === null || image.closest("a") !== null) {
+    return;
+  }
+
+  const viewer = element("dialog", "margin-viewer");
+  viewer.setAttribute("aria-label", image.alt || "Image");
+  const bar = element("div", "margin-viewer-bar");
+  const caption = element("span", "margin-viewer-caption", image.alt);
+  const sizeToggle = element("button", "margin-viewer-size", "Full size");
+  sizeToggle.type = "button";
+  const original = element("a", "margin-viewer-original", "Open original");
+  original.href = image.currentSrc || image.src;
+  original.target = "_blank";
+  original.rel = "noopener";
+  const close = element("button", "margin-viewer-close", "Close");
+  close.type = "button";
+  bar.append(caption, sizeToggle, original, close);
+
+  const stage = element("div", "margin-viewer-stage");
+  const picture = element("img");
+  picture.src = image.currentSrc || image.src;
+  picture.alt = image.alt;
+  stage.append(picture);
+  viewer.append(bar, stage);
+
+  const setFullSize = (fullSize, focus) => {
+    stage.classList.toggle("margin-viewer-full", fullSize);
+    sizeToggle.textContent = fullSize ? "Fit" : "Full size";
+    if (fullSize && focus !== undefined) {
+      stage.scrollLeft = focus.x * picture.naturalWidth - stage.clientWidth / 2;
+      stage.scrollTop =
+        focus.y * picture.naturalHeight - stage.clientHeight / 2;
+    }
+  };
+  picture.addEventListener("click", (click) => {
+    if (stage.classList.contains("margin-viewer-full")) {
+      setFullSize(false);
+      return;
+    }
+    // Fitted, the drawn image is letterboxed inside the element's box.
+    const bounds = picture.getBoundingClientRect();
+    const scale = Math.min(
+      bounds.width / picture.naturalWidth,
+      bounds.height / picture.naturalHeight,
+    );
+    const drawnWidth = picture.naturalWidth * scale;
+    const drawnHeight = picture.naturalHeight * scale;
+    const left = bounds.left + (bounds.width - drawnWidth) / 2;
+    const top = bounds.top + (bounds.height - drawnHeight) / 2;
+    const x = (click.clientX - left) / drawnWidth;
+    const y = (click.clientY - top) / drawnHeight;
+    if (x < 0 || x > 1 || y < 0 || y > 1) {
+      viewer.close();
+      return;
+    }
+    setFullSize(true, { x, y });
+  });
+  sizeToggle.addEventListener("click", () =>
+    setFullSize(!stage.classList.contains("margin-viewer-full"), {
+      x: 0.5,
+      y: 0.5,
+    }),
+  );
+  close.addEventListener("click", () => viewer.close());
+  stage.addEventListener("click", (click) => {
+    if (click.target === stage) {
+      viewer.close();
+    }
+  });
+  viewer.addEventListener("close", () => viewer.remove());
+
+  document.body.append(viewer);
+  viewer.showModal();
 }
 
 // --- The sidebar --------------------------------------------------------------

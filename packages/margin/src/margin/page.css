@@ -331,6 +331,14 @@ body {
   border: 1px solid var(--color-rule);
 }
 
+.margin-document img:not(a img) {
+  cursor: zoom-in;
+}
+
+.margin-document img:not(a img):hover {
+  border-color: var(--color-accent);
+}
+
 .margin-document a:has(img):hover img {
   border-color: var(--color-accent);
 }
@@ -434,6 +442,74 @@ mark.margin-flash {
   mark.margin-flash {
     animation: none;
   }
+}
+
+/* --- Image viewer --------------------------------------------------------- */
+
+/* A full-window dialog: the bar on top, the image fitted or at full size below. */
+.margin-viewer {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.margin-viewer[open] {
+  display: grid;
+  /* Zero minimums keep the image's natural size from widening the grid. */
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.margin-viewer::backdrop {
+  background: var(--color-bg);
+}
+
+.margin-viewer-bar {
+  display: flex;
+  gap: 2ch;
+  align-items: baseline;
+  padding: 0.5lh 2ch;
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-panel);
+  white-space: nowrap;
+}
+
+.margin-viewer-caption {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.margin-viewer-stage {
+  display: flex;
+  overflow: auto;
+  padding: 2lh 2ch;
+}
+
+/* Fitted, the image fills the stage and object-fit scales it inside. */
+.margin-viewer-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+
+/* At full size, auto margins center a smaller image without clipping a larger one. */
+.margin-viewer-full img {
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  margin: auto;
+  border: 1px solid var(--color-rule);
+  cursor: zoom-out;
 }
 
 /* --- Comments ------------------------------------------------------------ */
@@ -543,8 +619,10 @@ mark.margin-flash {
 
 /* Buttons read as bracketed labels and light up on hover. */
 .margin-actions button,
-.margin-copy {
+.margin-copy,
+.margin-viewer-bar :is(button, a) {
   padding: 0;
+  text-decoration: none;
   border: 0;
   border-radius: 0;
   background: none;
@@ -555,17 +633,20 @@ mark.margin-flash {
 }
 
 .margin-actions button::before,
-.margin-copy::before {
+.margin-copy::before,
+.margin-viewer-bar :is(button, a)::before {
   content: "[";
 }
 
 .margin-actions button::after,
-.margin-copy::after {
+.margin-copy::after,
+.margin-viewer-bar :is(button, a)::after {
   content: "]";
 }
 
 .margin-actions button:hover,
-.margin-copy:hover {
+.margin-copy:hover,
+.margin-viewer-bar :is(button, a):hover {
   color: var(--color-accent);
 }
 
