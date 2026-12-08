@@ -54,6 +54,7 @@ in
       packages = [
         dotfilesPackages.agent-interactive-denied
         dotfilesPackages.agent-store
+        dotfilesPackages.margin
         dotfilesPackages.scratch-sweep
         dotfilesPackages.token-count
       ];
