@@ -1,4 +1,4 @@
-"""The margin command: open a local Markdown file as a rendered page."""
+"""The margin command: review local Markdown files as rendered pages."""
 
 from __future__ import annotations
 
@@ -9,9 +9,10 @@ import sys
 import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
-from margin.comments import CommentStore
+from margin.comments import CommentError, CommentStore
+from margin.prompt import compose_prompt
 from margin.repository import repository_root
 from margin.server import serve
 
@@ -24,6 +25,7 @@ _REX_OPEN_TIMEOUT_SECONDS = 30
 
 @dataclass(frozen=True)
 class Args:
+    command: Literal["open", "prompt"]
     document: Path
 
 
@@ -54,6 +56,23 @@ def create_parser() -> argparse.ArgumentParser:
         type=Path,
         help="file to open, usually Markdown",
     )
+
+    prompt_command = commands.add_parser(
+        "prompt",
+        help="print a file's open comments as one message for an agent",
+        description=(
+            "Print the open comments on a Markdown file as one Markdown "
+            "message: the file's path, then each comment with its line and "
+            "the passage it quotes. Prints nothing to stdout when no comment "
+            "is open."
+        ),
+    )
+    _ = prompt_command.add_argument(
+        "document",
+        metavar="FILE",
+        type=Path,
+        help="Markdown file whose comments to print",
+    )
     return parser
 
 
@@ -66,7 +85,8 @@ def completion_parser() -> argparse.ArgumentParser:
     from argparse_completions import Files, argument, complete_with
 
     parser = create_parser()
-    complete_with(argument(parser, "open", "document"), Files())
+    for command in ("open", "prompt"):
+        complete_with(argument(parser, command, "document"), Files())
     return parser
 
 
@@ -74,29 +94,55 @@ def main() -> int:
     """Run the margin subcommand named on the command line."""
     parser = create_parser()
     namespace = parser.parse_args()
-    args = Args(document=cast(Path, namespace.document))
+    args = Args(
+        command=cast(Literal["open", "prompt"], namespace.command),
+        document=cast(Path, namespace.document),
+    )
 
     if not args.document.is_file():
         parser.error(f"{args.document} is not a file")
 
+    match args.command:
+        case "open":
+            return _open(args.document)
+        case "prompt":
+            return _prompt(args.document)
+
+
+def _open(document: Path) -> int:
     mermaid_script = os.environ.get(_MERMAID_SCRIPT_ENV)
     if mermaid_script is None or mermaid_script == "":
         print(f"margin: {_MERMAID_SCRIPT_ENV} is not set", file=sys.stderr)
         return 1
 
     # The enclosing repository, so links to files elsewhere in it work.
-    repository = repository_root(args.document)
-    root = args.document.resolve().parent if repository is None else repository
+    repository = repository_root(document)
+    root = document.resolve().parent if repository is None else repository
     try:
         serve(
             root,
-            args.document,
+            document,
             mermaid_script=Path(mermaid_script),
-            comments=CommentStore(args.document),
+            comments=CommentStore(document),
             on_ready=_announce_and_open,
         )
     except KeyboardInterrupt:
         pass
+    return 0
+
+
+def _prompt(document: Path) -> int:
+    try:
+        comments = CommentStore(document).comments(document)
+    except CommentError as error:
+        print(f"margin: {error}", file=sys.stderr)
+        return 1
+
+    message = compose_prompt(document, comments)
+    if message == "":
+        print(f"margin: no open comments on {document}", file=sys.stderr)
+        return 0
+    _ = sys.stdout.write(message)
     return 0
 
 

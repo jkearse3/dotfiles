@@ -459,18 +459,21 @@ mark.margin-flash {
   }
 }
 
+.margin-comments-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1lh;
+  padding-bottom: calc(0.5lh - 1px);
+  border-bottom: 1px solid var(--color-rule);
+}
+
 .margin-comments-heading,
 .margin-section {
   margin: 0;
   font-size: inherit;
   font-weight: 700;
   text-transform: uppercase;
-}
-
-.margin-comments-heading {
-  margin-bottom: 1lh;
-  padding-bottom: calc(0.5lh - 1px);
-  border-bottom: 1px solid var(--color-rule);
 }
 
 .margin-section {
@@ -539,7 +542,8 @@ mark.margin-flash {
 }
 
 /* Buttons read as bracketed labels and light up on hover. */
-.margin-actions button {
+.margin-actions button,
+.margin-copy {
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -550,15 +554,18 @@ mark.margin-flash {
   cursor: pointer;
 }
 
-.margin-actions button::before {
+.margin-actions button::before,
+.margin-copy::before {
   content: "[";
 }
 
-.margin-actions button::after {
+.margin-actions button::after,
+.margin-copy::after {
   content: "]";
 }
 
-.margin-actions button:hover {
+.margin-actions button:hover,
+.margin-copy:hover {
   color: var(--color-accent);
 }
 

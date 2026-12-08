@@ -36,10 +36,14 @@ class CompletionTests(unittest.TestCase):
             _ = (Path(folder) / "spec.md").write_text("")
             for shell in SHELLS:
                 with self.subTest(shell=shell):
-                    self.assertIn("open", candidates(shell, "margin ", Path(folder)))
-                    self.assertIn(
-                        "spec.md", candidates(shell, "margin open ", Path(folder))
+                    self.assertLessEqual(
+                        {"open", "prompt"}, candidates(shell, "margin ", Path(folder))
                     )
+                    for command in ("open", "prompt"):
+                        self.assertIn(
+                            "spec.md",
+                            candidates(shell, f"margin {command} ", Path(folder)),
+                        )
 
 
 if __name__ == "__main__":

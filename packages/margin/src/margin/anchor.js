@@ -1,6 +1,8 @@
 // Finding a commented passage again after its document changed. The page
 // (page.js) uses these on the text of its rendered document; nothing here
-// touches the DOM, so tests/anchor.test.mjs runs it under Node.
+// touches the DOM, so tests/anchor.test.mjs runs it under Node. prompt.py's
+// _quote_line applies locateQuote's rule to the Markdown source; change both
+// together.
 
 // Characters kept on each side of a quote to tell repeated passages apart.
 const CONTEXT_LENGTH = 32;

@@ -4,6 +4,7 @@
 // anchor.js, loaded before this script, finds each commented passage.
 
 const COMMENTS_URL = `${location.pathname}?margin=comments`;
+const PROMPT_URL = `${location.pathname}?margin=prompt`;
 const QUOTE_PREVIEW_LENGTH = 160;
 
 const documentElement = document.querySelector(".margin-document");
@@ -265,8 +266,16 @@ function render() {
 function renderSidebar(placed) {
   sidebar.replaceChildren();
 
-  const heading = element("h2", "margin-comments-heading", "Comments");
-  sidebar.append(heading);
+  const header = element("div", "margin-comments-header");
+  header.append(element("h2", "margin-comments-heading", "Comments"));
+  if (comments.some((comment) => comment.status === "open")) {
+    const copy = element("button", "margin-copy", "Copy message");
+    copy.type = "button";
+    copy.title = "Copy the open comments as one message for your agent";
+    copy.addEventListener("click", () => copyMessage(copy));
+    header.append(copy);
+  }
+  sidebar.append(header);
 
   if (errorMessage !== null) {
     sidebar.append(element("p", "margin-error", errorMessage));
@@ -303,6 +312,35 @@ function renderSidebar(placed) {
     for (const comment of resolved) {
       sidebar.append(commentCard(comment, []));
     }
+  }
+}
+
+// Copies the message `margin prompt` prints. The clipboard write starts
+// inside the click and receives the text when it arrives, since some browsers
+// refuse a write that starts after an await.
+async function copyMessage(button) {
+  const message = fetch(PROMPT_URL, { cache: "no-store" }).then(
+    async (response) => {
+      if (!response.ok) {
+        const answer = await response.json();
+        throw new Error(
+          answer.error ?? `The server answered ${response.status}.`,
+        );
+      }
+      return new Blob([await response.text()], { type: "text/plain" });
+    },
+  );
+  try {
+    await navigator.clipboard.write([
+      new ClipboardItem({ "text/plain": message }),
+    ]);
+    button.textContent = "Copied";
+    setTimeout(() => {
+      button.textContent = "Copy message";
+    }, 1500);
+  } catch (error) {
+    errorMessage = `Could not copy the message: ${error?.message ?? error}`;
+    render();
   }
 }
 

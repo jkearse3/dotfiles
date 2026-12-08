@@ -19,6 +19,7 @@ from margin.comments import (
     parse_comment_draft,
     parse_comment_status,
 )
+from margin.prompt import compose_prompt
 from margin.render import MERMAID_SCRIPT_PATH, render_page
 
 if TYPE_CHECKING:
@@ -31,6 +32,8 @@ _URL_HOST = "localhost"
 
 # A Markdown URL with this query reads or changes the document's comments.
 _COMMENTS_QUERY = "margin=comments"
+# A Markdown URL with this query answers with `margin prompt`'s message.
+_PROMPT_QUERY = "margin=prompt"
 # Far above any comment a person types; bounds what one request can make the
 # server read.
 _MAX_REQUEST_BYTES = 1_000_000
@@ -60,7 +63,8 @@ def serve(
     ``{"action": "set-status", "id": ..., "status": ...}``, or
     ``{"action": "delete", "id": ...}`` by making that change and answering
     with the comments as they then are. A request margin cannot carry out is
-    answered 400 with ``{"error": message}``.
+    answered 400 with ``{"error": message}``. The query ``margin=prompt``
+    answers GET with the message ``margin prompt`` prints, as plain text.
 
     Blocks until KeyboardInterrupt, which it lets propagate after closing the
     socket.
@@ -105,6 +109,10 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
 
         if url.query == _COMMENTS_QUERY and target.suffix == ".md":
             self._answer_comments(lambda: server.comments.comments(target))
+            return
+
+        if url.query == _PROMPT_QUERY and target.suffix == ".md":
+            self._answer_prompt(server.comments, target)
             return
 
         try:
@@ -171,6 +179,14 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"error": message}, HTTPStatus.INTERNAL_SERVER_ERROR)
             return
         self._send_json({"comments": [asdict(comment) for comment in comments]})
+
+    def _answer_prompt(self, store: CommentStore, document: Path) -> None:
+        try:
+            message = compose_prompt(document, store.comments(document))
+        except (CommentError, OSError) as error:
+            self._send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            return
+        self._send(message.encode(), "text/plain; charset=utf-8")
 
     def _send_json(self, content: object, status: HTTPStatus = HTTPStatus.OK) -> None:
         self._send(json.dumps(content).encode(), "application/json", status)
