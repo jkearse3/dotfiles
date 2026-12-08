@@ -3,12 +3,13 @@ name: pr-feedback
 description: >-
   Addresses review feedback on the user's own GitHub pull request: validates
   each outstanding comment against the code, fixes valid ones by squashing into
-  the PR revisions that own them, sets aside sound requests outside the PR as
-  follow-ups, drafts a reply per comment, and reports, then pushes, records the
-  follow-ups as the user chooses, and posts the replies only on the user's go.
-  Use when the user asks to address, handle, work through, or respond to PR
-  review comments. Not for reviewing a PR (use pr-review), PRs authored by
-  someone else, resolving threads, or approving or merging.
+  the PR revisions that own them once the user approves the plan, sets aside
+  sound requests outside the PR as follow-ups, drafts a reply per comment, and
+  reports, then pushes, records the follow-ups as the user chooses, and posts
+  the replies only on the user's go. Use when the user asks to address, handle,
+  work through, or respond to PR review comments. Not for reviewing a PR (use
+  pr-review), PRs authored by someone else, resolving threads, or approving or
+  merging.
 ---
 
 # PR Feedback
@@ -123,18 +124,12 @@ When this session cannot start fresh agents, validate, fix, and verify in this
 session under the same rules, and say so in the report. Give a return without
 evidence to one fresh validator; treat an item still unresolved as `decision`.
 
-Before fixing, ask the user in one question about every `decision` item, with
-its options, and show every `decline` with its harm and evidence and every
-`follow-up`. The user can make any of them `fix`, or a `decline` a `follow-up`.
-A decision to change something makes it `fix`; one to keep the code makes it
-`decline` with the user's reason, which needs no harm. Items the user defers
-stay `decision` and get no draft.
+## Plan
 
-## Fix
-
-Place each `fix` item before fixing it, bounding revisions and placing inserted
-ones by `finalize-changes`' Sequencing section. Keep the existing PR revisions
-in their order; the squash default and these placements set the granularity:
+Decide where each `fix` item will land, without changing any revision yet,
+bounding revisions and placing inserted ones by `finalize-changes`' Sequencing
+section. Keep the existing PR revisions in their order; the squash default and
+these placements set the granularity:
 
 - **Squash**, the default: the fix lands in its owning revision, which keeps the
   history that merges into main clean. A fix that touches code several PR
@@ -158,8 +153,21 @@ in their order; the squash default and these placements set the granularity:
 
 Record why each inserted revision is cleaner than squashing.
 
-Then fix the `fix` items as one round of `diff-fix` fixes and checks its
-confirmed findings, with these differences:
+Then show the user one plan of every item but `none` and set-aside ones, each
+with its verdict and evidence, `decision` items with their options, and each
+`fix` with its correction, owning revision, and placement, marking inserted
+revisions. Build nothing until the user replies. A go approves the plan as
+shown. The user can change any item's verdict, such as making a `decline` or
+`follow-up` a `fix` or a `fix` a `follow-up`; place each item that becomes
+`fix`. A decision to change something makes it `fix`; one to keep the code makes
+it `decline` with the user's reason, which needs no harm. Items the user defers
+stay `decision` and get no draft. When no item is left for the plan, skip it.
+
+## Fix
+
+Insert the revisions the approved plan places, then fix the `fix` items as one
+round of `diff-fix` fixes and checks its confirmed findings, with these
+differences:
 
 - A prerequisite or new-revision change is made in the inserted revision itself
   and described as `finalize-changes` describes. When it lands after the head,
@@ -170,7 +178,7 @@ confirmed findings, with these differences:
   harm as `decline` requires, and `follow-up` when it shows the change is a
   follow-up as Validate defines it. Otherwise, or when the user decided the
   item, it goes back to the user. A `needs-decision` return, and an item
-  `diff-fix` would set aside or decide itself, go to the user as under Validate.
+  `diff-fix` would set aside or decide itself, go to the user as under Plan.
 - Where `diff-fix` would stop the run after its fixer, or a `fixed` item's diff
   does not fix it, stop fixing and ask the user before Verify, listing the
   round's operations as `diff-fix` does and offering to revert them or keep the
@@ -223,7 +231,8 @@ Lead with the PR number, title, recorded head, and new head commit. Then:
 
 - **Feedback:** each item, cited by URL or by reviewer and `submittedAt`, with
   its verdict, the evidence, the change made and where (change ID and new commit
-  ID), and its draft reply in full.
+  ID), what differs from the plan when the change or its placement does, and its
+  draft reply in full.
 - **Revisions:** each PR revision rewritten or inserted, in order, with its
   change ID, old and new commit IDs, and its full description when it changed,
   and for each inserted revision its kind, its item, and why it was not
