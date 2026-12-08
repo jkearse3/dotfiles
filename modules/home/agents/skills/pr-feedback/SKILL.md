@@ -3,11 +3,12 @@ name: pr-feedback
 description: >-
   Addresses review feedback on the user's own GitHub pull request: validates
   each outstanding comment against the code, fixes valid ones by squashing into
-  the PR revisions that own them, drafts a reply per comment, and reports, then
-  pushes and posts the replies only on the user's go. Use when the user asks to
-  address, handle, work through, or respond to PR review comments. Not for
-  reviewing a PR (use pr-review), PRs authored by someone else, resolving
-  threads, or approving or merging.
+  the PR revisions that own them, sets aside sound requests outside the PR as
+  follow-ups, drafts a reply per comment, and reports, then pushes, records the
+  follow-ups as the user chooses, and posts the replies only on the user's go.
+  Use when the user asks to address, handle, work through, or respond to PR
+  review comments. Not for reviewing a PR (use pr-review), PRs authored by
+  someone else, resolving threads, or approving or merging.
 ---
 
 # PR Feedback
@@ -15,9 +16,10 @@ description: >-
 Work through the outstanding review feedback on a pull request the user
 authored: decide what each comment needs, fix what is valid in the PR's own
 revisions, and draft the replies. Everything stays local until the user says go;
-then push the rewritten branch and post the replies the user kept. Never resolve
-threads, approve, request changes, edit or delete comments, merge, or change
-tickets.
+then push the rewritten branch, record the follow-ups, and post the replies the
+user kept. Never resolve threads, approve, request changes, edit or delete
+comments, merge, or change tickets beyond recording follow-ups as Publish
+describes.
 
 ## Target
 
@@ -102,9 +104,16 @@ head, on its own evidence, and returns one verdict with decisive evidence:
   owning revision: the earliest PR revision whose diff introduces what the
   comment targets or whose concern the request belongs to.
 - `addressed`: the head already does what the comment asks. Cite where.
-- `decline`: the requested change would leave the repository worse. Cite the
-  evidence. Being a nit, a readability nudge, or hardening for a path the code
-  does not reach today, or "not needed today", is never that evidence.
+- `follow-up`: the requested change meets the `fix` bar, but targets code that
+  predates the PR and a concern outside the PR's, as its tickets, criteria, and
+  body state it. Code a PR revision introduced is never `follow-up`. Include a
+  self-contained title and body for recording it.
+- `decline`: the requested change would cause a concrete harm: it breaks
+  behavior, a test, a check, or an interface others use; contradicts a
+  criterion, a ticket, or the user's notes; or adds a defect or a measurable
+  cost. Name the harm and cite its evidence. Being a nit, a readability nudge,
+  hardening for a path the code does not reach today, "not needed today", "out
+  of scope", or "not worth it" is never that evidence.
 - `answer`: a question that needs a reply, not a change. Give the answer.
 - `decision`: a design, scope, or tradeoff choice that belongs to the user.
   State the options and their consequences.
@@ -114,10 +123,12 @@ When this session cannot start fresh agents, validate, fix, and verify in this
 session under the same rules, and say so in the report. Give a return without
 evidence to one fresh validator; treat an item still unresolved as `decision`.
 
-Before fixing, ask the user about every `decision` item, with its options. A
-decision to change something makes it `fix`; one to keep the code makes it
-`decline` with the user's reason. Items the user defers stay `decision` and get
-no draft.
+Before fixing, ask the user in one question about every `decision` item, with
+its options, and show every `decline` with its harm and evidence and every
+`follow-up`. The user can make any of them `fix`, or a `decline` a `follow-up`.
+A decision to change something makes it `fix`; one to keep the code makes it
+`decline` with the user's reason, which needs no harm. Items the user defers
+stay `decision` and get no draft.
 
 ## Fix
 
@@ -155,19 +166,20 @@ confirmed findings, with these differences:
   move the head bookmark to it.
 - Keep every touched description accurate to its revision's resulting behavior:
   express what the revision now does, never that it changed after review.
-- A fixer's `rejected` return with evidence makes the item `decline`, unless the
-  user decided the item, in which case it goes back to the user. A
-  `needs-decision` return, and an item `diff-fix` would set aside or decide
-  itself, go to the user as under Validate.
+- A fixer's `rejected` return makes the item `decline` when its evidence names a
+  harm as `decline` requires, and `follow-up` when it shows the change is a
+  follow-up as Validate defines it. Otherwise, or when the user decided the
+  item, it goes back to the user. A `needs-decision` return, and an item
+  `diff-fix` would set aside or decide itself, go to the user as under Validate.
 - Where `diff-fix` would stop the run after its fixer, or a `fixed` item's diff
   does not fix it, stop fixing and ask the user before Verify, listing the
   round's operations as `diff-fix` does and offering to revert them or keep the
   fixes. An item the user leaves unfixed becomes `unresolved`, gets no draft,
   and is listed under Open.
 - An inserted prerequisite's diff must preserve behavior and change nothing
-  beyond its concern. When the rest of its item ends `decline`, `unresolved`, or
-  with the user, and no landed fix depends on the prerequisite, such as after a
-  revert or when the item never got a fix, abandon it with
+  beyond its concern. When the rest of its item ends `decline`, `follow-up`,
+  `unresolved`, or with the user, and no landed fix depends on the prerequisite,
+  such as after a revert or when the item never got a fix, abandon it with
   `jj abandon <change ID>`, then resolve any conflicts this leaves in its
   descendants as one round of `diff-fix` fixes and checks findings, with those
   conflicts as the findings.
@@ -180,10 +192,12 @@ After all fixes, run `jj new <head>`.
 When any fix landed, follow `diff-review` per revision as a follow-up with the
 recorded head as its baseline, as a session that must stay independent of the
 PR, with each `fix` item resolved and nothing changed that the items do not
-require as criteria, and the `decline` items as declined candidates with the
-validator's evidence. Return each unsatisfied criterion and finding to Fix with
-its evidence. After two failed verify rounds on the same item or finding, ask
-the user. Rewritten descendants outside the PR count as PR revisions here.
+require as criteria, the `decline` items as declined candidates with their
+evidence or the user's reason, and the `follow-up` items as known issues the
+target neither introduces nor worsens. Return each unsatisfied criterion and
+finding to Fix with its evidence. After two failed verify rounds on the same
+item or finding, ask the user. Rewritten descendants outside the PR count as PR
+revisions here.
 
 ## Drafts
 
@@ -194,7 +208,10 @@ acknowledgment filler.
 - `fix`: what now behaves differently, and the commit that carries it, by short
   commit ID of the new head's revision.
 - `addressed`: where the head already does it.
-- `decline`: why not, with the evidence, open to the reviewer's counterpoint.
+- `follow-up`: agreement, why it belongs outside this PR, and a placeholder for
+  the link to its record.
+- `decline`: why not, naming the harm and its evidence or the user's reason,
+  open to the reviewer's counterpoint.
 - `answer`: the answer.
 
 The cited commit IDs are the ones the push will send. If anything rewrites the
@@ -213,14 +230,17 @@ Lead with the PR number, title, recorded head, and new head commit. Then:
   squashed; then any rebased descendants outside the PR.
 - **Checks:** commands, revisions, and results, and checks skipped with the
   reason.
+- **Follow-ups:** each `follow-up` item's record title and body.
 - **Open:** deferred `decision` items, `unresolved` items, set-aside items
   awaiting the reviewer, and any ticket that could not be read.
 - **Push preview:** the output of
   `jj git push --remote <remote> --bookmark '"<headRefName>"' --dry-run`, noting
   that it rewrites the published branch and so force-updates it.
 
-End by asking for the go to push and post the replies, and invite edits or
-dropped drafts first. Stop there.
+End by asking for the go to push and post the replies, and how to record each
+follow-up: a GitHub issue in the PR's repository, the user's tracker, a local
+note, or reply only, accepting one answer for all. Invite edits or dropped
+drafts first. Stop there.
 
 ## Publish
 
@@ -231,9 +251,16 @@ does not count: the user has not yet seen the drafts or the preview.
 1. Fetch the head branch again. Stop if `"<headRefName>"@<remote>` moved from
    the recorded head: someone pushed meanwhile.
 2. Push with the previewed command without `--dry-run`, and confirm the remote
-   bookmark now points at the new head. Stop before posting any reply if the
-   push fails or the remote bookmark did not move.
-3. Post the replies the user kept, with their edits, verbatim. Write each reply
+   bookmark now points at the new head. Stop before recording or posting
+   anything if the push fails or the remote bookmark did not move.
+3. Record each follow-up the user kept as they chose, from its title and body,
+   writing any body file as step 4 writes reply files: a GitHub issue with
+   `gh issue create -R <owner>/<name> --title <title> --body-file <body file>`,
+   the user's tracker through its tools as `spec`'s Publishing section does, or
+   a local note through `notes`. Fill each issue or ticket URL into its reply,
+   and drop the placeholder for a note or reply only. A follow-up with no choice
+   gets no record and no reply, and one whose record fails gets no reply.
+4. Post the replies the user kept, with their edits, verbatim. Write each reply
    to its own file outside the repository, such as in the scratchpad or
    `$TMPDIR`, with a file-writing tool rather than a shell argument, so quoting
    cannot change it. Reply in a review thread with:
@@ -251,6 +278,8 @@ does not count: the user has not yet seen the drafts or the preview.
    `gh pr comment <number> -R <owner>/<name> --body-file <reply file>`, opening
    with `@<reviewer>` and a one-line quote of what it answers.
 
-Report each pushed bookmark and posted reply URL, and any reply that failed. A
-go to push only, or to reply only, does only that; on a go to reply only, hold
-the `fix` replies, since their commits are not on the remote yet.
+Report each pushed bookmark, follow-up record, and posted reply URL, any record
+or reply that failed, and any follow-up left unrecorded. A go to push only, or
+to reply only, does only that, and recording follow-ups goes with replying; on a
+go to reply only, hold the `fix` replies, since their commits are not on the
+remote yet.
