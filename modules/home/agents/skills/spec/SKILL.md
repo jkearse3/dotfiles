@@ -186,6 +186,11 @@ line to `implement` it or publish it. Handing a spec to `implement`, saying to
 build it, or a handover the Alignment rule counts as agreement accepts it with
 every listed choice. Do not take a next step unasked.
 
+Whenever you present a saved spec and `margin` is on `PATH`, add one line
+offering `margin open <path>` to read and comment on it in the browser. When the
+user says they commented there, read `margin prompt <path>` and treat each
+comment as their feedback on the passage it quotes.
+
 ## Publishing
 
 Only when the user asks to publish a spec or for a ticket, render it for
