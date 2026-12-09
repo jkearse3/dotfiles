@@ -2,22 +2,23 @@
 name: diff-fix
 description: >-
   Repeatedly reviews a finalized local jj revision, range, stack, or bookmark
-  with diff-review, fixes the findings through fresh subagents, and loops until
-  a review confirms no finding left to fix. Use when the user asks to fix,
-  converge, or review-and-fix a finalized diff target in a jj repository. Not
-  for working changes, Git-only checkouts, one-off bug fixes, read-only review,
-  remote-only targets, or publication.
+  with diff-review, fixes the findings, and loops until a review confirms no
+  finding left to fix. Use when the user asks to fix, converge, or
+  review-and-fix a finalized diff target in a jj repository. Not for working
+  changes, Git-only checkouts, one-off bug fixes, read-only review, remote-only
+  targets, or publication.
 ---
 
 # Diff Fix
 
 Review a finalized jj target, fix what the review confirms, and review again
-until a review confirms nothing left to fix. This session coordinates: it runs
-the loop, dispatches one fixer per round, checks each fix's diff, and decides
-what the user's decisions leave open. It never reviews the target or edits code;
-if the host cannot start fresh agents, stop and report.
+until a review confirms nothing left to fix. This session runs the loop, fixes
+each round's findings or hands them to a fresh fixer, checks each fix's diff,
+and decides what the user's decisions leave open. It never reviews the target,
+since the review must stay independent of whoever fixes; if the host cannot
+start a fresh reviewer, stop and report.
 
-Rounds share only the user's decisions, the decisions this session takes, and
+Reviews share only the user's decisions, the decisions this session takes, and
 every review's confirmed findings. This session passes findings on without
 matching them; each review judges which still hold or keep recurring. Never
 lower the finding bar, edit criteria except as the Decisions section amends
@@ -78,35 +79,35 @@ instead.
    Otherwise, after every fifth review, or as often as the request sets, ask the
    user whether to continue before fixing, giving each review's number of
    confirmed findings.
-3. **Fix** the findings left to fix through one fresh fixer for the whole
-   target. Record the current operation ID
-   (`jj op log -n1 --no-graph -T 'id.short()'`) and the commit ID of each
-   revision in `descendants(<target's first revision>)` and of that revision's
-   parents, then dispatch the fixer with the target's change IDs, those findings
-   with their owners, the criteria and context, and every decision. The fixer
-   follows `coding-style`, performs no delegation, and fixes each finding's root
-   cause on every path its owner holds, searching for those paths itself rather
-   than relying on the finding's path set and checking a correction's wording
-   against the code before using it; the next review raises paths that later
-   revisions hold. It visits owners earliest first: `jj new <owner>`, edit, then
-   `jj squash --into <owner>`. When a squash leaves a target revision
-   conflicted, it resolves the conflict the same way in that revision, keeping
-   the revision's intent. When a fix makes its owner's description inaccurate or
-   a finding concerns the description, it composes a replacement from the
-   description, the facts, and the fix's diff as `finalize-changes`' Runbook
-   step 3 does, formats it with `commit-message format`, validates that exact
-   value with `commit-message validate --require-body` and the options
+3. **Fix** the findings left to fix. The fixer is this session, or one fresh
+   agent for the whole target when the fixes would crowd this session's context,
+   such as many findings or owners, large fixes, or an already long session.
+   Record the current operation ID (`jj op log -n1 --no-graph -T 'id.short()'`)
+   and the commit ID of each revision in
+   `descendants(<target's first revision>)` and of that revision's parents
+   before fixing. A dispatched fixer gets the target's change IDs, those
+   findings with their owners, the criteria and context, and every decision. The
+   fixer follows `coding-style`, performs no delegation, and fixes each
+   finding's root cause on every path its owner holds, searching for those paths
+   itself rather than relying on the finding's path set and checking a
+   correction's wording against the code before using it; the next review raises
+   paths that later revisions hold. It visits owners earliest first:
+   `jj new <owner>`, edit, then `jj squash --into <owner>`. When a squash leaves
+   a target revision conflicted, it resolves the conflict the same way in that
+   revision, keeping the revision's intent. When a fix makes its owner's
+   description inaccurate or a finding concerns the description, it composes a
+   replacement from the description, the facts, and the fix's diff as
+   `finalize-changes`' Runbook step 3 does, formats it with
+   `commit-message format`, validates that exact value with
+   `commit-message validate --require-body` and the options
    `references/revision-descriptions.md` sets, and sets it with
    `jj describe <owner> --message "$desc"`. It runs no other VCS mutation, such
    as a reorder, split, or push, touches no revision outside the target, and
-   ends with `jj new <tip>`. Before returning, it reviews its fixes for defects
-   they add as the Trace section of `diff-review`'s `references/reviewer.md`
-   does, judged by `references/findings.md`, and fixes what it finds. Per
-   finding it returns `fixed` with the revision it changed and each check it ran
-   and the result, only once those checks pass at the owner, `rejected` with
-   evidence, or `needs-decision` with the question, and it names any conflict it
-   could not resolve. Decide each `needs-decision` and `rejected` return for
-   later rounds.
+   ends with `jj new <tip>`; the next review checks its fixes. Per finding it
+   returns `fixed` with the revision it changed and each check it ran and the
+   result, only once those checks pass at the owner, `rejected` with evidence,
+   or `needs-decision` with the question, and it names any conflict it could not
+   resolve. Decide each `needs-decision` and `rejected` return for later rounds.
 
 4. **Check** what the fixer changed against the recorded commits. No revision
    but `@` may have joined or left `descendants(<target's first revision>)`,
