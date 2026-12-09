@@ -25,8 +25,10 @@ that override it.
 - Start an agent program interactively, the way the user would, so the user can
   watch it work and step in; never in a headless or print mode.
 - Tell an agent you start, in its task, that another agent started it and which
-  file to write its report to. It reports by writing that file and types into no
-  other terminal.
+  file to write its report to, and that the report names anything that blocked
+  or failed, such as a missing file, a broken credential, or a tool that failed
+  silently, instead of working around it. It reports by writing that file and
+  types into no other terminal.
 - When something you started will outlast your turn, leave a watcher that wakes
   you when it is done, such as a background `rex wait` on a job's pane, or a
   check for an agent's report file, since an agent stays open after its task; if
