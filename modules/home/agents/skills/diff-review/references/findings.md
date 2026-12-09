@@ -38,13 +38,14 @@ The diff need not be perfect.
 - `text`: a false statement in a description, doc, comment, help text, skill, or
   prompt, in the diff or elsewhere that the diff made false, including a list or
   summary that reads as complete but omits what the diff added; a description by
-  the configured user that does not account for its diff or breaks
-  `finalize-changes`' `references/revision-descriptions.md`; a name whose plain
-  reading misstates its meaning, omits a unit its type lacks, leaves a boolean's
-  true case unclear, or no longer matches behavior; text, except a description
-  by someone other than the configured user, that only makes sense with context
-  outside the repository, such as planning labels or references to the session
-  that produced it. Tracker references, such as ticket IDs, are fine.
+  the configured user that does not account for its diff or breaks a rule of
+  `finalize-changes`' `references/revision-descriptions.md` that
+  `commit-message validate` does not check; a name whose plain reading misstates
+  its meaning, omits a unit its type lacks, leaves a boolean's true case
+  unclear, or no longer matches behavior; text, except a description by someone
+  other than the configured user, that only makes sense with context outside the
+  repository, such as planning labels or references to the session that produced
+  it. Tracker references, such as ticket IDs, are fine.
 
 Nothing else is a finding: style the repository's tooling does not enforce,
 preferring another accurate name, refactoring and reuse ideas, duplication, dead
