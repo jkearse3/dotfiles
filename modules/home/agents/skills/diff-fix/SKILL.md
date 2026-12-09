@@ -32,9 +32,11 @@ each review and at the end, `@` is an empty child of the target's tip. Refer to
 revisions by change ID, since every squash rewrites commits.
 
 Take criteria, context, user decisions, decisions this session took earlier, and
-check evidence from the request. Invoking this skill authorizes squashing fixes
-into any target revision and rebasing its descendants within the task's stack; a
-reshape needs a user decision, and no other revision changes.
+check evidence from the request, and, only when it gives them, findings to fix,
+declined candidates, and a reservation of decisions for the user. Invoking this
+skill authorizes squashing fixes into any target revision and rebasing its
+descendants within the task's stack; a reshape needs a user decision, and no
+other revision changes.
 
 ## Decisions
 
@@ -46,7 +48,10 @@ paragraph defines them; when no option does, it sets the finding aside for the
 Report. It records each decision with the finding, the option taken, the options
 rejected, the evidence, the revisions its fix touched, and its kind: `taste`
 when the evidence favors no option and the choice is preference, such as naming,
-wording, or which of two sound designs to keep, and `evidence` otherwise.
+wording, or which of two sound designs to keep, and `evidence` otherwise. When
+the request reserves decisions for the user, set each of these aside for the
+Report instead of deciding it, and set aside again each one a later review still
+raises.
 
 Only the user's decisions bind a finding. A decision this session took earlier
 gives way when a confirmed finding's evidence, which that decision did not
@@ -59,6 +64,9 @@ instead.
 
 ## Loop
 
+When the request gives findings to fix, begin at step 3 with them as the first
+review's confirmed findings.
+
 1. **Review.** Resolve the target from its base to its current tip and follow
    `diff-review` in this session, after the first review as a follow-up with the
    commits step 3 recorded as its baseline, with the request's granularity, as a
@@ -66,8 +74,8 @@ instead.
    reviewer and never hands the whole review to one subagent. Give the review
    the criteria, the context, the check evidence, every user decision and every
    decision this session took so far, every earlier review's confirmed findings
-   as its earlier findings, and a request to run the repository's checks at the
-   tip. `blocked` stops the run.
+   as its earlier findings, the request's declined candidates, and a request to
+   run the repository's checks at the tip. `blocked` stops the run.
 2. **Finish** when no confirmed finding is left to fix. First set aside for the
    Report every confirmed finding this run lacks authority to fix: one owned
    outside the target, one whose owner has a descendant outside the task's stack
