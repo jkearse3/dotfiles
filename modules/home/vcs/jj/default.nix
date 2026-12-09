@@ -85,6 +85,18 @@
             "-r"
             "branch()"
           ];
+          # `jjx pull`: like `git pull --rebase`, fetch, then rebase the
+          # unpushed changes under @ onto the newest version of what they sit
+          # on. jjx pulls the workspace in JJ_WORKSPACE_ROOT, which `jj util
+          # exec` sets, so -R is honored; other global options, such as
+          # --at-op or --ignore-working-copy, are not forwarded.
+          pull = [
+            "util"
+            "exec"
+            "--"
+            "jjx"
+            "pull"
+          ];
         };
         git.private-commits = ''bookmarks(glob:"backup-*")'';
         revsets.bookmark-advance-to = "closest_pushable(@)";

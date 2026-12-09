@@ -29,7 +29,8 @@ Home Manager configures `jj x` as an alias for `jjx`, so commands also work as
 ## Pull
 
 `jjx pull` fetches, then rebases the unpushed changes under `@` onto the newest
-version of what they sit on, like `git pull --rebase`.
+version of what they sit on, like `git pull --rebase`. Home Manager configures
+`jj pull` as an alias for it.
 
 - Changes on `trunk()` move onto the new `trunk()`.
 - Changes on a pushed branch, such as a teammate's `feature@origin`, move onto
