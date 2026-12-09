@@ -16,16 +16,16 @@ Turn what went wrong or slowly in this session into the smallest change to the
 current repository's agent guidance, so the next session in this repository goes
 faster. Most sessions need no change; when nothing qualifies, say so and stop.
 
-Guidance means the files this repository tracks that agents load as
-instructions: `AGENTS.md` and `CLAUDE.md` files at any depth, the files they
-include, and skill directories (a `SKILL.md` plus its supporting files). Edit
-only those, and only inside the repository. Never edit generated or installed
-copies such as `~/.claude`, `/nix/store` paths, or a host's auto-memory; they
-are read-only or overwritten by their source.
-
-Invoking this skill authorizes reading and proposing. The user's approval of a
-proposal authorizes editing the approved files and finalizing them locally,
-never publication.
+- Guidance means the files this repository tracks that agents load as
+  instructions: `AGENTS.md` and `CLAUDE.md` files at any depth, the files they
+  include, and skill directories (a `SKILL.md` plus its supporting files).
+- Edit only those, and only inside the repository.
+- Never edit generated or installed copies such as `~/.claude`, `/nix/store`
+  paths, or a host's auto-memory; they are read-only or overwritten by their
+  source.
+- Invoking this skill authorizes reading and proposing.
+- The user's approval of a proposal authorizes editing the approved files and
+  finalizing them locally, never publication.
 
 ## 1. Find Moments
 
@@ -39,29 +39,29 @@ repository would pay again:
 - the agent followed an instruction that was wrong, stale, or did not apply;
 - a skill step misfired, was skipped, or had to be worked around.
 
-For each, record what happened, what it cost, and what would have prevented it.
-Drop moments caused by one-off conditions, such as a typo, a flaky network, or a
-locked password manager, and lessons the session's own changes already captured,
-such as a bug it fixed.
+For each moment:
+
+- Record what happened, what it cost, and what would have prevented it.
+- Drop it when a one-off condition caused it, such as a typo, a flaky network,
+  or a locked password manager, or when the session's own changes already
+  captured its lesson, such as a bug it fixed.
 
 ## 2. Trace Each Moment
 
-Find the guidance text involved by searching the repository for it, and classify
-the moment:
-
-- **Caused.** Repository text caused it: fix that text.
-- **Missed.** Repository text covered it, but the agent missed or misread it:
-  tighten, move, or reword that text. Never restate it elsewhere.
-- **Global.** No repository text is involved, and either the lesson is not
-  specific to this repository, such as a general working practice, or the text
-  involved exists only outside the repository, such as global rules seen only
-  through an installed copy: report it as a global candidate and edit nothing.
-- **Uncovered.** No text covered a lesson specific to this repository: a
-  candidate addition.
-
-A search that finds the text inside this repository makes it repository guidance
-even when the agent loaded it from an installed copy; edit the repository
-source.
+- Find the guidance text involved by searching the repository for it.
+- A search that finds the text inside this repository makes it repository
+  guidance even when the agent loaded it from an installed copy; edit the
+  repository source.
+- Classify the moment:
+  - **Caused.** Repository text caused it: fix that text.
+  - **Missed.** Repository text covered it, but the agent missed or misread it:
+    tighten, move, or reword that text. Never restate it elsewhere.
+  - **Global.** No repository text is involved, and either the lesson is not
+    specific to this repository, such as a general working practice, or the text
+    involved exists only outside the repository, such as global rules seen only
+    through an installed copy: report it as a global candidate and edit nothing.
+  - **Uncovered.** No text covered a lesson specific to this repository: a
+    candidate addition.
 
 ## 3. Choose the Smallest Change
 
@@ -84,13 +84,15 @@ count at or below zero across all proposals.
 
 ## 4. Get an Independent Check
 
-When anything is proposed, give a fresh subagent the proposed diffs, the moment
-each one answers, and the current contents of every file they touch, but not
-this session's reasoning. Ask it to find a smaller alternative for each
-proposal: a deletion or merge instead of an edit, an edit instead of an
-addition, or no change. Weigh its answer against yours rather than adopting
-either. If the host cannot start a fresh agent, do this pass yourself and say so
-in the proposal.
+When anything is proposed:
+
+- Give a fresh subagent the proposed diffs, the moment each one answers, and the
+  current contents of every file they touch, but not this session's reasoning.
+- Ask it to find a smaller alternative for each proposal: a deletion or merge
+  instead of an edit, an edit instead of an addition, or no change.
+- Weigh its answer against yours rather than adopting either.
+- If the host cannot start a fresh agent, do this pass yourself and say so in
+  the proposal.
 
 ## 5. Propose
 
@@ -104,13 +106,16 @@ may approve a subset or edit them.
 
 Under **Global candidates**, give each Global moment as a prompt in its own
 fenced `text` block, for the user to paste into an agent working in the
-repository that holds their global guidance. That agent has none of this
-session's context, so each prompt states what happened and what it cost, the
-lesson, the instruction text involved if any, and the suggested wording. It asks
-the agent to find the guidance that covers the lesson, prefer deleting or
-tightening existing text over adding new text, and propose the change before
-making it. Leave out secrets, personal details, and anything about the current
-repository the lesson does not need.
+repository that holds their global guidance:
+
+- That agent has none of this session's context, so each prompt states what
+  happened and what it cost, the lesson, the instruction text involved if any,
+  and the suggested wording.
+- It asks the agent to find the guidance that covers the lesson, prefer deleting
+  or tightening existing text over adding new text, and propose the change
+  before making it.
+- Leave out secrets, personal details, and anything about the current repository
+  the lesson does not need.
 
 When nothing qualifies, report that no change is needed, list any global
 candidates, and stop.
@@ -131,9 +136,6 @@ that covers the edited files, and finalize following `finalize-changes`:
    branch or bookmark, make the remaining changes there against trunk's files,
    and finalize them as one revision whose only concern is the guidance change,
    so it lands independently of the session's work.
-
-Write any revision description from the repository's point of view, without
-mentioning the session or this skill.
 
 Report the revision and branch or bookmark each change landed in, each applied
 change, the checks run with their results, where the working copy ends, and the
