@@ -1,8 +1,10 @@
 ---
 name: nono
-description:
-  Use when working with nono sandbox detection, repo-local `.nono/profile.json`
-  overlays, or nono profile validation.
+description: >-
+  Detects whether the current process runs inside the nono sandbox, and writes
+  and validates narrow repo-local `.nono/profile.json` overlays. Use when
+  working with nono sandbox detection, repo-local `.nono/profile.json` overlays,
+  or nono profile validation.
 ---
 
 # Nono
