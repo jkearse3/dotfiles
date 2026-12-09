@@ -9,7 +9,7 @@ Publish a finalized task head and create a new GitHub pull request.
    commits, effective diff, requested draft state, and generated presentation.
 3. Verify that the base's expected local revision matches its remote ref. Push
    only the finalized task branch or bookmark, creating its remote ref when
-   absent. A push requiring force follows the force-push boundary in
+   absent. A push requiring force follows the Force push boundary in
    `../SKILL.md`.
 4. Confirm that the published head resolves to the inspected finalized commit.
    If it does not, stop without creating the PR.
@@ -28,6 +28,6 @@ Publish a finalized task head and create a new GitHub pull request.
    - Assignee
    - Any mismatch or partial failure
 
-Do not poll checks or perform subsequent PR management. If the push succeeds but
-PR creation fails, report the published branch and failure clearly; do not
-delete or roll back the branch.
+- Do not poll checks or perform subsequent PR management.
+- If the push succeeds but PR creation fails, report the published branch and
+  failure clearly; do not delete or roll back the branch.

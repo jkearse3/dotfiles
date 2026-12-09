@@ -4,7 +4,9 @@ description: >-
   Drafts, creates, or updates a GitHub pull request from finalized Git or jj
   work. Use when asked to prepare a PR title or description, publish a draft or
   ready PR, or refresh an existing PR's title and body to match its represented
-  changes.
+  changes. Not for summarizing changes without preparing a PR (use
+  diff-summarize), addressing review comments (use pr-feedback), or reviewing a
+  PR (use pr-review).
 ---
 
 # Pull Request
@@ -12,6 +14,8 @@ description: >-
 Produce an accurate review surface for finalized work. Draft presentation
 without mutation unless the user explicitly requests PR creation or an update to
 an existing PR.
+
+## Request
 
 Infer and confirm:
 
@@ -35,58 +39,55 @@ Interpret authority as follows:
   changing other PR state or metadata.
 - An explicit combined request to publish finalized commits and update their PR
   authorizes both operations, in that order.
-
-Do not request redundant confirmation when the operation, target, fields, and
-publication intent are unambiguous. Stop when any of them is materially
-ambiguous.
+- Do not request redundant confirmation when the operation, target, fields, and
+  publication intent are unambiguous. Stop when any of them is materially
+  ambiguous.
 
 ## Runbook
 
 1. Establish the task-owned head, intended base, publication state, and
    operation from local history and explicit context.
-2. Require the relevant work to be finalized.
-   - In Git, require a clean worktree and index.
-   - In jj, require the task bookmark to identify the finalized tip and the
-     active working revision to contain no unfinalized task changes.
-3. Locate any PR associated with the head branch and inspect its state, URL,
+2. Locate any PR associated with the head branch and inspect its state, URL,
    base, head, title, body, and base/head commit identifiers. Do not assume that
    branch-name association alone identifies the intended PR when history or
    remotes are ambiguous.
-4. Resolve the represented change set:
+3. Resolve the represented change set:
    - For an unpublished draft or new PR, inspect the complete local commit range
      and effective diff from the selected base to the finalized head.
    - For an existing PR, inspect the effective diff between the PR's remote base
      and remote head. Unpushed local commits are not represented by the PR.
-5. Block on unrelated, unexpected, uncertain-ownership, or unfinalized work in
-   the represented change set.
-6. In jj, look for runs under `<root>/.agent/implement/`, where `<root>` is what
-   `agent-store root --workspace <workspace-root>` prints. When the head
-   bookmark has a deferred run there, as `implement`'s Review Mode defines one,
-   warn the user in the result that the draft was never reviewed and offer to
-   review it with `implement`. Never block or pause on it, or start the review
-   unasked.
-7. Compose presentation according to the sections below.
-8. Read and follow exactly one procedure:
+4. Require finalized work, and block on unrelated, unexpected, or
+   uncertain-ownership work in the represented change set:
+   - In Git, require a clean worktree and index.
+   - In jj, require the task bookmark to identify the finalized tip and the
+     active working revision to contain no unfinalized task changes.
+   - Block on any unfinalized work in the represented change set.
+5. In jj, look for runs under `<root>/.agent/implement/`, where `<root>` is what
+   `agent-store root --workspace <workspace-root>` prints, since that lookup
+   writes nothing. When the head bookmark has a deferred run there, as
+   `implement`'s Review Mode defines one, warn the user in the result that the
+   draft was never reviewed and offer to review it with `implement`. Never block
+   or pause on it, or start the review unasked.
+6. Compose presentation according to the sections below.
+7. Read and follow exactly one procedure:
    - `procedures/draft.md` to preview presentation without remote mutation.
    - `procedures/create.md` to push a finalized head and create a PR.
    - `procedures/update.md` to change title, body, or both on an existing PR.
 
 ## Base and Head
 
-Derive stacked ancestry from the local revision graph rather than assuming the
-repository default branch. Select a base in this order:
-
-1. An explicit user-selected base.
-2. The local branch or bookmark directly beneath the task stack.
-3. The repository default branch only when the task is directly based on it.
-
-For creation, require the selected base to have a matching remote ref at the
-expected revision. Block when it is unpublished, stale, detached, anonymous, or
-ambiguous. Never publish or repair the base automatically.
-
-For an existing PR, its remote base and head define the represented change set.
-Do not silently retarget the base, substitute a local diff, or describe commits
-that the PR does not yet contain.
+- Derive stacked ancestry from the local revision graph rather than assuming the
+  repository default branch.
+- Select a base in this order:
+  1. An explicit user-selected base.
+  2. The local branch or bookmark directly beneath the task stack.
+  3. The repository default branch only when the task is directly based on it.
+- For creation, require the selected base to have a matching remote ref at the
+  expected revision. Block when it is unpublished, stale, detached, anonymous,
+  or ambiguous. Never publish or repair the base automatically.
+- For an existing PR, its remote base and head define the represented change
+  set. Do not silently retarget the base, substitute a local diff, or describe
+  commits that the PR does not yet contain.
 
 ## Convention Discovery
 
@@ -106,34 +107,33 @@ When historical sampling is necessary:
    from different authors.
 3. Infer a convention only when the sample is reasonably consistent.
 
-Use history only for presentation conventions. Never infer issue ownership,
-reviewers, labels, milestones, projects, or workflow metadata from prior PRs.
-Preserve the required structure of a repository PR template.
+- Use history only for presentation conventions. Never infer issue ownership,
+  reviewers, labels, milestones, projects, or workflow metadata from prior PRs.
+- Preserve the required structure of a repository PR template.
 
 ## Title
 
-Follow an explicit repository title convention when one exists. Otherwise write
-a concise imperative statement describing the merged outcome:
+- Follow an explicit repository title convention when one exists. Otherwise
+  write a concise imperative statement describing the merged outcome:
 
-```text
-Prevent duplicate notification delivery
-Simplify configuration resolution
-Update development dependencies
-```
+  ```text
+  Prevent duplicate notification delivery
+  Simplify configuration resolution
+  Update development dependencies
+  ```
 
-Do not add a Conventional Commit prefix unless repository evidence calls for
-one.
+- Do not add a Conventional Commit prefix unless repository evidence calls for
+  one.
+- When the work is reliably bound to an external ticket, use:
 
-When the work is reliably bound to an external ticket, use:
+  ```text
+  <TICKET-ID> - <imperative merged outcome>
+  ```
 
-```text
-<TICKET-ID> - <imperative merged outcome>
-```
-
-Treat a ticket as bound only when established by explicit user or repository
-instructions, current branch or bookmark metadata, or accessible issue-tracker
-metadata identifying the current branch. Commit-message references alone do not
-establish issue ownership. Never infer a ticket from a bare number.
+- Treat a ticket as bound only when established by explicit user or repository
+  instructions, current branch or bookmark metadata, or accessible issue-tracker
+  metadata identifying the current branch. Commit-message references alone do
+  not establish issue ownership. Never infer a ticket from a bare number.
 
 ## Body
 
@@ -150,31 +150,39 @@ Use this stable core shape unless a repository template supersedes it:
 - <Another review-significant change>
 ```
 
-Write the summary in one or two short paragraphs:
+- Write the summary in one or two short paragraphs:
+  - Lead with the real problem, limitation, need, or maintenance purpose.
+  - Follow with the solution or resulting outcome.
+  - For routine work, combine purpose and action in one concise sentence.
+  - Avoid repeating the title without adding context.
+- Use `What's Changed` for reviewer-significant behavior and implementation
+  details, not a mechanical list of changed files.
+- Append these sections only when they contain useful information:
 
-- Lead with the real problem, limitation, need, or maintenance purpose.
-- Follow with the solution or resulting outcome.
-- For routine work, combine purpose and action in one concise sentence.
-- Avoid repeating the title without adding context.
+  ```markdown
+  ## Verification
 
-Use `What's Changed` for reviewer-significant behavior and implementation
-details, not a mechanical list of changed files.
+  ## Risks and Rollout
 
-Append these sections only when they contain useful information:
+  ## Screenshots
 
-```markdown
-## Verification
+  ## Related
 
-## Risks and Rollout
+  ## Review Guide
+  ```
 
-## Screenshots
+- Keep an empty section only when a repository template requires it.
 
-## Related
+### Existing Body
 
-## Review Guide
-```
+For an existing PR, reconcile its current body with the represented changes
+rather than blindly regenerating it:
 
-Keep an empty section only when a repository template requires it.
+- Preserve required template structure, compatible manually authored context,
+  issue links, and checklist state.
+- Revise or remove generated claims that are stale after the scope change.
+- Do not silently discard content whose ownership or continued intent is
+  uncertain; identify the ambiguity instead.
 
 ### Verification Evidence
 
@@ -185,17 +193,19 @@ represented content:
 - Exact-head evidence already available in context
 - Explicit results supplied by the user
 
-Never infer that checks passed from the presence of tests or configuration. Do
-not reuse evidence after the verified content changes. If a template requires
-verification text but reliable evidence is unavailable, stop and ask for
-suitable public wording.
+Then:
+
+- Never infer that checks passed from the presence of tests or configuration.
+- Do not reuse evidence after the verified content changes.
+- If a template requires verification text but reliable evidence is unavailable,
+  stop and ask for suitable public wording.
 
 ### Related Work
 
-When a ticket binding is established, link it under `Related`. Use
-automatic-closing language only when repository instructions, tracker
-integration, or explicit user intent establishes that merging this PR should
-close the ticket. Otherwise link it without implying complete resolution.
+- When a ticket binding is established, link it under `Related`.
+- Use automatic-closing language only when repository instructions, tracker
+  integration, or explicit user intent establishes that merging this PR should
+  close the ticket. Otherwise link it without implying complete resolution.
 
 ## Boundaries
 
@@ -206,16 +216,18 @@ close the ticket. Otherwise link it without implying complete resolution.
 - After creation, change only title or body through the update procedure. Do not
   change base, draft/ready state, reviewers, assignees, labels, milestones,
   projects, or other metadata.
-- When the remote head is not an ancestor of the finalized local head, push only
-  when every remote commit missing from the local head is one the local history
-  rewrote, as when the remote head is a commit the local branch held before the
-  rewrite according to Git's reflog or jj's operation log, and only with the
-  user's explicit approval to force-push that branch. Push through
-  `jj git push`, which refuses when the remote bookmark moved from its last
-  fetched position or the local bookmark is conflicted, or Git's
-  `--force-with-lease=<branch>:<remote-head-oid>` with that inspected remote
-  head as the expected oid. When a remote commit is neither in the local head
-  nor rewritten by it, stop and report those commits; without the approval, stop
-  and report that the branch was rewritten.
+- **Force push**, when the remote head is not an ancestor of the finalized local
+  head:
+  - Push only when every remote commit missing from the local head is one the
+    local history rewrote, as when the remote head is a commit the local branch
+    held before the rewrite according to Git's reflog or jj's operation log.
+    When a remote commit is neither in the local head nor rewritten by it, stop
+    and report those commits.
+  - Without approval to force-push that branch, stop and report that the branch
+    was rewritten.
+  - Push through `jj git push`, which refuses when the remote bookmark moved
+    from its last fetched position or the local bookmark is conflicted, or Git's
+    `--force-with-lease=<branch>:<remote-head-oid>` with that inspected remote
+    head as the expected oid.
 - Use safe non-interactive input for bodies rather than interpolating Markdown
   through an unsafe shell command.
