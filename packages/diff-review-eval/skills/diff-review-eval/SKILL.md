@@ -73,19 +73,21 @@ changed its repository or failed is not evidence.
 
 Record the run in `packages/diff-review-eval/results.md`:
 
-- When a skill change lands with a full-tier run the user approved, replace the
-  Baseline with that run; without one, the Baseline stays as it is: the date,
-  the reviewer and judge models, and the `score` output, replacing any temporary
-  source path in it with the revision the variant came from, and a package
-  revision that will not be published with the revision it became.
+- Replace the Baseline only when a skill change lands with a full-tier run the
+  user approved; otherwise leave it as it is.
+- A Baseline records the date, the reviewer and judge models, and the `score`
+  output, with any temporary source path in it replaced by the revision the
+  variant came from, and a package revision that will not be published replaced
+  by the revision it became.
 - When a measured idea is not kept, add it to Tried and dropped: what it aimed
   at and the evidence against it, in a few lines.
 
 Then finalize the record with `finalize-changes`, in the revision whose change
 it measures. Keep the run's `run.json`, `changed.json`, `briefs/`, `results/`,
-`judging/`, and `judgments/` as a note (`notes`), since they explain each miss
-when choosing the next change, then delete the run directory; the PR cache may
-stay.
+`judging/`, and `judgments/` in a new directory from
+`agent-store new --workspace <workspace-root> --dir diff-review-eval <slug>`,
+since they explain each miss when choosing the next change, then delete the run
+directory; the PR cache may stay.
 
 ## Report
 
