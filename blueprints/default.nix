@@ -35,6 +35,7 @@ let
       ../modules/home/playwright-cli
       ../modules/home/protobuf
       ../modules/home/python
+      ../modules/home/resterm
       ../modules/home/rex
       ../modules/home/rust
       ../modules/home/secrets
