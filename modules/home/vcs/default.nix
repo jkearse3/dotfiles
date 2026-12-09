@@ -135,6 +135,7 @@ in
     ./git
     ./jj
     ./lazygit
+    ./worktrees
   ];
 
   options.vcs.identityPolicy = {
