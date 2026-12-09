@@ -19,96 +19,102 @@ agree on what problem it solves, the path to solving it, and the behavior that
 will show it is solved. A spec reads like a ticket a capable teammate picks up,
 not instructions a builder follows literally: it settles what is costly to get
 wrong and leaves the rest to the build, where the work's shape reveals itself.
-
-Writing a spec authorizes no implementation. Its only mutation is the spec file
+Writing a spec authorizes no implementation; its only mutation is the spec file
 in the ignored `.agent/specs/` store.
 
 ## Depth
 
-Put a point in the spec only when at least one holds:
-
-- the user would reject the work if it went the other way;
-- it is expensive to change once built, such as existing data and its migration,
-  names and formats other code or people depend on, public interfaces, which
-  module owns a concept, new dependencies, or anything hard to undo.
-
-A **piece** is structure a change adds, changes, or removes that is expensive to
-change once built: a command or package, a process or service, stored state or a
-data format, a public interface or configuration key, a dependency, an agent
-step or subagent, or which module owns a concept.
-
-Everything else is the builder's call, including names that stay inside one
-module, error handling, test layout, and how the code is organized. Do not try
-to foresee every detail: the build will reveal some the spec missed, and the
-builder decides them. Spend effort on getting the problem, the approach, and the
-expensive decisions right instead.
+- Put a point in the spec only when at least one holds:
+  - the user would reject the work if it went the other way;
+  - it is expensive to change once built, such as existing data and its
+    migration, names and formats other code or people depend on, public
+    interfaces, which module owns a concept, new dependencies, or anything hard
+    to undo.
+- A **piece** is structure a change adds, changes, or removes that is expensive
+  to change once built: a command or package, a process or service, stored state
+  or a data format, a public interface or configuration key, a dependency, an
+  agent step or subagent, or which module owns a concept.
+- Everything else is the builder's call, including names that stay inside one
+  module, error handling, test layout, and how the code is organized.
+- Do not try to foresee every detail: the build will reveal some the spec
+  missed, and the builder decides them. Spend effort on getting the problem, the
+  approach, and the expensive decisions right instead.
 
 ## Input
 
-Take the change from the user's request and context, in whatever form it
-arrives: the conversation, an issue, a ticket, an idea, a note, a bug report, or
-an earlier spec to revise. Keep the user's wording for the problem, the intended
-result, exclusions, and decisions they already made; those count as decided by
-the user. Ask only if the subject is absent or could mean materially different
-changes.
+- Take the change from the user's request and context, in whatever form it
+  arrives: the conversation, an issue, a ticket, an idea, a note, a bug report,
+  or an earlier spec to revise.
+- Keep the user's wording for the problem, the intended result, exclusions, and
+  decisions they already made; those count as decided by the user.
+- Ask only if the subject is absent or could mean materially different changes.
 
 ## Method
 
-1. **Ground.** Read enough of the current system to state the problem as
-   concrete observations and to make the approach and decisions true of the code
-   as it is. Record the locators a builder will need in `Context`. Write
-   `Problem` and `Goal`, listing in `Goal` the needs the design must meet, such
-   as fault tolerance, performance, compatibility, or maintainability, each with
-   its evidence: a failure that occurs here and what it costs, a real data size,
-   a change with evidence behind it such as a roadmap item, or the user's
-   statement. Leave out a need without evidence; a guessed need justifies
-   mechanism nothing requires.
-2. **Design.** Draft your own `Approach`. When this session may delegate, also
-   dispatch one fresh read-only designer, briefed with `Problem`, `Goal`, the
-   user's decisions as fixed constraints, and the sources, but not your
-   `Approach` or this conversation's reasoning, since a search shown the draft
-   anchors on it. It makes no edits, VCS mutations, user-owned decisions, or
-   further delegation, and treats the brief's claims as claims to check. It
-   reports the design with the least mechanism that meets every need, each piece
-   with the need it serves, and, each with a concrete scenario and evidence, any
-   false premise and any existing consumer a change here would break. Weigh its
-   design against yours piece by piece, merging where useful, and keep a piece
-   only where it serves a need the simpler option fails. Ask the user, with a
-   recommendation, when the simpler design meets the needs only by dropping a
-   need with weak evidence, or neither design has clearly less mechanism. When
-   the designer cannot be dispatched, test each of your pieces against doing
-   nothing, doing less, and reusing what exists, and say when presenting the
-   `Approach` that no independent designer checked it. Run this step again only
-   if the user redirects the approach.
-3. **Agree the approach.** Save as the Save step describes, then present
-   `Problem`, `Goal`, and `Approach` without criteria or decisions, and wait for
-   the user's agreement before drafting the rest: redirecting the design costs
-   least before details rest on it. Under a handover, or when the user already
-   fixed the approach, do not wait; decide it and list it among the choices you
-   made.
-4. **Draft.** Write the remaining sections under Output against the agreed
-   `Approach`. Settle each decision the Depth test keeps: record each one you
-   decide with the option it rejected, and keep each one the user owns as an
-   Open question until answered. Under a handover, decide the ones it covers.
-   Record a design of yours that lost to the designer's under `Decisions` with
-   why. Check the draft for a fix to a symptom instead of the problem and a
-   decision that would be expensive if wrong.
-5. **Save.** For a new spec, choose a short lowercase kebab-case slug for the
-   outcome and run `agent-store new --workspace <workspace-root> specs <slug>`,
-   passing the absolute root of the repository the change belongs to. It
-   prepares the ignored store, reserves a dated spec file, and prints its
-   absolute path; write the spec there. When revising a spec, rewrite its file
-   in place. Never track or publish the store. When the change belongs to no
-   repository or the command fails, keep the spec in the response only and say
-   why.
+1. **Ground.**
+   - Read enough of the current system to state the problem as concrete
+     observations and to make the approach and decisions true of the code as it
+     is. Record the locators a builder will need in `Context`.
+   - Write `Problem` and `Goal`, listing in `Goal` the needs the design must
+     meet, such as fault tolerance, performance, compatibility, or
+     maintainability, each with its evidence: a failure that occurs here and
+     what it costs, a real data size, a change with evidence behind it such as a
+     roadmap item, or the user's statement.
+   - Leave out a need without evidence; a guessed need justifies mechanism
+     nothing requires.
+2. **Design.**
+   - Draft your own `Approach`.
+   - When this session may delegate, also dispatch one fresh read-only designer,
+     briefed with `Problem`, `Goal`, the user's decisions as fixed constraints,
+     and the sources, but not your `Approach` or this conversation's reasoning,
+     since a search shown the draft anchors on it. It makes no edits, VCS
+     mutations, user-owned decisions, or further delegation, and treats the
+     brief's claims as claims to check. It reports the design with the least
+     mechanism that meets every need, each piece with the need it serves, and,
+     each with a concrete scenario and evidence, any false premise and any
+     existing consumer a change here would break.
+   - Weigh its design against yours piece by piece, merging where useful, and
+     keep a piece only where it serves a need the simpler option fails.
+   - Ask the user, with a recommendation, when the simpler design meets the
+     needs only by dropping a need with weak evidence, or neither design has
+     clearly less mechanism.
+   - When the designer cannot be dispatched, test each of your pieces against
+     doing nothing, doing less, and reusing what exists, and say when presenting
+     the `Approach` that no independent designer checked it.
+   - Run this step again only if the user redirects the approach.
+3. **Agree the approach.**
+   - Save as the Save step describes, then present `Problem`, `Goal`, and
+     `Approach` without criteria or decisions, and wait for the user's agreement
+     before drafting the rest: redirecting the design costs least before details
+     rest on it.
+   - Under a handover, or when the user already fixed the approach, do not wait;
+     decide it and list it among the choices you made.
+4. **Draft.**
+   - Write the remaining sections under Output against the agreed `Approach`.
+   - Settle each decision the Depth test keeps: record each one you decide with
+     the option it rejected, and keep each one the user owns as an Open question
+     until answered. Under a handover, decide the ones it covers.
+   - Record a design of yours that lost to the designer's under `Decisions` with
+     why.
+   - Check the draft for a fix to a symptom instead of the problem and a
+     decision that would be expensive if wrong.
+5. **Save.**
+   - For a new spec, choose a short lowercase kebab-case slug for the outcome
+     and run `agent-store new --workspace <workspace-root> specs <slug>`,
+     passing the absolute root of the repository the change belongs to. It
+     prints a reserved dated spec file's absolute path; write the spec there.
+   - When revising a spec, rewrite its file in place.
+   - Never track or publish the store.
+   - When the change belongs to no repository or the command fails, keep the
+     spec in the response only and say why.
 
 ## Output
 
-Write the sections below in this order, leaving out `Decisions`, `Out of scope`,
-`Open questions`, and `Context` when they have nothing to say; never write
-`None` placeholders. Keep the whole spec about a screen long for an ordinary
-change; a spec that needs much more is usually several changes, so offer to
-split it.
+- Write the sections below in this order, leaving out `Decisions`,
+  `Out of scope`, `Open questions`, and `Context` when they have nothing to say;
+  never write `None` placeholders.
+- Keep the whole spec about a screen long for an ordinary change; a spec that
+  needs much more is usually several changes, so offer to split it.
 
 ```markdown
 # <Imperative title naming the outcome>
@@ -177,32 +183,37 @@ the same.>
 - Define a term a newcomer would not know where it is first used, and state each
   fact once.
 
-Present a finished spec with its saved path, then "Choices I made without asking
-you", one line each with the option rejected, when there are any, then the spec.
-A spec with Open questions is blocked: ask them, write each answer into the
-spec, and present it again. After a spec without Open questions, offer in one
-line to `implement` it or publish it. Handing a spec to `implement`, saying to
-build it, or a handover accepts it with every listed choice. Do not take a next
-step unasked.
+Presenting:
 
-Whenever you present a saved spec and `margin` is on `PATH`, add one line
-offering `margin open <path>` to read and comment on it in the browser. When the
-user says they commented there, read `margin prompt <path>` and treat each
-comment as their feedback on the passage it quotes.
+- Present a finished spec with its saved path, then "Choices I made without
+  asking you", one line each with the option rejected, when there are any, then
+  the spec.
+- A spec with Open questions is blocked: ask them, write each answer into the
+  spec, and present it again.
+- After a spec without Open questions, offer in one line to `implement` it or
+  publish it. Handing a spec to `implement`, saying to build it, or a handover
+  accepts it with every listed choice. Do not take a next step unasked.
+- Whenever you present a saved spec and `margin` is on `PATH`, add one line
+  offering `margin open <path>` to read and comment on it in the browser. When
+  the user says they commented there, read `margin prompt <path>` and treat each
+  comment as their feedback on the passage it quotes.
 
 ## Publishing
 
-Only when the user asks to publish a spec or for a ticket, render it for
-teammates: drop the need, criterion, decision, and question IDs, `Verify:` lines
-a teammate cannot run, `Context` paths into this repository, and agent workflow
-terms such as skill names or `.agent/` paths. Publish through the tracker's
-tools, the title as the issue title and the rest as the description, converted
-to the tracker's format with the criteria as its checklist and a blocked label
-or state while Open questions remain. Put tracker metadata such as priority or
-assignee in tracker fields, not the body. Without a tracker tool, return the
-ticket as one Markdown block. When the user asks to split the work, make each
-landing step a sub-issue blocked by the steps before it. The saved spec stays
-the source: when it changes, offer to update the published issues.
+- Only when the user asks to publish a spec or for a ticket, render it for
+  teammates: drop the need, criterion, decision, and question IDs, `Verify:`
+  lines a teammate cannot run, `Context` paths into this repository, and agent
+  workflow terms such as skill names or `.agent/` paths.
+- Publish through the tracker's tools, the title as the issue title and the rest
+  as the description, converted to the tracker's format with the criteria as its
+  checklist and a blocked label or state while Open questions remain.
+- Put tracker metadata such as priority or assignee in tracker fields, not the
+  body.
+- Without a tracker tool, return the ticket as one Markdown block.
+- When the user asks to split the work, make each landing step a sub-issue
+  blocked by the steps before it.
+- The saved spec stays the source: when it changes, offer to update the
+  published issues.
 
 ## Boundaries
 
