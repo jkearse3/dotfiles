@@ -6,7 +6,6 @@
   imports = [
     ./ghostty
     ./resterm
-    ./rex
     ./tmux
   ];
 
