@@ -74,7 +74,8 @@ description: >-
 - Order sections as an agent needs them, typically inputs, procedure,
   boundaries, then the report or output. Give sections stable headings, since
   they are what other text may cite.
-- Use numbered steps only for an ordered procedure, bullets for independent
+- After the opening paragraph, write terse lists, one idea per item, not prose
+  paragraphs: numbered steps for an ordered procedure, bullets for independent
   rules, and a table only when the content is tabular.
 - Keep `SKILL.md` under about 500 lines. Move material needed only in some runs
   into `references/`, one level deep, and say when to load each file ("Load
