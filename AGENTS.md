@@ -18,6 +18,7 @@ Run every command from the repository root.
 - Measure agent rule tokens: `nix run .#rules-tokens -- --base <rev>` (per-rule
   counts of the rendered rules file, working tree against `<rev>`; omit `--base`
   for current counts only)
+- Print the rendered agent rules: `nix run .#rules-print`
 - Format: `nix fmt` (all file types via treefmt)
 - Check (standalone tests, formatting, and lint): `nix flake check`
 - Lint: `nix build --no-link .#lint` (builds only the lint flake checks and pi

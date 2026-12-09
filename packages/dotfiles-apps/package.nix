@@ -1,7 +1,7 @@
 # The script behind this repository's flake apps, which `flake/apps.nix`
 # registers: it builds and switches the selected blueprint's Home Manager and
 # nix-darwin configurations through nh, updates the flake inputs and package
-# pins, and counts the tokens of the blueprint's agent rules. `blueprints` is
+# pins, and counts the tokens of and prints the blueprint's agent rules. `blueprints` is
 # the flake's `blueprints` inventory, compiled into the script's
 # `blueprint_output` function at build time so blueprint selection needs no Nix
 # evaluation. `git`, `commit-message`, and `token-count` are pinned here, while

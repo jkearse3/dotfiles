@@ -1,5 +1,6 @@
 # Registers the flake apps that build and switch the selected blueprint, update
-# dependencies, and count the tokens of its agent rules: `nix run .#<app> --
+# dependencies, and count the tokens of or print its agent rules:
+# `nix run .#<app> --
 # [options]` from the repository root.
 # Each app runs the `dotfiles-apps` script (`packages/dotfiles-apps`) with its
 # own name as the command. The script is a flake check rather than a package,
@@ -11,7 +12,7 @@
 # commands and a real jj repository. It also checks that the output lines the
 # flake-update skill quotes still appear. `dotfiles-apps-rules-tokens` tests how
 # rules-tokens resolves a base revision and counts and compares the rules, using
-# a stub `nix` and real jj and Git repositories.
+# a stub `nix` and real jj and Git repositories, and what rules-print prints.
 {
   config,
   lib,
@@ -51,6 +52,7 @@ in
         package-update = mkDotfilesApp "package-update" "Pin every package with an updater to its latest upstream release";
         flake-update = mkDotfilesApp "flake-update" "Update flake inputs and package pins, check the flake, build the selected blueprint's configurations, and commit with jj";
         rules-tokens = mkDotfilesApp "rules-tokens" "Count the tokens of the selected blueprint's agent rules, per rule, optionally against a base revision";
+        rules-print = mkDotfilesApp "rules-print" "Print the selected blueprint's rendered agent rules file";
       };
 
       checks = {

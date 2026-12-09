@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Tests how rules-tokens resolves a base revision, which flakes it renders, and
-# how it counts and compares the rendered rules, with a stub `nix` that serves
+# how it counts and compares the rendered rules, and what rules-print prints, with a stub `nix` that serves
 # fixed renders: one for the working tree and another for any `?rev=` flake. It
 # resolves revisions in a real colocated jj repository, made with `jj` from
 # PATH, and in a plain Git repository with jj hidden from PATH. Expected counts
@@ -165,6 +165,20 @@ expect "an unknown base exits 1" 1 "jj could not resolve --base 'no-such-revisio
 
 STUB_NIX_FAIL=1 run_app "$repo" rules-tokens
 expect "a failed render exits 1" 1 "could not render the rules file from the working tree"
+
+run_app "$repo" rules-print --help
+expect "--help prints the rules-print usage" 0 "usage: nix run .#rules-print"
+
+run_app "$repo" rules-print --base @-
+expect "rules-print rejects --base" 2 "rules-print does not accept '--base'"
+
+run_app "$repo" rules-print
+expect_equal "rules-print succeeds" "0" "$status"
+expect_equal "rules-print prints only the rendered file" "$(<"$work/texts/current-file")" "$output"
+expect_equal "rules-print renders from the flake in ." ".#homeConfigurations." "$(head -c 21 "$nix_log")"
+
+STUB_NIX_FAIL=1 run_app "$repo" rules-print
+expect "a failed rules-print render exits 1" 1 "could not render the rules file from the working tree"
 
 # Outside jj, git resolves the base; jj is hidden by leaving only the stub
 # `nix` and the app's own runtime inputs on PATH.

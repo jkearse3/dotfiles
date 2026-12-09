@@ -2,9 +2,10 @@
 # `private_override` is set by `main` in `dotfiles-apps.sh`.
 # shellcheck disable=SC2154
 
-# The rules-tokens command of `dotfiles-apps.sh`, which `package.nix` places
-# before it in the same script: it measures the agent rules file a blueprint
-# installs, so a rule change's token cost is visible before it is activated.
+# The rules-tokens and rules-print commands of `dotfiles-apps.sh`, which
+# `package.nix` places before it in the same script: they measure and print the
+# agent rules file a blueprint installs, so a rule change's token cost and text
+# are visible before it is activated.
 
 # The Nix function rules_tokens_count applies to a Home Manager configuration:
 # the rules file Claude Code loads and, in load order, each shared rule's ID and
@@ -94,12 +95,7 @@ rules_tokens_count() {
 	local source=$4
 
 	local rendered
-	if ! rendered="$(nix eval --json "${private_override[@]}" \
-		"$flake_ref#homeConfigurations.\"$home_configuration_name\".config" \
-		--apply "$rules_tokens_expression")"; then
-		echo "error: could not render the rules file from $source" >&2
-		exit 1
-	fi
+	rendered="$(rules_render "$flake_ref" "$home_configuration_name" "$source")" || exit 1
 
 	mkdir -p "$directory"
 	local files=("$directory/file") rule_count index
@@ -114,6 +110,33 @@ rules_tokens_count() {
 		total: .inputs[0].count,
 		rules: [.inputs[1:] as $counts | $rendered.rules | to_entries[] | {id: .value.id, count: $counts[.key].count}]
 	}'
+}
+
+# Prints, as JSON, the rules file and rules that Home Manager configuration
+# `home_configuration_name` renders from flake `flake_ref`, as
+# `rules_tokens_expression` shapes them. `source` names the flake in the error
+# printed, with exit 1, when it does not render.
+rules_render() {
+	local flake_ref=$1
+	local home_configuration_name=$2
+	local source=$3
+
+	if ! nix eval --json "${private_override[@]}" \
+		"$flake_ref#homeConfigurations.\"$home_configuration_name\".config" \
+		--apply "$rules_tokens_expression"; then
+		echo "error: could not render the rules file from $source" >&2
+		exit 1
+	fi
+}
+
+# Prints the Claude Code rules file that Home Manager configuration
+# `home_configuration_name` renders from the working tree, without building it.
+rules_print() {
+	local home_configuration_name=$1
+
+	local rendered
+	rendered="$(rules_render . "$home_configuration_name" "the working tree")" || exit 1
+	jq -j .file <<<"$rendered"
 }
 
 # Prints the Git commit ID of revision `rev`: through jj, which must resolve it

@@ -5,7 +5,8 @@
 # build-home, switch-home, build-system, and switch-system build or activate the
 # selected blueprint; package-update and flake-update, whose implementation
 # `flake-update.sh` holds, update dependencies; rules-tokens, implemented in
-# `rules-tokens.sh`, counts the tokens of the selected blueprint's agent rules.
+# `rules-tokens.sh`, counts the tokens of the selected blueprint's agent rules,
+# and rules-print, implemented there too, prints them.
 # switch-home and switch-system refuse to run from a linked Git worktree or
 # secondary jj workspace unless given `--allow-worktree`.
 # `package.nix` prepends `blueprint_output`, generated from the flake's
@@ -76,8 +77,20 @@ working tree, in total and per rule, without building it.
   --help                      print this usage
 EOF
 		;;
+	rules-print)
+		cat <<EOF
+usage: nix run .#rules-print -- [--blueprint <blueprint-id>]
+
+Prints the Claude Code rules file the blueprint renders from the working
+tree, without building it.
+
+  --blueprint <blueprint-id>  select a blueprint instead of reading the
+                              dotfiles/blueprint-id marker
+  --help                      print this usage
+EOF
+		;;
 	*)
-		echo "usage: nix run .#<build-home|switch-home|build-system|switch-system|package-update|flake-update|rules-tokens> -- [options]"
+		echo "usage: nix run .#<build-home|switch-home|build-system|switch-system|package-update|flake-update|rules-tokens|rules-print> -- [options]"
 		;;
 	esac
 }
@@ -98,6 +111,7 @@ accepts_option() {
 	*:--help | *-home:--blueprint | *-system:--blueprint | package-update:--dry-run) ;;
 	switch-home:--allow-worktree | switch-system:--allow-worktree) ;;
 	rules-tokens:--blueprint | rules-tokens:--base | rules-tokens:--json) ;;
+	rules-print:--blueprint) ;;
 	*) return 1 ;;
 	esac
 }
@@ -257,7 +271,8 @@ require_main_checkout() {
 # Runs `command`: build-home, switch-home, build-system, or switch-system on the
 # blueprint selected by `--blueprint` or the marker, or package-update or
 # flake-update, which builds the home and system configurations of the
-# blueprint the marker selects, or rules-tokens on the selected blueprint.
+# blueprint the marker selects, or rules-tokens or rules-print on the selected
+# blueprint.
 # Argument errors exit 2 before anything else; the working-directory guards
 # (the repository root, and for switch apps the main checkout unless
 # `--allow-worktree` is given), DOTFILES_PRIVATE_LOCAL, and blueprint selection
@@ -266,7 +281,7 @@ main() {
 	local command=${1-}
 	shift || true
 	case $command in
-	build-home | switch-home | build-system | switch-system | package-update | flake-update | rules-tokens) ;;
+	build-home | switch-home | build-system | switch-system | package-update | flake-update | rules-tokens | rules-print) ;;
 	*) fail_usage "$command" "unknown command '$command'" ;;
 	esac
 
@@ -324,6 +339,13 @@ main() {
 		# Standard output carries only the counts, which --json makes JSON.
 		select_blueprint home "$blueprint_id" >&2
 		rules_tokens "$output_name" "$base_rev" "$is_json"
+		return
+	fi
+
+	if [[ $command == rules-print ]]; then
+		# Standard output carries only the rules file.
+		select_blueprint home "$blueprint_id" >&2
+		rules_print "$output_name"
 		return
 	fi
 
