@@ -75,6 +75,7 @@ class CompletionTests(unittest.TestCase):
                         "change": "Commands for changes",
                         "description": "Commands for descriptions",
                         "ensure": "Ensure a Git checkout has compatible jj state",
+                        "pull": "Fetch, then rebase unpushed work onto what it sits on",
                         "workspace": "Commands for workspaces",
                         "worktree": "Commands for worktrees",
                     },
@@ -151,6 +152,7 @@ class CompletionTests(unittest.TestCase):
                 "--subject-width",
             },
             "ensure": {"--dry-run", "--help"},
+            "pull": {"--help"},
             "workspace add": {
                 "--help",
                 "--message",

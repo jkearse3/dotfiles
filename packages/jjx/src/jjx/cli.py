@@ -15,6 +15,7 @@ from .commands import (
     description_format,
     ensure,
     interactive,
+    pull,
     workspace_add,
     workspace_remove,
 )
@@ -146,6 +147,12 @@ COMMANDS = (
         "Ensure a Git checkout has compatible jj state",
         ensure.main,
         ensure.create_parser,
+    ),
+    Command.define(
+        "pull",
+        "Fetch, then rebase unpushed work onto what it sits on",
+        pull.main,
+        pull.create_parser,
     ),
     Command.define(
         "workspace add",
