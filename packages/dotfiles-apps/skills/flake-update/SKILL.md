@@ -118,9 +118,9 @@ Every fix needs an explanation in the description of `@`, between the subject
 and the generated lists. The command refuses to check or commit a fix without
 one.
 
-1. Read `~/.agents/skills/finalize-changes/references/revision-descriptions.md`
-   and follow its body rules: why the update needed the fix and what the fix
-   changes, in separate paragraphs, with no workflow narration.
+1. Follow the Body section of
+   `~/.agents/skills/finalize-changes/references/revision-descriptions.md`; the
+   why is why the update needed the fix, and the change is what the fix changes.
 2. Keep the subject exactly `build(nix): update dependencies`; the next run
    finds the update by it. Do not write the input, pin, or package-version
    lists; the command generates them and replaces anything from their headings
