@@ -19,8 +19,6 @@ let
   '';
 in
 {
-  imports = [ ../agents/skills.nix ];
-
   home = {
     packages = [ dotfilesPackages.hunk ];
 
@@ -32,6 +30,4 @@ in
         ${./config.toml}
     '';
   };
-
-  agents.extraSkills."hunk-review" = "${dotfilesPackages.hunk.outPath}/skills/hunk-review";
 }
