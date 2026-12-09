@@ -8,8 +8,6 @@
     ./tmux
   ];
 
-  agents.extraSkills.agent-terminals = ./agent-terminals;
-
   # Opens reusable jj worktrees as Rex sessions.
   home.packages = [ dotfilesPackages.worktrees ];
 
