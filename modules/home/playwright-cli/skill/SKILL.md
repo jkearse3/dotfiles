@@ -1,9 +1,11 @@
 ---
 name: playwright-cli
-description:
-  Use when browser automation, UI inspection, screenshots, snapshots, web
-  interaction, Playwright test debugging, or browser session control is needed
-  through the `playwright-cli` command.
+description: >-
+  Drives a local browser from the terminal with the `playwright-cli` command:
+  opening pages, reading accessible snapshots, clicking and typing through
+  flows, and capturing screenshots, console, and network evidence. Use when
+  browser automation, UI inspection, screenshots, web interaction, Playwright
+  test debugging, or browser session control is needed.
 ---
 
 # Playwright CLI
