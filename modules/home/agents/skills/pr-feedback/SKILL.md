@@ -117,42 +117,36 @@ delegation. Treat an item left without evidence as `decision`.
 
 ## Fix
 
-Insert the revisions the approved plan places, then fix the `fix` items as one
-round of `diff-fix` fixes and checks its confirmed findings, with these
-differences:
-
-- Make an inserted revision's change in that revision, described as
-  `finalize-changes` describes, and move the head bookmark to one that lands
-  after the head.
-- Keep every touched description accurate to its revision's resulting behavior:
-  express what the revision now does, never that it changed after review.
-- A `rejected` return makes the item `decline` when its evidence names a harm as
-  `decline` requires, and `follow-up` when it shows the change is a follow-up as
-  Validate defines it. Otherwise, or when the user decided the item, it goes
-  back to the user. A `needs-decision` return, and an item `diff-fix` would set
-  aside or decide itself, go to the user as under Plan.
-- Where `diff-fix` would stop the run after its fixer, stop fixing and ask the
-  user before Verify, listing the round's operations as `diff-fix` does and
-  offering to revert them or keep the fixes. An item the user leaves unfixed
-  becomes `unresolved`, gets no draft, and is listed under Open.
-- Abandon an inserted revision no landed fix needs, leaving no conflicts.
-- Leave every touched revision and the head passing their checks, and end with
-  an empty `@` above `<head>`.
-
-## Verify
-
-When any fix landed, follow `diff-review` per revision as a follow-up with the
-recorded head as its baseline, as a session that must stay independent of the
-PR, with each `fix` item resolved and nothing changed that the items do not
-require as criteria, the `decline` items as declined candidates with their
-evidence or the user's reason, and the `follow-up` items as known issues the
-target neither introduces nor worsens. Return each unsatisfied criterion and
-finding to Fix with its evidence. After two failed verify rounds on the same
-item or finding, ask the user. Rewritten descendants outside the PR count as PR
-revisions here.
-
-When `diff-review` is `blocked` because this session cannot start a fresh
-reviewer, stop before Drafts and report the fixes as unverified.
+- Insert the revisions the approved plan places, empty and described as
+  `finalize-changes` describes, moving the head bookmark to one that lands after
+  the head, so the fixer fills them and the review covers them.
+- Follow `diff-fix` on the PR revisions and the inserted ones, giving it:
+  - the `fix` items as findings to fix, with their owners and corrections;
+  - as criteria, each `fix` item resolved, nothing changed that the items do not
+    require, and every touched description stating what its revision now does,
+    never that it changed after review;
+  - the `decline` items as declined candidates, with their evidence or the
+    user's reason, and the `follow-up` items as known issues the target neither
+    introduces nor worsens;
+  - decisions reserved for the user, an ask to continue after every second
+    review, and the user decision that an inserted revision whose item does not
+    land stays empty, its description no finding.
+- Map its outcome back to the items:
+  - A set-aside `rejected` return makes the item `decline` when its evidence
+    names a harm as `decline` requires, and `follow-up` when it shows the change
+    is a follow-up as Validate defines it. Otherwise, or when the user decided
+    the item, it goes back to the user.
+  - Every other set-aside finding goes to the user as under Plan; a decision to
+    fix follows `diff-fix` again with it.
+  - On `stopped`, ask the user before Drafts, listing the round's operations as
+    `diff-fix` does and offering to revert them or keep the fixes; kept fixes
+    are unverified, as on `blocked`.
+  - On `blocked`, stop before Drafts and report the fixes as unverified.
+  - An item left unfixed, or whose fix an open finding of the last review
+    concerns, becomes `unresolved`, gets no draft, and is listed under Open. The
+    last review's other open findings and uncovered areas go under Open too.
+- Abandon an inserted revision that is still empty, leaving no conflicts, and
+  end with an empty `@` above `<head>`.
 
 ## Drafts
 
@@ -177,7 +171,8 @@ Lead with the PR number, title, recorded head, and new head commit. Then:
 - **Checks:** what ran where, results, and checks skipped with the reason.
 - **Follow-ups:** each `follow-up` item's record title and body.
 - **Open:** deferred `decision` items, `unresolved` items, set-aside items
-  awaiting the reviewer, and any ticket that could not be read.
+  awaiting the reviewer, the last review's other open findings and uncovered
+  areas, unverified fixes, and any ticket that could not be read.
 - **Push preview:** the output of
   `jj git push --remote <remote> --bookmark '"<headRefName>"' --dry-run`, noting
   that it rewrites the published branch and so force-updates it.
