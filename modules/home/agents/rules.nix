@@ -1,7 +1,5 @@
 # The shared rule registry: Markdown rules every stitched agent instruction file
-# draws from, auto-registered from `modules/home/agents/rules` or contributed by
-# other modules through `agents.sharedRules.<name>` (as `shell.nix` does), and
-# the order those files load them in.
+# draws from, and the order those files load them in.
 { lib, ... }:
 let
   autoRegisterRules =
@@ -40,15 +38,10 @@ in
     sharedRuleOrder = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [
-        "shared/shell-environment"
-        "shared/agent-terminals"
-        "shared/communication"
-        "shared/reasoning"
-        "shared/alignment"
-        "shared/delegation"
+        "shared/environment"
+        "shared/shell-tools"
+        "shared/workflow"
         "shared/version-control"
-        "shared/running-checks"
-        "shared/mutation-safety"
       ];
       description = ''
         Fully qualified shared rule IDs in the order used by stitched agent

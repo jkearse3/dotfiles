@@ -67,8 +67,8 @@ needs the user.
   existing revision whose concern it belongs to, and later revisions that use it
   are updated to match.
 - **Nothing else moves.** No revision off the branch changes. On it, folds and
-  conflict resolutions rewrite what the version-control rules allow in the
-  task's stack, plus any revision the request names.
+  conflict resolutions rewrite only the task's stack, plus any revision the
+  request names.
 - **A bookmark marks the tip.** The task bookmark always points at the branch's
   tip.
 - **A clean working copy.** Between changes and when asking the user, as at the
@@ -113,12 +113,12 @@ work. The record holds:
 
 ## Loop
 
-1. **Confirm the outcome and order.** Read enough of the code to apply
-   Alignment. If the input leaves the behavior or a decision expensive to change
-   later unsettled, use `spec` and get agreement before building. Record the
-   agreement in `Spec`; it bounds the work. Sketch the dependency order for the
-   remaining work. Keep the order and boundaries of any agreed milestones
-   instead of making a second roadmap.
+1. **Confirm the outcome and order.** Read enough of the code to tell whether
+   the input already specifies the change. If the input leaves the behavior or a
+   decision expensive to change later unsettled, use `spec` and get agreement
+   before building. Record the agreement in `Spec`; it bounds the work. Sketch
+   the dependency order for the remaining work. Keep the order and boundaries of
+   any agreed milestones instead of making a second roadmap.
 2. **Plan, build, and verify the next revision.** Establish the authorized
    parent or fold target before editing, and put a fresh working copy where the
    change belongs. Plan only this revision in detail. The same agent plans,
@@ -129,10 +129,10 @@ work. The record holds:
    editing unless a user-owned decision the handover, if any, does not cover
    remains, the work would add, change, or remove a piece, as `spec`'s Depth
    section defines it, that the agreed `Approach` does not list and no handover
-   covers, or the work would depart from the agreement in a way the Alignment
-   rule does not let you amend. If that happens during editing, stop before
-   landing, keep any unfinished work separate from the verified tip, and present
-   the deviation and evidence.
+   covers, or the work would depart from the agreement in a way no handover
+   covers. If that happens during editing, stop before landing, keep any
+   unfinished work separate from the verified tip, and present the deviation and
+   evidence.
 
    If delegating, give the agent the path to `run.md`, the authorized target,
    scope, and expected evidence. It edits only the task working copy and does

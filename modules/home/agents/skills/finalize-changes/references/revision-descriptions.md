@@ -27,8 +27,9 @@ Give each distinct chunk of information its own paragraph. In particular, keep
 prior state or constraints, the change made in response, and auxiliary details
 in separate paragraphs when more than one appears.
 
-Beyond the durable-text rules, also exclude tool output and alternatives weighed
-but not taken.
+Write for a reader with only the repository: include what they need to verify
+the change or keep from undoing it, and exclude what the diff shows, tool
+output, and alternatives weighed but not taken.
 
 Wrap body and footer lines at 72 characters except unbreakable URLs and inline
 code. The final metadata section is the footer block: separate it from the body
@@ -36,11 +37,11 @@ with a blank line, keep its entries contiguous, and put each entry on its own
 line. A native Git trailer uses `Token: value`, with one space after the colon
 and hyphens instead of spaces in its token. Use established hyphenated tokens
 such as `Signed-off-by` (never add `Co-authored-by` unless the user names a
-co-author, per the version-control rules); the supported conventional
-single-word tokens are `Cc`, `Link`, and `Reverts`. This bounded vocabulary
-keeps ordinary prose such as `Records: ...` unambiguous. Wrapped trailer values
-use indented continuation lines. `BREAKING CHANGE: description` is the
-Conventional Commits exception to the token rule and may continue flush left.
+co-author); the supported conventional single-word tokens are `Cc`, `Link`, and
+`Reverts`. This bounded vocabulary keeps ordinary prose such as `Records: ...`
+unambiguous. Wrapped trailer values use indented continuation lines.
+`BREAKING CHANGE: description` is the Conventional Commits exception to the
+token rule and may continue flush left.
 
 Issue-reference footers in agent-authored descriptions always use `Refs`, never
 `Closes`, `Fixes`, or `Resolves`, on every revision, including the last revision

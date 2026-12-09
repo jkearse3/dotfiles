@@ -1,122 +1,42 @@
-# The shell every agent frontend runs model-issued commands in, and the shared
-# rule that tells agents what that environment provides. Frontends otherwise
-# pick a shell on their own — Claude Code and OpenCode fall back to zsh when the
-# login shell is fish, and pi hardcodes `/bin/bash`, which is bash 3.2 on
-# macOS — so one session's commands can fail in another.
+# Use the same shell for model-issued commands across frontends. Claude Code
+# and OpenCode fall back to zsh when the login shell is fish, and Pi defaults
+# to /bin/bash, which is bash 3.2 on macOS.
 {
   config,
+  dotfilesPackages,
   lib,
   pkgs,
   ...
 }:
 let
-  # The tools the rule promises. Other home modules, mostly `modules/home/shell`,
-  # install them; the assertion below keeps the lists agreeing. A `version`
-  # names the wrapped tool's version for packages that do not carry one.
-  gnuTools = [
-    {
-      package = pkgs.coreutils;
-      commands = "coreutils";
-    }
-    {
-      package = pkgs.gnused;
-      commands = "sed";
-    }
-    {
-      package = pkgs.gawk;
-      commands = "awk (gawk)";
-    }
-    {
-      package = pkgs.gnugrep;
-      commands = "grep";
-    }
-    {
-      package = pkgs.findutils;
-      commands = "find, xargs";
-    }
+  # Keep the macOS command dialect rules/environment.md states true.
+  gnuTools = with pkgs; [
+    coreutils
+    gnused
+    gawk
+    gnugrep
+    findutils
   ];
-  otherTools = [
-    {
-      package = pkgs.ripgrep;
-      commands = "rg (ripgrep)";
-    }
-    {
-      package = pkgs.fd;
-      commands = "fd";
-    }
-    {
-      package = pkgs.jq;
-      commands = "jq";
-    }
-    {
-      package = pkgs.yq-go;
-      commands = "yq (mikefarah's Go yq)";
-    }
-    {
-      package = pkgs.difftastic;
-      commands = "difft (difftastic)";
-    }
-    {
-      package = pkgs.tokei;
-      commands = "tokei";
-    }
-    {
-      package = pkgs.ast-grep;
-      commands = "ast-grep";
-    }
-    {
-      package = pkgs.hyperfine;
-      commands = "hyperfine";
-    }
-    {
-      package = pkgs.moreutils-without-parallel;
-      commands = "sponge, ts, chronic (moreutils)";
-    }
-    {
-      package = pkgs.nix-index-with-db;
-      commands = "nix-locate (nix-index)";
-      inherit (pkgs.nix-index-unwrapped) version;
-    }
-    {
-      package = pkgs.comma-with-db;
-      commands = ", (comma)";
-      inherit (pkgs.comma) version;
-    }
+  # Keep every tool rules/shell-tools.md lists installed.
+  listedTools = [
+    dotfilesPackages.mermaid-ascii
+    dotfilesPackages.ports
+    dotfilesPackages.token-count
+    pkgs.ast-grep
+    pkgs.comma-with-db
+    pkgs.difftastic
+    pkgs.fd
+    pkgs.jq
+    pkgs.moreutils-without-parallel
+    pkgs.nix-index-with-db
+    pkgs.ripgrep
+    pkgs.tokei
+    pkgs.hyperfine
+    pkgs.yq-go
   ];
-  missingTools = lib.filter (tool: !(lib.elem tool.package config.home.packages)) (
-    gnuTools ++ otherTools
-  );
-
-  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
-  formatToolList = lib.concatMapStringsSep "\n" (
-    tool: "- ${tool.commands} ${tool.version or tool.package.version}"
-  );
-  gnuToolList = formatToolList gnuTools;
-  otherToolList = formatToolList otherTools;
-
-  # Versions come from the packages the generation installs, so the rule
-  # changes with them. `builtins.toFile` keeps the text out of a derivation,
-  # which lets the stitched instruction files read it at eval time.
-  shellEnvironmentRule = builtins.toFile "shell-environment.md" ''
-    # Shell Environment
-
-    Shell commands run non-interactively in GNU bash ${pkgs.bashInteractive.version}, whatever the
-    user's login or terminal shell is: write bash, not fish or zsh syntax.
-
-    The Nix home profile puts these GNU tools on PATH:
-
-    ${gnuToolList}${lib.optionalString isDarwin "\n\n${''
-      On macOS they shadow the BSD versions in `/usr/bin`: use GNU forms
-      (`sed -i`, `stat -c`, `date -d`), not BSD ones (`sed -i '''`, `stat -f`,
-      `date -j`). `tar` is still BSD tar.''}"}
-
-    The profile also puts these tools on PATH:
-
-    ${otherToolList}
-
-    Never search `/nix/store` as a whole with `find`, `grep`, `fd`, `rg`, or the
-    like: a store-wide scan saturates the CPU. Resolve the package path first,
-    from a known path, Nix metadata, or `nix-locate`, and search within it.'';
+  missing = lib.filter (tool: !(lib.elem tool config.home.packages));
+  missingTools = missing gnuTools;
+  missingListedTools = missing listedTools;
 in
 {
   imports = [ ./rules.nix ];
@@ -137,17 +57,24 @@ in
   config = {
     assertions = [
       {
+        # Pi's system prompt names no OS, so rules/environment.md states it.
+        assertion = pkgs.stdenv.hostPlatform.isDarwin;
+        message = "the agent environment rule says the machine runs macOS; make it name this blueprint's OS";
+      }
+      {
         assertion = missingTools == [ ];
-        message = "the shell-environment agent rule lists tools the home profile does not install: ${
-          lib.concatMapStringsSep ", " (tool: lib.getName tool.package) missingTools
+        message = "the agent environment rule lists GNU tools the home profile does not install: ${
+          lib.concatMapStringsSep ", " lib.getName missingTools
+        }";
+      }
+      {
+        assertion = missingListedTools == [ ];
+        message = "the agent tools rule lists tools the home profile does not install: ${
+          lib.concatMapStringsSep ", " lib.getName missingListedTools
         }";
       }
     ];
 
-    home.packages = [
-      pkgs.bashInteractive
-    ];
-
-    agents.sharedRules.shell-environment = shellEnvironmentRule;
+    home.packages = [ pkgs.bashInteractive ];
   };
 }

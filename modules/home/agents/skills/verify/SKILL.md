@@ -68,7 +68,7 @@ a readable file on disk, and say which, if any, do not.
 When the report was saved and `margin` is on `PATH`, serve it, because a browser
 on another machine, such as a Rex client's, receives only the one file it opens
 and loses the evidence beside it. Start `margin open <report>` so it outlives
-your turn, in its own terminal inside Rex as the Agent Terminals rule requires,
+your turn, in its own terminal inside Rex through the `agent-terminals` skill,
 and take the URL it prints; margin opens the page in the user's browser itself.
 Leave it running until the user asks you to stop it; then close its terminal, or
 end its process outside Rex. If `margin` is missing or fails to start, skip

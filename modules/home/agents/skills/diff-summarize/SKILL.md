@@ -95,17 +95,17 @@ Examples:
 
 5. **List the visible changes**. List what the diff adds, changes, or removes
    that a user, an API client, an operator, or the author of another module
-   could notice without reading the code, as the Alignment rule defines it.
-   Group them under Data, API, UI, Config, Side effects, Structure, Rules, and
-   Dependencies, in that order and only the groups the diff touches. Mark each
-   item `+` for added, `~` for changed, or `-` for removed, and give every `~`
-   as before → after. Read the declarations themselves, such as migrations,
-   schema files, route definitions, exported signatures, configuration options,
-   and manifests, rather than inferring them from file names. When the user
-   names a spec, or the summarized revisions came from one, start each item that
-   carries out an acceptance criterion with that criterion's ID, such as `AC3`,
-   list visible changes no criterion requires under `Not in spec`, and list
-   criteria the diff does not carry out under `Not built`.
+   could notice without reading the code. Group them under Data, API, UI,
+   Config, Side effects, Structure, Rules, and Dependencies, in that order and
+   only the groups the diff touches. Mark each item `+` for added, `~` for
+   changed, or `-` for removed, and give every `~` as before → after. Read the
+   declarations themselves, such as migrations, schema files, route definitions,
+   exported signatures, configuration options, and manifests, rather than
+   inferring them from file names. When the user names a spec, or the summarized
+   revisions came from one, start each item that carries out an acceptance
+   criterion with that criterion's ID, such as `AC3`, list visible changes no
+   criterion requires under `Not in spec`, and list criteria the diff does not
+   carry out under `Not built`.
 
 6. **Analyze the overall change**. After reviewing the changed files, write a
    concise overview of the diff as a whole. The overview should briefly describe

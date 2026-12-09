@@ -40,8 +40,8 @@ step or subagent, or which module owns a concept.
 Everything else is the builder's call, including names that stay inside one
 module, error handling, test layout, and how the code is organized. Do not try
 to foresee every detail: the build will reveal some the spec missed, and the
-builder handles them under the Alignment rule. Spend effort on getting the
-problem, the approach, and the expensive decisions right instead.
+builder decides them. Spend effort on getting the problem, the approach, and the
+expensive decisions right instead.
 
 ## Input
 
@@ -87,13 +87,12 @@ changes.
    fixed the approach, do not wait; decide it and list it among the choices you
    made.
 4. **Draft.** Write the remaining sections under Output against the agreed
-   `Approach`. Settle each decision the Depth test keeps as the reasoning rules
-   describe: record each one you decide with the option it rejected, and keep
-   each one the user owns as an Open question until answered. When the user
-   handed you their decisions under the reasoning rules, decide the ones the
-   handover covers. Record a design of yours that lost to the designer's under
-   `Decisions` with why. Check the draft for a fix to a symptom instead of the
-   problem and a decision that would be expensive if wrong.
+   `Approach`. Settle each decision the Depth test keeps: record each one you
+   decide with the option it rejected, and keep each one the user owns as an
+   Open question until answered. Under a handover, decide the ones it covers.
+   Record a design of yours that lost to the designer's under `Decisions` with
+   why. Check the draft for a fix to a symptom instead of the problem and a
+   decision that would be expensive if wrong.
 5. **Save.** For a new spec, choose a short lowercase kebab-case slug for the
    outcome and run `agent-store new --workspace <workspace-root> specs <slug>`,
    passing the absolute root of the repository the change belongs to. It
@@ -183,8 +182,8 @@ you", one line each with the option rejected, when there are any, then the spec.
 A spec with Open questions is blocked: ask them, write each answer into the
 spec, and present it again. After a spec without Open questions, offer in one
 line to `implement` it or publish it. Handing a spec to `implement`, saying to
-build it, or a handover the Alignment rule counts as agreement accepts it with
-every listed choice. Do not take a next step unasked.
+build it, or a handover accepts it with every listed choice. Do not take a next
+step unasked.
 
 Whenever you present a saved spec and `margin` is on `PATH`, add one line
 offering `margin open <path>` to read and comment on it in the browser. When the
@@ -211,5 +210,4 @@ the source: when it changes, offer to update the published issues.
   systems while writing the spec. Building it belongs to `implement`.
 - Do not expand the change to fill the template, or turn the builder's calls
   into user decisions.
-- Never decide a user-owned question the user has not handed you under the
-  reasoning rules.
+- Never decide a user-owned question the user has not handed you.

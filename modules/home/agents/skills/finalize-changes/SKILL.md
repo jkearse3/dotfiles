@@ -18,8 +18,8 @@ aggregate tree.
 ## Input
 
 - **Target**: verified working changes, or an explicit mutable history set
-  within the task's stack under the version-control rules. Do not infer a
-  rewrite boundary from unrelated ancestry.
+  within the task's stack. Do not infer a rewrite boundary from unrelated
+  ancestry.
 - **Boundary intent**: default to the fewest coherent revisions. Treat "single
   revision", "describe only", and "do not split" as single-revision intent.
 

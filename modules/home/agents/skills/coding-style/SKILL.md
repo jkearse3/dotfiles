@@ -171,6 +171,8 @@ exceeds the risk they remove.
 
 ### Handle Failure
 
+- Fix a defect at its root cause on every path it reaches; never mask the
+  symptom.
 - Handle or propagate every error with the context **Preserve Operational
   Trails** describes; never swallow one silently. Release acquired resources on
   every path, including failure.

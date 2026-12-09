@@ -95,3 +95,10 @@ proposing, adopting, or wiring a tool into it:
 - Pin every tool in Nix through this flake, so the same lock always yields the
   same tool. A prebuilt upstream release fetched by hash qualifies; an install
   script, a global package manager, or anything fetched unpinned does not.
+
+## Agent Rules
+
+Write each shared rule in `modules/home/agents/rules/` as a terse bullet list,
+one idea per bullet, no paragraphs. Rules may name skills; skills never name
+rules. Check the result with `nix run .#rules-print` and its cost with
+`nix run .#rules-tokens`.

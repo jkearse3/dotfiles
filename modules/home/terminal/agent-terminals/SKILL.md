@@ -4,15 +4,16 @@ description: >-
   Runs jobs, servers, and helper agent programs in Rex terminals the user can
   watch: launching them interactively, learning when they finish, collecting an
   agent's report from a file, and cleaning up. Use before starting any job,
-  server, or agent program in a Rex terminal, as the Agent Terminals rule
-  requires. Not for the harness's built-in subagents.
+  server, or agent program in a Rex terminal. Not for the harness's built-in
+  subagents.
 ---
 
 # Agent Terminals
 
 Run what you start where the user can watch it, and see it through to a result
-without the user having to tell you when it finishes. The Agent Terminals rule
-says when and sets the limits; this skill says how.
+without the user having to tell you when it finishes. Never type into an agent
+you started or answer its permission, trust, sign-in, or update prompts; tell
+the user what it asks.
 
 ## Multiplexer
 

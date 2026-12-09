@@ -32,11 +32,12 @@ Target and Fetch sections describe, with the same stops. Also stop when the PR
 is not open, or when its author is not the authenticated `gh` user
 (`gh api user --jq .login`): the fixes rewrite the head branch's history.
 
-Continue the head branch under its own name, tracking `"<headRefName>"@<remote>`
-as the version-control rules describe. Also stop when the local bookmark does
-not point at `headRefOid`, since it then carries unpushed changes or a stale
-head. Below, `<head>` is the revset `'"<headRefName>"'`, the local bookmark
-quoted as `pr-review` requires.
+Continue the head branch under its own name, tracking it with
+`jj bookmark track '"<headRefName>"' --remote <remote>` and confirming with
+`jj bookmark list --all '"<headRefName>"'`. Also stop when the local bookmark
+does not point at `headRefOid`, since it then carries unpushed changes or a
+stale head. Below, `<head>` is the revset `'"<headRefName>"'`, the local
+bookmark quoted as `pr-review` requires.
 
 The PR revisions, `<pr>` below, are the range
 `fork_point(<headRefOid> | "<baseRefName>"@<remote>)..<headRefOid>`. Record

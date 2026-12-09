@@ -17,12 +17,11 @@ The diff need not be perfect.
 
 - `landing`: a build, test, or lint check fails, or `commit-message validate`
   fails on a description by the configured user; a declared criterion is missed
-  or only partly met; the target makes visible, as the Alignment rule defines
-  it, something a declared complete list of what it may make visible does not
-  call for; when reviewed per revision, a revision relies on a later one to
-  build, pass its checks, or keep working, unless a decision accepts a breaking
-  change the revision declares; when reviewed as a whole, a material mismatch
-  with the stated intent.
+  or only partly met; the target makes visible something a declared complete
+  list of what it may make visible does not call for; when reviewed per
+  revision, a revision relies on a later one to build, pass its checks, or keep
+  working, unless a decision accepts a breaking change the revision declares;
+  when reviewed as a whole, a material mismatch with the stated intent.
 - `behavior`: a wrong result, lost or corrupted data, a crash or hang, a failure
   hidden or reported as success, or something that worked before breaking, such
   as a caller, configuration key, or stored data.

@@ -52,9 +52,9 @@ gives way when a confirmed finding's evidence, which that decision did not
 weigh, shows it is a mistake: decide the finding on that evidence, record the
 decision it replaces and each criterion it amends, and give every later review
 and fixer, in place of each criterion that states the replaced decision, that
-criterion amended to match, marked with the decision that amended it. When the
-replacement is a choice a handover would not cover under the reasoning rules,
-set the finding aside for the user instead.
+criterion amended to match, marked with the decision that amended it. When a
+handover would not cover the replacement, set the finding aside for the user
+instead.
 
 ## Loop
 
