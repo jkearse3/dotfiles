@@ -19,6 +19,11 @@ Run every command from the repository root.
   counts of the rendered rules file, working tree against `<rev>`; omit `--base`
   for current counts only)
 - Print the rendered agent rules: `nix run .#rules-print`
+- Compare what every blueprint installs with a revision:
+  `nix run .#blueprint-diff -- --base <rev>` (compares the built files, bin/,
+  and activation scripts, package versions, and Homebrew packages; exits 0 when
+  none differs, 1 when one does; run it after a refactor that should change
+  nothing)
 - Format: `nix fmt` (all file types via treefmt)
 - Check (standalone tests, formatting, and lint): `nix flake check`
 - Lint: `nix build --no-link .#lint` (builds only the lint flake checks and pi

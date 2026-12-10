@@ -73,6 +73,9 @@ pkgs.writeShellApplication {
     commit-message
     # rules-tokens counts the rendered agent rules.
     token-count
+    # blueprint-diff lists and compares the files of two builds.
+    pkgs.diffutils
+    pkgs.findutils
   ];
   text = ''
     # Prints the flake output that a blueprint's `home` or `system` apps build:
@@ -85,8 +88,14 @@ pkgs.writeShellApplication {
       *) return 1 ;;
       esac
     }
+
+    # Prints the ID of every blueprint in the inventory, one per line.
+    blueprint_ids() {
+      printf '%s\n' ${escapeShellArgs (builtins.attrNames blueprints)}
+    }
   ''
   + builtins.readFile ./flake-update.sh
   + builtins.readFile ./rules-tokens.sh
+  + builtins.readFile ./blueprint-diff.sh
   + builtins.readFile ./dotfiles-apps.sh;
 }

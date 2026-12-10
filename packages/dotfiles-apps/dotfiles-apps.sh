@@ -6,7 +6,9 @@
 # selected blueprint; package-update and flake-update, whose implementation
 # `flake-update.sh` holds, update dependencies; rules-tokens, implemented in
 # `rules-tokens.sh`, counts the tokens of the selected blueprint's agent rules,
-# and rules-print, implemented there too, prints them.
+# and rules-print, implemented there too, prints them. blueprint-diff,
+# implemented in `blueprint-diff.sh`, compares what every blueprint installs
+# with a base revision.
 # switch-home and switch-system refuse to run from a linked Git worktree or
 # secondary jj workspace unless given `--allow-worktree`.
 # `package.nix` prepends `blueprint_output`, generated from the flake's
@@ -89,8 +91,29 @@ tree, without building it.
   --help                      print this usage
 EOF
 		;;
+	blueprint-diff)
+		cat <<EOF
+usage: nix run .#blueprint-diff -- --base <revision> [--blueprint <blueprint-id>]...
+
+Compares what each blueprint's Home Manager and nix-darwin configurations
+install at a base revision and in the working tree. A configuration whose
+derivation is unchanged is reported without building; the others are built
+on both sides and compared: their files (Home Manager's home-files,
+home-path/etc, and home-path/bin; nix-darwin's etc, Library, user, and
+sw/bin) and activation scripts, with store hashes normalized; the package
+versions and sizes nix store diff-closures reports; and Homebrew taps, brews,
+and casks. Exits 0 when none of these differs, 1 when one does, and 2 on an
+error.
+
+  --base <revision>           the jj revision (a Git revision outside jj) to
+                              compare with; required
+  --blueprint <blueprint-id>  compare only this blueprint; repeatable; every
+                              blueprint when omitted
+  --help                      print this usage
+EOF
+		;;
 	*)
-		echo "usage: nix run .#<build-home|switch-home|build-system|switch-system|package-update|flake-update|rules-tokens|rules-print> -- [options]"
+		echo "usage: nix run .#<build-home|switch-home|build-system|switch-system|package-update|flake-update|rules-tokens|rules-print|blueprint-diff> -- [options]"
 		;;
 	esac
 }
@@ -112,6 +135,7 @@ accepts_option() {
 	switch-home:--allow-worktree | switch-system:--allow-worktree) ;;
 	rules-tokens:--blueprint | rules-tokens:--base | rules-tokens:--json) ;;
 	rules-print:--blueprint) ;;
+	blueprint-diff:--blueprint | blueprint-diff:--base) ;;
 	*) return 1 ;;
 	esac
 }
@@ -281,11 +305,11 @@ main() {
 	local command=${1-}
 	shift || true
 	case $command in
-	build-home | switch-home | build-system | switch-system | package-update | flake-update | rules-tokens | rules-print) ;;
+	build-home | switch-home | build-system | switch-system | package-update | flake-update | rules-tokens | rules-print | blueprint-diff) ;;
 	*) fail_usage "$command" "unknown command '$command'" ;;
 	esac
 
-	local blueprint_id="" is_dry_run="" allows_worktree="" base_rev="" is_json=""
+	local blueprint_id="" blueprint_ids=() is_dry_run="" allows_worktree="" base_rev="" is_json=""
 	while [[ $# -gt 0 ]]; do
 		accepts_option "$command" "$1" || fail_usage "$command" "$command does not accept '$1'"
 		case $1 in
@@ -296,6 +320,7 @@ main() {
 		--blueprint)
 			[[ $# -ge 2 && -n $2 ]] || fail_usage "$command" "--blueprint requires a blueprint ID"
 			blueprint_id=$2
+			blueprint_ids+=("$2")
 			shift
 			;;
 		--base)
@@ -320,6 +345,10 @@ main() {
 		require_main_checkout "$command"
 	fi
 
+	if [[ $command == blueprint-diff && -z $base_rev ]]; then
+		fail_usage "$command" "blueprint-diff requires --base"
+	fi
+
 	if [[ $command == package-update ]]; then
 		package_update "$is_dry_run"
 		return
@@ -339,6 +368,11 @@ main() {
 		# Standard output carries only the counts, which --json makes JSON.
 		select_blueprint home "$blueprint_id" >&2
 		rules_tokens "$output_name" "$base_rev" "$is_json"
+		return
+	fi
+
+	if [[ $command == blueprint-diff ]]; then
+		blueprint_diff "$base_rev" "${blueprint_ids[@]}"
 		return
 	fi
 

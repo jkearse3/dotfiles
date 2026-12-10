@@ -1,5 +1,6 @@
 # Registers the flake apps that build and switch the selected blueprint, update
-# dependencies, and count the tokens of or print its agent rules:
+# dependencies, count the tokens of or print its agent rules, and compare what
+# every blueprint installs with a base revision:
 # `nix run .#<app> --
 # [options]` from the repository root.
 # Each app runs the `dotfiles-apps` script (`packages/dotfiles-apps`) with its
@@ -13,6 +14,8 @@
 # flake-update skill quotes still appear. `dotfiles-apps-rules-tokens` tests how
 # rules-tokens resolves a base revision and counts and compares the rules, using
 # a stub `nix` and real jj and Git repositories, and what rules-print prints.
+# `dotfiles-apps-blueprint-diff` tests what blueprint-diff evaluates, builds,
+# and reports, using a stub `nix` and a real jj repository.
 {
   config,
   lib,
@@ -53,6 +56,7 @@ in
         flake-update = mkDotfilesApp "flake-update" "Update flake inputs and package pins, check the flake, build the selected blueprint's configurations, and commit with jj";
         rules-tokens = mkDotfilesApp "rules-tokens" "Count the tokens of the selected blueprint's agent rules, per rule, optionally against a base revision";
         rules-print = mkDotfilesApp "rules-print" "Print the selected blueprint's rendered agent rules file";
+        blueprint-diff = mkDotfilesApp "blueprint-diff" "Compare what every blueprint installs at a base revision and in the working tree";
       };
 
       checks = {
@@ -79,6 +83,25 @@ in
                   (lib.systems.elaborate testedBlueprintSystem).rust.rustcTarget
                 ]
               } ${../packages/dotfiles-apps/skills/flake-update/SKILL.md}
+              touch "$out"
+            '';
+        dotfiles-apps-blueprint-diff =
+          pkgs.runCommand "dotfiles-apps-blueprint-diff"
+            {
+              nativeBuildInputs = [
+                pkgs.git
+                pkgs.jq
+                pkgs.jujutsu
+              ];
+            }
+            ''
+              bash ${../packages/dotfiles-apps/blueprint-diff-test.sh} ${lib.getExe dotfilesApps} ${
+                lib.escapeShellArgs [
+                  testedBlueprintId
+                  config.flake.blueprints.${testedBlueprintId}.homeConfigurationName
+                  config.flake.blueprints.${testedBlueprintId}.darwinConfigurationName
+                ]
+              }
               touch "$out"
             '';
         dotfiles-apps-rules-tokens =
