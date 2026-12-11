@@ -4,7 +4,6 @@
   config,
   pkgs,
   lib,
-  mkNonoWrapper,
   ...
 }:
 let
@@ -15,9 +14,10 @@ let
       agentInteractivePolicy
       agentLauncher
       lib
-      mkNonoWrapper
       pkgs
       ;
+    # From the nono feature, which a blueprint must select alongside this one.
+    mkNonoWrapper = config.nono.mkWrapper;
     # From the secrets feature, which a blueprint must select alongside this one.
     mkSecretEnvironmentWrapper = config.secrets.mkWrapper;
   };

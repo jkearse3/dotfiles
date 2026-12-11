@@ -9,10 +9,10 @@
   allowCwd ? true,
   command ? null,
 }:
-assert lib.assertMsg (profile != "") "mkNonoWrapper: profile must not be empty";
+assert lib.assertMsg (profile != "") "nono.mkWrapper: profile must not be empty";
 assert lib.assertMsg (
   command == null || command != ""
-) "mkNonoWrapper: command must be null or non-empty";
+) "nono.mkWrapper: command must be null or non-empty";
 let
   wrapperName = if name != null then name else profile;
   dockerEnv = # bash

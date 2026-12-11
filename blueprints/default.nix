@@ -31,7 +31,6 @@ let
       ../modules/home/media
       ../modules/home/neovim
       ../modules/home/nix
-      ../modules/home/nono
       ../modules/home/playwright-cli
       ../modules/home/protobuf
       ../modules/home/python
@@ -54,6 +53,7 @@ let
 
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
+    "nono"
     "rex"
     "secrets"
     "shell"

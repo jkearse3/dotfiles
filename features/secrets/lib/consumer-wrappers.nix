@@ -22,8 +22,8 @@ let
   consumerPackages =
     manifest:
     let
-      # Stands in for nono's sandbox wrapper, recording that the launch passed
-      # through it.
+      # Stands in for the nono feature's sandbox wrapper, recording that the
+      # launch passed through it.
       mkNonoWrapper =
         {
           name,
@@ -43,7 +43,7 @@ let
           '';
         };
       args = {
-        inherit lib mkNonoWrapper;
+        inherit lib;
         pkgs = pkgs // {
           llm-agents = {
             pi = child "pi";
@@ -52,6 +52,7 @@ let
         };
         config = {
           agents.shellPath = "${pkgs.bash}/bin/bash";
+          nono.mkWrapper = mkNonoWrapper;
           secrets.mkWrapper = import ./mk-wrapper.nix {
             inherit lib manifest;
             pkgs = pkgs // {

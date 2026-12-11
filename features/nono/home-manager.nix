@@ -34,7 +34,7 @@ let
         config.dotfiles.gitKey.handle
         config.dotfiles.hostsKey.handle
       ];
-  mkNonoWrapper = import ./mkNonoWrapper.nix {
+  mkNonoWrapper = import ./mk-wrapper.nix {
     pkgs = pkgs // {
       inherit nono;
     };
@@ -181,15 +181,27 @@ let
   };
 in
 {
-  _module.args.mkNonoWrapper = mkNonoWrapper;
+  options.nono.mkWrapper = lib.mkOption {
+    type = lib.types.functionTo lib.types.package;
+    readOnly = true;
+    description = ''
+      Builds a wrapper that runs a command inside the nono sandbox with a named
+      profile. Takes `{ name, command, profile }`; see
+      `features/nono/mk-wrapper.nix`.
+    '';
+  };
 
-  home.packages = [ nono ];
+  config = {
+    nono.mkWrapper = mkNonoWrapper;
 
-  home.file.".config/nono/profiles/coding-agents.json" = {
-    source = pkgs.runCommandLocal "coding-agents.json" {
-      nativeBuildInputs = [ pkgs.jq ];
-      json = builtins.toJSON profile;
-      passAsFile = [ "json" ];
-    } "jq . $jsonPath > $out";
+    home.packages = [ nono ];
+
+    home.file.".config/nono/profiles/coding-agents.json" = {
+      source = pkgs.runCommandLocal "coding-agents.json" {
+        nativeBuildInputs = [ pkgs.jq ];
+        json = builtins.toJSON profile;
+        passAsFile = [ "json" ];
+      } "jq . $jsonPath > $out";
+    };
   };
 }

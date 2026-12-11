@@ -15,6 +15,7 @@ let
   # Every feature, wired explicitly: a feature directory missing here fails
   # evaluation below, and a file nothing imports has no effect.
   featureNames = [
+    "nono"
     "rex"
     "secrets"
     "shell"
