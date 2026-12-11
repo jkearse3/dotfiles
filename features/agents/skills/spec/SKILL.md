@@ -176,6 +176,10 @@ the same.>
   with only the details a different approach could get wrong, such as a field, a
   flag, or what a failure looks like. At least one `Verify:` observes the goal
   end to end, such as the problem's symptom no longer occurring.
+- State as criteria the assumptions the change's correctness rests on about how
+  its environment behaves, such as ordering, timing, repetition, failure
+  partway, concurrent versions, or data changing underneath, and what must hold
+  when each one breaks.
 - When the work lands in several steps that are each usable alone, group the
   criteria under `### <n>. <name>` headings in landing order.
 - Number needs `N1`, criteria `AC1`, decisions `D1`, and questions `Q1` across
