@@ -67,8 +67,12 @@ To build against a local checkout of the `dotfiles-private` input, set
   ordinary nix-darwin module; split either into part files it imports.
 - Register a feature's own checks in `checks.nix`, named in the manifest as
   `checks = ./checks.nix`; they run as `<feature>-<check>`.
-- Declare in `requires` every feature whose options a feature's modules read.
-- Name a feature's own options after the feature, such as `ssh.keyHandles`.
+- Declare in `requires` every feature whose options a feature's modules read or
+  set, or whose installed tools it relies on.
+- The `feature-<name>` check evaluates each feature with only those and names a
+  missing feature whose options it reads or sets; it cannot see tool reliance.
+- Declare a feature's options only under its own name, such as `ssh.keyHandles`;
+  the `feature-<name>` check fails on any other new top-level name.
 - Put a Mac app's Homebrew cask in the feature that configures it, which then
   requires `homebrew`; `apps` holds casks no feature configures.
 - A blueprint applies a feature by listing `<name>` in `features`.

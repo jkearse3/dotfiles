@@ -44,17 +44,28 @@ a module file the manifest does not name, a requirement naming no feature, and a
 directory under `features/` missing from the list each fail evaluation with a
 message naming the file and the fix. A blueprint applies a feature by listing
 its name in `features`; selecting one without a feature it requires fails,
-naming the blueprint, the feature, and what to add. A feature reads only files
-in its own directory, so it reaches another feature only through `requires` and
-that feature's options. The `lint-features` check enforces this: an ast-grep
-rule in `flake/lint/features` finds every path literal that goes up a directory,
-and `check-parent-paths.sh` fails each one that resolves outside the feature,
-saying what to use instead; one that stays inside, such as `../skills.nix` from
-a subdirectory, is allowed. Nix itself refuses absolute paths in flake
-evaluation, and features receive no `self`. A path built from strings, such as
-`./sub + "/../x"`, still gets through; that takes intent, and review sees it. A
-feature's modules take packages from `pkgs` and other flake values from the
-`dotfiles.*` options described under Module Interfaces.
+naming the blueprint, the feature, and what to add. The generated
+`feature-<name>` checks keep the option dependencies in `requires` accurate:
+each evaluates one feature's configurations with only the features it requires,
+every other feature's option namespace replaced by a stand-in that fails naming
+the requirement to add when the feature reads or sets it, and any other thrown
+error preceded by a trace saying which feature was checked; an error Nix cannot
+catch, such as a missing attribute, fails without the trace. A feature's
+reliance on another's installed tools, such as a command its configuration runs
+from the home profile, is invisible to the check and declared in `requires` by
+hand. The stand-ins work because a feature declares options only under its own
+name; the same check fails, naming the feature, when one adds any other
+top-level option name. A feature reads only files in its own directory, so it
+reaches another feature only through `requires` and that feature's options. The
+`lint-features` check enforces this: an ast-grep rule in `flake/lint/features`
+finds every path literal that goes up a directory, and `check-parent-paths.sh`
+fails each one that resolves outside the feature, saying what to use instead;
+one that stays inside, such as `../skills.nix` from a subdirectory, is allowed.
+Nix itself refuses absolute paths in flake evaluation, and features receive no
+`self`. A path built from strings, such as `./sub + "/../x"`, still gets
+through; that takes intent, and review sees it. A feature's modules take
+packages from `pkgs` and other flake values from the `dotfiles.*` options
+described under Module Interfaces.
 
 `blueprints/default.nix` contains complete reusable configuration recipes. A
 blueprint selects features by name for a typed platform, user identity, and

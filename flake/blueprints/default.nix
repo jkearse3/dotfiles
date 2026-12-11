@@ -137,6 +137,141 @@ let
     else
       throw (lib.concatStringsSep "\n" errors);
 
+  # `name` and every feature it requires, directly or through another, each
+  # once; a cycle of requirements ends where it meets a feature already listed.
+  requiresClosure =
+    name:
+    map (entry: entry.key) (
+      builtins.genericClosure {
+        startSet = [ { key = name; } ];
+        operator = entry: map (key: { inherit key; }) config.dotfiles.features.${entry.key}.requires;
+      }
+    );
+
+  # A stand-in blueprint for the `feature-<name>` checks that selects `features`
+  # and adds `homeModule` and `darwinModule`. Its identity and state versions
+  # are those of the first declared blueprint; nothing about them is
+  # feature-specific.
+  isolationSpec =
+    {
+      system,
+      name,
+      features,
+      homeModule ? { },
+      darwinModule ? { },
+    }:
+    let
+      reference = lib.head (lib.attrValues config.dotfiles.blueprintDeclarations);
+    in
+    {
+      blueprintId = "feature-${name}";
+      inherit system features;
+      inherit (reference) user;
+      home = {
+        inherit (reference.home) stateVersion;
+        module = homeModule;
+      };
+      darwin = {
+        inherit (reference.darwin) stateVersion;
+        module = darwinModule;
+      };
+    };
+
+  # A module declaring, for each feature in `absent` whose name is not already
+  # an option namespace in `builtinOptions`, a stand-in option under that name.
+  # Features declare their options under their own name, so reading or setting
+  # it means `feature` depends on that absent feature; the stand-in fails saying
+  # so, where the module system would fail with an attribute error that names
+  # neither feature.
+  absentFeatureOptions =
+    feature: builtinOptions: absent:
+    let
+      fix = absentFeature: "add \"${absentFeature}\" to `requires` in features/${feature}/default.nix";
+      standIn =
+        absentFeature:
+        lib.mkOption {
+          type = lib.mkOptionType {
+            name = "absent-feature";
+            merge =
+              loc: _:
+              throw "feature `${feature}` sets options under `${lib.showOption loc}`, which feature `${absentFeature}` declares, but `${feature}` does not require it; ${fix absentFeature}.";
+          };
+          default = throw "feature `${feature}` reads options under `${absentFeature}`, which feature `${absentFeature}` declares, but `${feature}` does not require it; ${fix absentFeature}.";
+          internal = true;
+          visible = false;
+        };
+    in
+    {
+      options = lib.genAttrs (lib.filter (
+        absentFeature: !(builtinOptions ? ${absentFeature})
+      ) absent) standIn;
+    };
+
+  # `value` once `configuration`, evaluated with `features` and stand-ins for
+  # the `absent` ones, passes the `feature-<name>` checks: its features declare
+  # options only under their own names, and every stand-in a feature sets has
+  # been merged, which fails naming the feature. No other module reads an absent
+  # feature's options, so a definition would otherwise pass unnoticed.
+  # `builtinOptions` are the options of a configuration without features.
+  checkedPath =
+    {
+      features,
+      absent,
+      builtinOptions,
+    }:
+    configuration: value:
+    let
+      # A stand-in's own default has priority 1500 (`mkOptionDefault`); any
+      # definition has less.
+      setStandIns = lib.filter (
+        absentFeature:
+        !(builtinOptions ? ${absentFeature}) && configuration.options.${absentFeature}.highestPrio < 1500
+      ) absent;
+      errors = strayNamespaceErrors { inherit features absent builtinOptions; } configuration;
+    in
+    if errors != [ ] then
+      throw (lib.concatStringsSep "\n" errors)
+    else
+      builtins.deepSeq (map (absentFeature: configuration.config.${absentFeature}) setStandIns) value;
+
+  # One message for each top-level option namespace that `configuration` adds
+  # beyond `builtinOptions`, other than the names of its `features` and the
+  # stand-ins for the `absent` ones, naming the feature that declares it. Each
+  # such namespace must be a selected feature's name, or the stand-ins could
+  # not find a feature that reads it.
+  strayNamespaceErrors =
+    {
+      features,
+      absent,
+      builtinOptions,
+    }:
+    configuration:
+    let
+      strayNamespaces = lib.subtractLists (features ++ absent) (
+        lib.subtractLists (lib.attrNames builtinOptions) (lib.attrNames configuration.options)
+      );
+      # The feature directory that declares the options under `namespace`,
+      # from the declaration's file.
+      declaringFeature =
+        namespace:
+        let
+          declarations = lib.concatMap (option: option.declarations) (
+            lib.collect lib.isOption configuration.options.${namespace}
+          );
+          matches = lib.concatMap (
+            file: lib.defaultTo [ ] (builtins.match ".*/features/([^/]+)/.*" (toString file))
+          ) declarations;
+        in
+        if matches == [ ] then "one of ${lib.concatStringsSep ", " features}" else lib.head matches;
+      strayNamespaceError =
+        namespace:
+        let
+          feature = declaringFeature namespace;
+        in
+        "feature `${feature}` declares options under `${namespace}`; a feature declares options only under its own name, `${feature}.*`, so other features' checks can tell when they read them without requiring it.";
+    in
+    map strayNamespaceError strayNamespaces;
+
   blueprintOutputSpecs = lib.mapAttrs (blueprintId: blueprint: {
     inherit blueprintId;
     inherit (blueprint)
@@ -251,70 +386,212 @@ in
             builtins.unsafeDiscardStringContext
               config.flake.darwinConfigurations.${blueprint.darwinConfigurationName}.system.drvPath;
         }) (lib.filterAttrs (_: blueprint: blueprint.system == system) config.flake.blueprints);
+
+        # One `feature-<name>` check per feature: it evaluates the feature's
+        # Home Manager and nix-darwin configurations with only the features it
+        # requires, so a feature that depends on another without requiring it
+        # fails here, even when every blueprint happens to select both. Every
+        # other feature's option namespace is a stand-in that fails naming the
+        # missing requirement. Any other thrown error, such as a module system
+        # type error, is preceded by a trace saying which feature was checked and
+        # how; `tryEval` cannot catch other errors, such as a missing attribute,
+        # which fail without it. It evaluates without building, as
+        # eval-blueprints does.
+        noFeatures = isolationSpec {
+          inherit system;
+          name = "none";
+          features = [ ];
+        };
+        builtinHomeOptions = (mkHomeConfiguration noFeatures).options;
+        builtinDarwinOptions = (mkDarwinConfiguration noFeatures).options;
+
+        isolationChecks = lib.mapAttrs' (
+          name: _:
+          let
+            features = lib.sort lib.lessThan (requiresClosure name);
+            absent = lib.subtractLists features (lib.attrNames config.dotfiles.features);
+            spec = isolationSpec {
+              inherit system name features;
+              homeModule = absentFeatureOptions name builtinHomeOptions absent;
+              darwinModule = absentFeatureOptions name builtinDarwinOptions absent;
+            };
+            hasHalf = half: lib.any (feature: config.dotfiles.features.${feature}.${half} != null) features;
+            homeConfiguration = mkHomeConfiguration spec;
+            darwinConfiguration = mkDarwinConfiguration spec;
+            derivationPaths =
+              lib.optional (hasHalf "homeManager") (
+                checkedPath {
+                  inherit features absent;
+                  builtinOptions = builtinHomeOptions;
+                } homeConfiguration homeConfiguration.activationPackage.drvPath
+              )
+              ++ lib.optional (hasHalf "darwin") (
+                checkedPath {
+                  inherit features absent;
+                  builtinOptions = builtinDarwinOptions;
+                } darwinConfiguration darwinConfiguration.system.drvPath
+              );
+            evaluated = builtins.tryEval (builtins.deepSeq derivationPaths derivationPaths);
+            checked =
+              if evaluated.success then
+                derivationPaths
+              else
+                builtins.trace "The error below comes from the feature-${name} check, which evaluates feature `${name}` with only the features it requires (${if features == [ name ] then "none" else lib.concatStringsSep ", " (lib.remove name features)}). If `${name}` relies on another feature, add that feature to `requires` in features/${name}/default.nix." derivationPaths;
+          in
+          lib.nameValuePair "feature-${name}" (
+            pkgs.writeText "feature-${name}" (
+              builtins.unsafeDiscardStringContext (lib.concatStringsSep "\n" checked)
+            )
+          )
+        ) config.dotfiles.features;
       in
       {
         packages.eval-blueprints = pkgs.writeText "eval-blueprints.json" (
           builtins.toJSON blueprintDerivationPaths
         );
 
-        # Tests how unmet feature requirements and features listed twice are
-        # found, on fixed features.
-        checks.feature-requirements =
-          let
-            features = {
-              agents.requires = [
-                "secrets"
-                "nono"
-              ];
-              secrets.requires = [ ];
-              nono.requires = [ ];
-            };
-            failures = lib.runTests {
-              testAllMet = {
-                expr = missingRequirements features [
-                  "agents"
-                  "nono"
+        # Tests, on fixed features, how unmet feature requirements and features
+        # listed twice are found, and how the `feature-<name>` checks find a
+        # feature that reads or sets an absent feature's options or declares
+        # options outside its own name.
+        checks = isolationChecks // {
+          feature-requirements =
+            let
+              features = {
+                agents.requires = [
                   "secrets"
-                ];
-                expected = [ ];
-              };
-              testOneMissing = {
-                expr = missingRequirements features [
-                  "agents"
                   "nono"
                 ];
-                expected = [
-                  {
-                    feature = "agents";
-                    required = "secrets";
-                  }
-                ];
+                secrets.requires = [ ];
+                nono.requires = [ ];
               };
-              testUnselectedFeatureIgnored = {
-                expr = missingRequirements features [ "nono" ];
-                expected = [ ];
+
+              # Feature `x`'s `module`, evaluated as a `feature-x` check would,
+              # beside feature `y`, which declares `y.enable`, or `y`'s stand-in
+              # when `isYAbsent`.
+              fixtureBuiltinOptions = (lib.evalModules { modules = [ ]; }).options;
+              isolationFixture =
+                { module, isYAbsent }:
+                let
+                  absent = lib.optional isYAbsent "y";
+                  isolation = {
+                    features = [ "x" ] ++ lib.optional (!isYAbsent) "y";
+                    inherit absent;
+                    builtinOptions = fixtureBuiltinOptions;
+                  };
+                  configuration = lib.evalModules {
+                    modules = [
+                      module
+                      { options.x.enable = lib.mkOption { default = false; }; }
+                      (
+                        if isYAbsent then
+                          absentFeatureOptions "x" fixtureBuiltinOptions absent
+                        else
+                          { options.y.enable = lib.mkOption { default = false; }; }
+                      )
+                    ];
+                  };
+                in
+                {
+                  # Whether the check passes, which `tryEval` can tell only
+                  # because each failure it tests is a `throw`.
+                  passes =
+                    (builtins.tryEval (
+                      checkedPath isolation configuration (builtins.deepSeq configuration.config "checked")
+                    )).success;
+                  strayNamespaceErrors = strayNamespaceErrors isolation configuration;
+                };
+              readsY = {
+                module = { config, ... }: { x.enable = config.y.enable; };
               };
-              testDuplicateFound = {
-                expr = duplicateFeatures [
-                  "nono"
-                  "agents"
-                  "nono"
-                ];
-                expected = [ "nono" ];
+              setsY = {
+                module.y.enable = true;
               };
-              testNoDuplicates = {
-                expr = duplicateFeatures [
-                  "agents"
-                  "nono"
-                ];
-                expected = [ ];
+
+              failures = lib.runTests {
+                testAllMet = {
+                  expr = missingRequirements features [
+                    "agents"
+                    "nono"
+                    "secrets"
+                  ];
+                  expected = [ ];
+                };
+                testOneMissing = {
+                  expr = missingRequirements features [
+                    "agents"
+                    "nono"
+                  ];
+                  expected = [
+                    {
+                      feature = "agents";
+                      required = "secrets";
+                    }
+                  ];
+                };
+                testUnselectedFeatureIgnored = {
+                  expr = missingRequirements features [ "nono" ];
+                  expected = [ ];
+                };
+                testDuplicateFound = {
+                  expr = duplicateFeatures [
+                    "nono"
+                    "agents"
+                    "nono"
+                  ];
+                  expected = [ "nono" ];
+                };
+                testNoDuplicates = {
+                  expr = duplicateFeatures [
+                    "agents"
+                    "nono"
+                  ];
+                  expected = [ ];
+                };
+                testReadOfAbsentFeatureFails = {
+                  expr = (isolationFixture (readsY // { isYAbsent = true; })).passes;
+                  expected = false;
+                };
+                testReadOfRequiredFeaturePasses = {
+                  expr = (isolationFixture (readsY // { isYAbsent = false; })).passes;
+                  expected = true;
+                };
+                testSetOfAbsentFeatureFails = {
+                  expr = (isolationFixture (setsY // { isYAbsent = true; })).passes;
+                  expected = false;
+                };
+                testSetOfRequiredFeaturePasses = {
+                  expr = (isolationFixture (setsY // { isYAbsent = false; })).passes;
+                  expected = true;
+                };
+                testStrayNamespaceNamed = {
+                  expr =
+                    (isolationFixture {
+                      module = {
+                        _file = "/fixture/features/x/home-manager.nix";
+                        options.notes.enable = lib.mkOption { default = false; };
+                      };
+                      isYAbsent = true;
+                    }).strayNamespaceErrors;
+                  expected = [
+                    "feature `x` declares options under `notes`; a feature declares options only under its own name, `x.*`, so other features' checks can tell when they read them without requiring it."
+                  ];
+                };
+                testStrayNamespaceFails = {
+                  expr =
+                    (isolationFixture {
+                      module.options.notes.enable = lib.mkOption { default = false; };
+                      isYAbsent = false;
+                    }).passes;
+                  expected = false;
+                };
               };
-            };
-          in
-          assert lib.assertMsg (
-            failures == [ ]
-          ) "feature-requirements tests failed: ${builtins.toJSON failures}";
-          pkgs.writeText "feature-requirements" "";
+            in
+            assert lib.assertMsg (
+              failures == [ ]
+            ) "feature-requirements tests failed: ${builtins.toJSON failures}";
+            pkgs.writeText "feature-requirements" "";
+        };
       };
   };
 }
