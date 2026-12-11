@@ -39,17 +39,17 @@ let
       profile = profiles.${profileName};
     in
     assert lib.assertMsg (builtins.isAttrs profile)
-      "manifestPolicy: profile '${profileName}' must contain secret declarations";
+      "secretspec.toml: profile '${profileName}' must contain secret declarations";
     lib.all (
       secretName:
       let
         declaration = profile.${secretName};
       in
       assert lib.assertMsg (builtins.isAttrs declaration)
-        "manifestPolicy: secret '${profileName}.${secretName}' must be a declaration";
+        "secretspec.toml: secret '${profileName}.${secretName}' must be a declaration";
       lib.assertMsg (builtins.isBool (
         declaration.required or true
-      )) "manifestPolicy: required for '${profileName}.${secretName}' must be a boolean"
+      )) "secretspec.toml: required for '${profileName}.${secretName}' must be a boolean"
     ) (builtins.attrNames profile)
   ) (builtins.attrNames profiles);
 
@@ -60,27 +60,27 @@ let
       members = scope.secrets or [ ];
     in
     assert lib.assertMsg (builtins.isAttrs scope)
-      "manifestPolicy: scope '${scopeName}' must contain a secrets list";
+      "secretspec.toml: scope '${scopeName}' must contain a secrets list";
     assert lib.assertMsg (
       builtins.isList members && members != [ ]
-    ) "manifestPolicy: scope '${scopeName}' must contain a nonempty secrets list";
+    ) "secretspec.toml: scope '${scopeName}' must contain a nonempty secrets list";
     assert lib.assertMsg (lib.all (
       name: builtins.isString name && builtins.match "[[:space:]]*" name == null
-    ) members) "manifestPolicy: scope '${scopeName}' members must be nonblank secret names";
+    ) members) "secretspec.toml: scope '${scopeName}' members must be nonblank secret names";
     assert lib.assertMsg (
       builtins.length (lib.unique members) == builtins.length members
-    ) "manifestPolicy: scope '${scopeName}' contains duplicate secret names";
+    ) "secretspec.toml: scope '${scopeName}' contains duplicate secret names";
     lib.assertMsg (lib.all (
       name: lib.elem name policy.allSecretNames
-    ) members) "manifestPolicy: scope '${scopeName}' references an undeclared secret"
+    ) members) "secretspec.toml: scope '${scopeName}' references an undeclared secret"
   ) (builtins.attrNames scopes);
 in
 assert lib.assertMsg (
   builtins.isAttrs profiles && profiles ? default
-) "manifestPolicy: the default profile is required";
+) "secretspec.toml: the default profile is required";
 assert lib.assertMsg (
   builtins.isAttrs scopes && scopes != { }
-) "manifestPolicy: at least one scope is required";
+) "secretspec.toml: at least one scope is required";
 assert validProfiles;
 assert validScopes;
 policy

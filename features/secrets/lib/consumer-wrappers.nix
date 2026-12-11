@@ -1,8 +1,10 @@
 # Import the consumer modules themselves, replacing only external dependencies.
 # Their launcher/secret/sandbox composition remains the production composition.
 {
+  consumerModules,
   lib,
   pkgs,
+  repositoryManifest,
   stub,
 }:
 let
@@ -20,50 +22,53 @@ let
   consumerPackages =
     manifest:
     let
+      # Stands in for nono's sandbox wrapper, recording that the launch passed
+      # through it.
+      mkNonoWrapper =
+        {
+          name,
+          command,
+          profile,
+        }:
+        assert profile == "coding-agents";
+        pkgs.writeShellApplication {
+          name = "nono-${name}";
+          text = ''
+            printf '%s\n' sandbox >> "$CONSUMER_TRACE"
+            if [ "''${EXCLUDED+x}" = x ]; then
+              echo 'excluded secret reached sandbox' >&2
+              exit 99
+            fi
+            exec ${lib.escapeShellArg command} "$@"
+          '';
+        };
       args = {
-        inherit lib;
+        inherit lib mkNonoWrapper;
         pkgs = pkgs // {
           llm-agents = {
             pi = child "pi";
             opencode = child "opencode";
           };
         };
-        config.agents.shellPath = "${pkgs.bash}/bin/bash";
+        config = {
+          agents.shellPath = "${pkgs.bash}/bin/bash";
+          secrets.mkWrapper = import ./mk-wrapper.nix {
+            inherit lib manifest;
+            pkgs = pkgs // {
+              secretspec = stub;
+            };
+          };
+        };
         agentInteractivePolicy.shellExports = "export TEST_INTERACTIVE_POLICY=applied";
         agentLauncher = { commandLine }: ''
           printf '%s\n' launcher >> "$CONSUMER_TRACE"
           exec ${commandLine}
         '';
-        mkNonoWrapper =
-          {
-            name,
-            command,
-            profile,
-          }:
-          assert profile == "coding-agents";
-          pkgs.writeShellApplication {
-            name = "nono-${name}";
-            text = ''
-              printf '%s\n' sandbox >> "$CONSUMER_TRACE"
-              if [ "''${EXCLUDED+x}" = x ]; then
-                echo 'excluded secret reached sandbox' >&2
-                exit 99
-              fi
-              exec ${lib.escapeShellArg command} "$@"
-            '';
-          };
-        mkSecretEnvironmentWrapper = import ../mkSecretEnvironmentWrapper.nix {
-          inherit lib manifest;
-          pkgs = pkgs // {
-            secretspec = stub;
-          };
-        };
       };
-      pi = (import ../../agents/pi/default.nix args).config.home.packages;
-      opencode = (import ../../agents/opencode/default.nix args).config.home.packages;
+      pi = (import consumerModules.pi args).config.home.packages;
+      opencode = (import consumerModules.opencode args).config.home.packages;
     in
     map lib.getExe (pi ++ opencode);
-  repositoryManifest = ../../../../secretspec.toml;
   requiredManifest = pkgs.writeText "required-consumers.toml" (
     builtins.replaceStrings [ "required = false" ] [ "required = true" ] (
       builtins.readFile repositoryManifest

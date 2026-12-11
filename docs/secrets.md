@@ -10,7 +10,7 @@ alias. No secret value or provider choice is ever committed.
   whole repository, not one per blueprint.
 - `~/.config/secretspec/` (machine-local, never committed) — maps the `dotfiles`
   alias to a concrete provider and stores values there.
-- `modules/home/secrets` — runs each consumer's command under `secretspec run`
+- `features/secrets` — runs each consumer's command under `secretspec run`
   against a fixed store-path manifest, the `default` profile, and the consumer's
   scope. `SECRETSPEC_PROVIDER` overrides the alias for a single invocation.
 

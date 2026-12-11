@@ -162,7 +162,9 @@ let
 
   # The module, imported by both builders, that gives every blueprint module
   # this flake's values as typed options.
-  flakeValuesModule = ./flake-values.nix;
+  flakeValuesModule = import ./flake-values.nix {
+    inherit (config.dotfiles) repoFiles;
+  };
 
   mkHomeConfiguration = import ./home-configuration.nix {
     inherit flakeValuesModule inputs withSystem;

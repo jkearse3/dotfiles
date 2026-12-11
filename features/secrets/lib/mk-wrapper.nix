@@ -15,12 +15,12 @@
   environmentName,
   command,
 }:
-assert lib.assertMsg (name != "") "mkSecretEnvironmentWrapper: name must not be empty";
-assert lib.assertMsg (command != "") "mkSecretEnvironmentWrapper: command must not be empty";
+assert lib.assertMsg (name != "") "secrets.mkWrapper: name must not be empty";
+assert lib.assertMsg (command != "") "secrets.mkWrapper: command must not be empty";
 let
   escapedCommand = lib.escapeShellArg command;
   escapedScope = lib.escapeShellArg environmentName;
-  manifestPolicy = (import ./manifestPolicy.nix { inherit lib; }) (builtins.readFile manifest);
+  manifestPolicy = (import ./manifest-policy.nix { inherit lib; }) (builtins.readFile manifest);
   scopePolicy = manifestPolicy.scopes.${environmentName};
   excludedSecretNames = lib.subtractLists scopePolicy.secretNames manifestPolicy.allSecretNames;
 
@@ -33,7 +33,7 @@ let
   };
 in
 assert lib.assertMsg (builtins.hasAttr environmentName manifestPolicy.scopes)
-  "mkSecretEnvironmentWrapper: unknown secret environment '${environmentName}'; declare its scope in secretspec.toml";
+  "secrets.mkWrapper: unknown secret environment '${environmentName}'; declare its scope in secretspec.toml";
 pkgs.writeShellApplication {
   inherit name;
   runtimeInputs = [

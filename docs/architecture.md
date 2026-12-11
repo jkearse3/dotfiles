@@ -218,14 +218,22 @@ No module receives a special argument. The other flake values every Home Manager
 and nix-darwin module of a blueprint may read are typed read-only options that
 `flake/blueprints/flake-values.nix` declares and both builders import:
 `dotfiles.nixConfig` is the `nixConfig` that `flake.nix` declares, which the Nix
-module copies into the user's Nix configuration.
+module copies into the user's Nix configuration, and `dotfiles.repoFiles` holds
+the repository files outside a module's directory that it may read, which
+`flake/repo-files.nix` names.
 
 Modules that contribute agent skills import `modules/home/agents/skills.nix`
-explicitly. Agent frontends import the modules providing the factories they use:
-nono for sandbox wrappers, secrets for secret-environment wrappers. These
-dependencies do not rely on another aggregate import or import ordering.
+explicitly. Agent frontends import nono, which provides sandbox wrappers, and
+read secret-environment wrappers from the `secrets.mkWrapper` option of the
+`secrets` feature, which a blueprint must select alongside them; without it,
+evaluation fails at the agent's read of `config.secrets`. These dependencies do
+not rely on another aggregate import or import ordering.
 
-`modules/home/secrets` owns secret resolution mechanics: it runs each consumer's
+A file outside `features/` that a feature reads, such as `secretspec.toml`,
+reaches it through the `dotfiles.repoFiles` option, set from
+`flake/repo-files.nix`, which names every such file.
+
+`features/secrets` owns secret resolution mechanics: it runs each consumer's
 command under SecretSpec against the committed, value-free `secretspec.toml`
 registry. Consuming modules name a logical secret environment only, which maps
 to a same-named SecretSpec scope. The concrete provider is machine-local state

@@ -1,8 +1,8 @@
 # Forced evaluation tests for the value-free manifest policy. Failure fixtures
 # use deepSeq so lazy fields cannot hide an invalid declaration or scope.
-{ lib }:
+{ lib, repositoryManifest }:
 let
-  evaluate = import ../manifestPolicy.nix { inherit lib; };
+  evaluate = import ./manifest-policy.nix { inherit lib; };
   rejects = text: !(builtins.tryEval (builtins.deepSeq (evaluate text) true)).success;
   fixture = ''
     [profiles.default]
@@ -229,10 +229,10 @@ lib.runTests {
   testUnknownLauncherScopeIsRejected = {
     expr =
       (builtins.tryEval (
-        import ../mkSecretEnvironmentWrapper.nix
+        import ./mk-wrapper.nix
           {
             inherit lib;
-            manifest = ../../../../secretspec.toml;
+            manifest = repositoryManifest;
             pkgs.writeShellApplication = application: application;
           }
           {
@@ -244,7 +244,7 @@ lib.runTests {
     expected = false;
   };
   testRepositoryManifest = {
-    expr = evaluate (builtins.readFile ../../../../secretspec.toml);
+    expr = evaluate (builtins.readFile repositoryManifest);
     expected = {
       scopeNames = [
         "opencode"

@@ -16,6 +16,8 @@
 # configurations.
 { config, lib, ... }:
 let
+  inherit (config.dotfiles) repoFiles;
+
   # The blueprint whose Home Manager configuration the `neovim-startup` check
   # starts Neovim from. It does not read the private flake input.
   neovimStartupBlueprint = config.flake.blueprints.laptop-dev-default;
@@ -195,9 +197,16 @@ in
 
           diff-review-eval-boundary = pkgs.callPackage ../packages/diff-review-eval/boundary-check.nix { };
 
-          manifest-policy = pkgs.callPackage ../modules/home/secrets/tests/check.nix { };
-          secret-wrappers = pkgs.callPackage ../modules/home/secrets/tests/check.nix {
+          # Runs the secrets feature's wrappers, and the pi and opencode
+          # launchers built on them, against a stand-in SecretSpec. It spans
+          # features, so it is registered here rather than in either one.
+          secret-wrappers = pkgs.callPackage ../features/secrets/lib/check.nix {
             test = "secret-wrappers";
+            repositoryManifest = repoFiles.secretspec;
+            consumerModules = {
+              pi = ../modules/home/agents/pi/default.nix;
+              opencode = ../modules/home/agents/opencode/default.nix;
+            };
           };
 
           # The home build runs this jj config migration's fixture test, but

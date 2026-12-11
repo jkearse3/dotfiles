@@ -3,10 +3,14 @@
   lib,
   runCommand,
   pkgs,
+  repositoryManifest,
+  # The agent modules whose launchers the secret-wrappers test runs, given by
+  # the caller because they live outside this feature.
+  consumerModules ? null,
   test ? "manifest-policy",
 }:
 let
-  failures = import ./manifest-policy.nix { inherit lib; };
+  failures = import ./manifest-policy-test.nix { inherit lib repositoryManifest; };
   manifest = pkgs.writeText "wrapper-test.toml" ''
     [project]
     name = "wrapper-test"
@@ -46,7 +50,7 @@ let
   '';
   wrapper =
     secretspec: environmentName:
-    import ../mkSecretEnvironmentWrapper.nix
+    import ./mk-wrapper.nix
       {
         inherit lib manifest;
         pkgs = pkgs // {
@@ -58,7 +62,15 @@ let
         inherit environmentName;
         command = "${child}";
       };
-  consumers = import ./consumer-wrappers.nix { inherit lib pkgs stub; };
+  consumers = import ./consumer-wrappers.nix {
+    inherit
+      consumerModules
+      lib
+      pkgs
+      repositoryManifest
+      stub
+      ;
+  };
 in
 if test == "manifest-policy" then
   assert lib.assertMsg (failures == [ ]) "manifest-policy tests failed: ${builtins.toJSON failures}";

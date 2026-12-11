@@ -16,6 +16,7 @@ let
   # evaluation below, and a file nothing imports has no effect.
   featureNames = [
     "rex"
+    "secrets"
     "shell"
   ];
 
@@ -91,8 +92,8 @@ let
         default = null;
         description = ''
           The feature's checks file, `./checks.nix`, if it has one: a function of
-          `{ pkgs, dotfiles }`, where `dotfiles` holds the flake values a check
-          may read, returning checks by name.
+          `{ pkgs, dotfiles }`, where `dotfiles` holds `repoFiles`, returning
+          checks by name.
         '';
       };
       requires = mkOption {
@@ -143,7 +144,7 @@ in
             lib.mapAttrs' (check: lib.nameValuePair "${name}-${check}") (
               import feature.checks {
                 inherit pkgs;
-                dotfiles = { };
+                dotfiles = { inherit (config.dotfiles) repoFiles; };
               }
             )
           )

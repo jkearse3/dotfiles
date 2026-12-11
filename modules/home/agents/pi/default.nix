@@ -5,7 +5,6 @@
   pkgs,
   lib,
   mkNonoWrapper,
-  mkSecretEnvironmentWrapper,
   ...
 }:
 let
@@ -17,9 +16,10 @@ let
       agentLauncher
       lib
       mkNonoWrapper
-      mkSecretEnvironmentWrapper
       pkgs
       ;
+    # From the secrets feature, which a blueprint must select alongside this one.
+    mkSecretEnvironmentWrapper = config.secrets.mkWrapper;
   };
 
   # The `pi` secret environment supplies EXA_API_KEY. It is optional: when
@@ -33,7 +33,6 @@ let
 in
 {
   imports = [
-    ../../secrets
     ../rules.nix
     ../skills.nix
   ];

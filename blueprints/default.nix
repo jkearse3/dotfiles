@@ -37,7 +37,6 @@ let
       ../modules/home/python
       ../modules/home/resterm
       ../modules/home/rust
-      ../modules/home/secrets
       ../modules/home/ssh
       ../modules/home/terminal
       ../modules/home/toml
@@ -56,6 +55,7 @@ let
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
     "rex"
+    "secrets"
     "shell"
   ];
 

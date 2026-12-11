@@ -9,7 +9,6 @@
   pkgs,
   lib,
   mkNonoWrapper,
-  mkSecretEnvironmentWrapper,
   ...
 }:
 let
@@ -261,9 +260,10 @@ let
       agentLauncher
       lib
       mkNonoWrapper
-      mkSecretEnvironmentWrapper
       pkgs
       ;
+    # From the secrets feature, which a blueprint must select alongside this one.
+    mkSecretEnvironmentWrapper = config.secrets.mkWrapper;
   };
 
   claudeLaunchers = mkAgentLaunchers {
@@ -323,7 +323,6 @@ in
 {
   imports = [
     ../../nono
-    ../../secrets
     ../skills.nix
     ../rules.nix
     ../shell.nix
