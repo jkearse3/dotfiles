@@ -24,7 +24,6 @@ let
     "media"
     "neovim"
     "nix"
-    "resterm"
     "ssh"
     "terminal"
     "vcs"

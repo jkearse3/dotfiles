@@ -30,7 +30,6 @@ let
     "nix"
     "nono"
     "playwright-cli"
-    "resterm"
     "rex"
     "secrets"
     "security"
