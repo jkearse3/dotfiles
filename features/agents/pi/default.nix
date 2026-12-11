@@ -16,10 +16,10 @@ let
       lib
       pkgs
       ;
-    # From the nono feature, which a blueprint must select alongside this one.
+    # From the nono feature, which the agents feature requires.
     mkNonoWrapper = config.nono.mkWrapper;
-    # From the secrets feature, which a blueprint must select alongside this one.
-    mkSecretEnvironmentWrapper = config.secrets.mkWrapper;
+    # From the secrets feature, which the agents feature requires.
+    mkSecretsWrapper = config.secrets.mkWrapper;
   };
 
   # The `pi` secret environment supplies EXA_API_KEY. It is optional: when
@@ -97,10 +97,10 @@ in
           registries = [
             {
               name = "shared";
-              sources = config.agents.sharedRules;
+              sources = config.agents.rules;
             }
           ];
-          order = config.agents.sharedRuleOrder;
+          order = config.agents.ruleOrder;
         };
 
         # Pi auto-discovers `<dir>/index.ts` under its standard global directory,

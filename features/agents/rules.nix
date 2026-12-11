@@ -15,27 +15,29 @@ let
 in
 {
   options.agents = {
-    sharedRules = lib.mkOption {
+    rules = lib.mkOption {
+      internal = true;
       type = lib.types.attrsOf lib.types.path;
       default = { };
       description = ''
-        Markdown rule files auto-registered from `modules/home/agents/rules`,
+        Markdown rule files auto-registered from `features/agents/rules`,
         keyed by file name without the `.md` suffix. Stitched agent instruction
         files select rules by the `shared/<name>` IDs listed in
-        `agents.sharedRuleOrder`; source paths should point at Markdown files.
+        `agents.ruleOrder`; source paths should point at Markdown files.
 
         Producers may also assign a path directly
-        (`agents.sharedRules.foo = ./bar.md;`).
+        (`agents.rules.foo = ./bar.md;`).
 
         Rule names must be unique; defining the same name in two modules with
         different sources fails evaluation during normal Nix option merging.
 
-        Rule load order comes from `agents.sharedRuleOrder`, which every
+        Rule load order comes from `agents.ruleOrder`, which every
         stitched consumer passes; the registry itself does not order rules. A
         registered rule that the order omits is silently dropped.
       '';
     };
-    sharedRuleOrder = lib.mkOption {
+    ruleOrder = lib.mkOption {
+      internal = true;
       type = lib.types.listOf lib.types.str;
       default = [
         "shared/environment"
@@ -50,5 +52,5 @@ in
     };
   };
 
-  config.agents.sharedRules = autoRegisterRules ./rules;
+  config.agents.rules = autoRegisterRules ./rules;
 }

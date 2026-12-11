@@ -204,8 +204,8 @@ in
             test = "secret-wrappers";
             repositoryManifest = repoFiles.secretspec;
             consumerModules = {
-              pi = ../modules/home/agents/pi/default.nix;
-              opencode = ../modules/home/agents/opencode/default.nix;
+              pi = ../features/agents/pi/default.nix;
+              opencode = ../features/agents/opencode/default.nix;
             };
           };
 

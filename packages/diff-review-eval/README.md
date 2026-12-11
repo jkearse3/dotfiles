@@ -54,7 +54,7 @@ and needs testing by hand. The flake check `diff-review-eval-boundary` fails if
 ```sh
 nix run .#diff-review-eval -- init "$TMPDIR/eval-run" --tier quick \
   --variant before="$TMPDIR/diff-review-before" \
-  --variant after=modules/home/agents/skills/diff-review
+  --variant after=features/agents/skills/diff-review
 # Dispatch one fresh reviewer per brief in run.json, then:
 nix run .#diff-review-eval -- judge "$TMPDIR/eval-run"
 # Dispatch one fresh judge per brief in judging/judges.json, then:

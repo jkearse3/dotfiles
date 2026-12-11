@@ -55,10 +55,10 @@
           piRepoRoot="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
           if [ -z "$piRepoRoot" ]; then
             echo "devshell: pi extension types not linked; not inside a git worktree" >&2
-          elif [ ! -d "$piRepoRoot/modules/home/agents/pi/extensions" ]; then
-            echo "devshell: pi extension types not linked; $piRepoRoot/modules/home/agents/pi/extensions is missing" >&2
+          elif [ ! -d "$piRepoRoot/features/agents/pi/extensions" ]; then
+            echo "devshell: pi extension types not linked; $piRepoRoot/features/agents/pi/extensions is missing" >&2
           else
-            piExtensionTypes="$piRepoRoot/modules/home/agents/pi/extensions/.pi-types"
+            piExtensionTypes="$piRepoRoot/features/agents/pi/extensions/.pi-types"
             if [ -d "$piExtensionTypes" ] && [ ! -L "$piExtensionTypes" ]; then
               rm -rf "$piExtensionTypes"
             fi

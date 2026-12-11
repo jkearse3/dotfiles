@@ -35,11 +35,11 @@ cases, the brief rules, and every number `score` prints.
    ```sh
    commit="$(jj log --no-graph -r <revision> -T commit_id)"
    mkdir -p "$TMPDIR/diff-review-before"
-   git archive "$commit" modules/home/agents/skills/diff-review \
+   git archive "$commit" features/agents/skills/diff-review \
      | tar -x -C "$TMPDIR/diff-review-before"
    ```
 
-   and pass `$TMPDIR/diff-review-before/modules/home/agents/skills/diff-review`.
+   and pass `$TMPDIR/diff-review-before/features/agents/skills/diff-review`.
    Edits to `SKILL.md` are not measured; test those by hand.
 
 3. **Place the run.** Put the run directory in the session scratchpad or

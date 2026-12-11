@@ -25,6 +25,7 @@ in
   ];
 
   options.agents.scratchSweep.exitIdleFor = lib.mkOption {
+    internal = true;
     type = lib.types.str;
     default = "0";
     example = "2h";

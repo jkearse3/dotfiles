@@ -149,7 +149,7 @@ client. Unset it in your shell to force free-tier behavior despite a stale
 ambient value.
 
 Nix owns the declared `exa` entry in `~/.pi/agent/mcp.json`. Every Home Manager
-switch restores its declared values from `modules/home/agents/pi/mcp.json`,
+switch restores its declared values from `features/agents/pi/mcp.json`,
 including the Exa URL and the `x-api-key: "${EXA_API_KEY}"` header, so an edit
 to a declared field made through `/mcp` or by hand lasts only until the next
 switch. The header stores the `${EXA_API_KEY}` reference, not the key; Pi

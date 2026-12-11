@@ -25,8 +25,8 @@ you pass `--allow-worktree`: `nix run .#switch-home -- --allow-worktree`.
 The switch is global, so every new or reloaded Pi session uses that checkout's
 extensions until a switch from another checkout. To try a brand-new extension
 without a switch, load it beside the installed ones with
-`pi -e <checkout>/modules/home/agents/pi/extensions/<name>/index.ts`; a changed
-copy of an installed extension can clash with the installed one.
+`pi -e <checkout>/features/agents/pi/extensions/<name>/index.ts`; a changed copy
+of an installed extension can clash with the installed one.
 
 ## Subagents
 
@@ -292,7 +292,7 @@ All global extensions share this directory's npm dependency set. From the
 repository root, install into this directory:
 
 ```bash
-npm install --prefix modules/home/agents/pi/extensions <package>
+npm install --prefix features/agents/pi/extensions <package>
 ```
 
 npm saves an exact version, updates `package-lock.json`, and writes the
@@ -303,7 +303,7 @@ After switching revisions or in a fresh checkout, restore exactly the locked
 dependency tree for editors:
 
 ```bash
-npm ci --prefix modules/home/agents/pi/extensions
+npm ci --prefix features/agents/pi/extensions
 ```
 
 Import only packages listed in `dependencies`. Nix rebuilds the same lockfile

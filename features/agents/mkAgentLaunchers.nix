@@ -14,7 +14,7 @@
 # Inputs:
 #
 # - `secretEnvironment` names the environment passed to
-#   `mkSecretEnvironmentWrapper`. It has no default, so a caller that forgets
+#   `mkSecretsWrapper`. It has no default, so a caller that forgets
 #   it fails evaluation instead of launching without secrets. `null` means the
 #   agent takes no secrets: the launcher runs the agent without a secret
 #   wrapper.
@@ -34,7 +34,7 @@
   agentInteractivePolicy,
   agentLauncher,
   mkNonoWrapper,
-  mkSecretEnvironmentWrapper,
+  mkSecretsWrapper,
 }:
 {
   name,
@@ -59,7 +59,7 @@ let
         if secretEnvironment == null then
           agentCommand
         else
-          lib.getExe (mkSecretEnvironmentWrapper {
+          lib.getExe (mkSecretsWrapper {
             name = "${launcherName}-secret-environment";
             environmentName = secretEnvironment;
             command = agentCommand;

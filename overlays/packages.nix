@@ -13,7 +13,7 @@ let
 
   # The pi module delivers this directory to pi; the packages below build its
   # npm dependencies, check its sources, and assemble its extension root.
-  piExtensions = ../modules/home/agents/pi/extensions;
+  piExtensions = ../features/agents/pi/extensions;
 
   llmAgents = inputs.llm-agents.packages.${system};
 

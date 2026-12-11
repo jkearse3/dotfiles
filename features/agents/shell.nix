@@ -41,6 +41,7 @@ in
   imports = [ ./rules.nix ];
 
   options.agents.shellPath = lib.mkOption {
+    internal = true;
     type = lib.types.str;
     readOnly = true;
     default = "${config.home.profileDirectory}/bin/bash";

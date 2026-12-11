@@ -11,13 +11,21 @@
 # the rules file Claude Code loads and, in load order, each shared rule's ID and
 # text. Pi and OpenCode render the same rules in the same
 # order under a different title, so Claude's file stands for theirs.
+# The same function reads the --base revision, so it falls back to the options'
+# names before they were renamed, agents.sharedRules and agents.sharedRuleOrder,
+# to measure a base older than the rename.
 # shellcheck disable=SC2016 # Nix code: `${...}` is Nix interpolation.
-rules_tokens_expression='cfg: {
+rules_tokens_expression='cfg:
+let
+  rules = cfg.agents.rules or cfg.agents.sharedRules;
+  ruleOrder = cfg.agents.ruleOrder or cfg.agents.sharedRuleOrder;
+in
+{
   file = cfg.home.file.".claude/CLAUDE.md".text;
   rules = map (id: {
     inherit id;
-    text = builtins.readFile cfg.agents.sharedRules.${builtins.replaceStrings [ "shared/" ] [ "" ] id};
-  }) cfg.agents.sharedRuleOrder;
+    text = builtins.readFile rules.${builtins.replaceStrings [ "shared/" ] [ "" ] id};
+  }) ruleOrder;
 }'
 
 # Prints the reference token counts of the Claude Code rules file that Home

@@ -28,7 +28,7 @@ Set `CLAUDE_MODS_DIR` to a checkout's mods directory to load its mods in place
 of the installed ones, without a switch:
 
 ```console
-$ CLAUDE_MODS_DIR="$PWD/modules/home/agents/claude/mods" claude
+$ CLAUDE_MODS_DIR="$PWD/features/agents/claude/mods" claude
 ```
 
 The installed copy is read-only, so Claude Code cannot write

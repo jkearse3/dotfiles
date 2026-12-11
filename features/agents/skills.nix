@@ -1,6 +1,6 @@
 # The agent skill registry: skill directories (a `SKILL.md` plus supporting
 # files) that agent frontends install as skills. Add one either as a directory
-# under `modules/home/agents/skills/`, which is discovered automatically, or
+# under `features/agents/skills/`, which is discovered automatically, or
 # from another module with `agents.extraSkills.<name> = <path>;`. Frontends
 # install the composed set by reading `agents.skillsDir`.
 {
@@ -25,7 +25,7 @@ in
       default = { };
       description = ''
         Extra skill directories made available to agent frontends, in addition to
-        local skills discovered from `modules/home/agents/skills`.
+        local skills discovered from `features/agents/skills`.
 
         Each producer assigns a path directly
         (`agents.extraSkills.foo = ./bar;`).
@@ -40,11 +40,12 @@ in
     };
 
     skillsDir = lib.mkOption {
+      internal = true;
       type = lib.types.package;
       readOnly = true;
       description = ''
         Directory derivation `agent-skills` holding one symlink per composed
-        skill: local skills discovered from `modules/home/agents/skills` plus
+        skill: local skills discovered from `features/agents/skills` plus
         `agents.extraSkills`. Agent frontends use it as the source of their
         skills `home.file` entry.
       '';

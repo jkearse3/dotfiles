@@ -222,13 +222,13 @@ module copies into the user's Nix configuration, and `dotfiles.repoFiles` holds
 the repository files outside a module's directory that it may read, which
 `flake/repo-files.nix` names.
 
-Modules that contribute agent skills import `modules/home/agents/skills.nix`
-explicitly. Agent frontends read sandbox wrappers from the `nono.mkWrapper`
-option of the `nono` feature and secret-environment wrappers from the
-`secrets.mkWrapper` option of the `secrets` feature, which a blueprint must
-select alongside them; without them, evaluation fails at the agent's read of
-`config.nono` or `config.secrets`. These dependencies do not rely on another
-aggregate import or import ordering.
+A feature that contributes agent skills, such as `playwright-cli`, sets the
+`agents.extraSkills` option and requires the `agents` feature, which declares
+it. Agent frontends read sandbox wrappers from the `nono.mkWrapper` option of
+the `nono` feature and secret-environment wrappers from the `secrets.mkWrapper`
+option of the `secrets` feature; the `agents` feature requires both, so a
+blueprint that selects it without either fails, naming the missing feature.
+These dependencies do not rely on another aggregate import or import ordering.
 
 A file outside `features/` that a feature reads, such as `secretspec.toml`,
 reaches it through the `dotfiles.repoFiles` option, set from

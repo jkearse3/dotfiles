@@ -14,7 +14,6 @@ let
 
   workstationHomeModule = {
     imports = [
-      ../modules/home/agents
       ../modules/home/bash
       ../modules/home/build-deps
       ../modules/home/containers
@@ -31,7 +30,6 @@ let
       ../modules/home/media
       ../modules/home/neovim
       ../modules/home/nix
-      ../modules/home/playwright-cli
       ../modules/home/protobuf
       ../modules/home/python
       ../modules/home/resterm
@@ -53,7 +51,9 @@ let
 
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
+    "agents"
     "nono"
+    "playwright-cli"
     "rex"
     "secrets"
     "shell"

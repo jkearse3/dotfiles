@@ -121,7 +121,7 @@ proposing, adopting, or wiring a tool into it:
 
 ## Agent Rules
 
-Write each shared rule in `modules/home/agents/rules/` as a terse bullet list,
-one idea per bullet, no paragraphs. Rules may name skills; skills never name
-rules. Check the result with `nix run .#rules-print` and its cost with
+Write each shared rule in `features/agents/rules/` as a terse bullet list, one
+idea per bullet, no paragraphs. Rules may name skills; skills never name rules.
+Check the result with `nix run .#rules-print` and its cost with
 `nix run .#rules-tokens`.

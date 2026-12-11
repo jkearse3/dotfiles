@@ -6,7 +6,7 @@
 runCommand "diff-review-eval-boundary" { } ''
   normalize() { tr -s '[:space:]' ' ' <"$1" | sed 's/^ //; s/ $//'; }
   boundary=$(normalize ${./src/diff_review_eval/data/reviewer-boundary.txt})
-  skill=$(normalize ${../../modules/home/agents/skills/diff-review/SKILL.md})
+  skill=$(normalize ${../../features/agents/skills/diff-review/SKILL.md})
   case "$skill" in
     *"$boundary"*) ;;
     *)

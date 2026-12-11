@@ -15,7 +15,9 @@ let
   # Every feature, wired explicitly: a feature directory missing here fails
   # evaluation below, and a file nothing imports has no effect.
   featureNames = [
+    "agents"
     "nono"
+    "playwright-cli"
     "rex"
     "secrets"
     "shell"
