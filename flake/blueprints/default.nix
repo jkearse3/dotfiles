@@ -108,11 +108,15 @@ let
     darwinConfigurationName = blueprintId;
   }) config.dotfiles.blueprintDeclarations;
 
+  # The module, imported by both builders, that gives every blueprint module
+  # this flake's values as typed options.
+  flakeValuesModule = ./flake-values.nix;
+
   mkHomeConfiguration = import ./home-configuration.nix {
-    inherit inputs withSystem;
+    inherit flakeValuesModule inputs withSystem;
   };
   mkDarwinConfiguration = import ./darwin-configuration.nix {
-    inherit inputs withSystem;
+    inherit flakeValuesModule inputs withSystem;
   };
 in
 {

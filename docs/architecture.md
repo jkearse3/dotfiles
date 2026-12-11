@@ -180,9 +180,10 @@ agents, and `pkgs.mermaid-ascii` that flake's packages. Evaluation fails when
 nixpkgs itself defines one of these set names. The flake's `packages` output is
 `pkgs.repo`, so the configurations install the same derivations it exports.
 
-Reusable Home modules receive `dotfilesNixConfig`, the `nixConfig` that
-`flake.nix` declares, which the Nix module copies into the user's Nix
-configuration.
+The other flake values modules may read are typed read-only options that
+`flake/blueprints/flake-values.nix` declares and both builders import:
+`dotfiles.nixConfig` is the `nixConfig` that `flake.nix` declares, which the Nix
+module copies into the user's Nix configuration.
 
 Modules that contribute agent skills import `modules/home/agents/skills.nix`
 explicitly. Agent frontends import the modules providing the factories they use:

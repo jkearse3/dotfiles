@@ -1,4 +1,5 @@
 {
+  flakeValuesModule,
   inputs,
   withSystem,
 }:
@@ -22,13 +23,11 @@ withSystem blueprint.system (
     inherit pkgs;
     modules = [
       homeManagerBaselineModule
+      flakeValuesModule
       blueprint.home.module
     ];
     extraSpecialArgs = {
       dotfilesUser = blueprint.user;
-      # The binary cache settings that `flake.nix` declares, so the home
-      # configuration can offer them to plain `nix` commands.
-      dotfilesNixConfig = (import ../../flake.nix).nixConfig;
     };
   }
 )

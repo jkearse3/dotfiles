@@ -1,4 +1,5 @@
 {
+  flakeValuesModule,
   inputs,
   withSystem,
 }:
@@ -23,6 +24,7 @@ withSystem blueprint.system (
     };
     modules = [
       darwinBaselineModule
+      flakeValuesModule
       blueprint.darwin.module
     ];
   }
