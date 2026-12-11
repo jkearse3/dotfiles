@@ -18,6 +18,7 @@ let
     "agents"
     "apps"
     "homebrew"
+    "neovim"
     "nono"
     "playwright-cli"
     "rex"

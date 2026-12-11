@@ -3,8 +3,8 @@
 ## Installation and plugins
 
 Home Manager installs every plugin and all tree-sitter grammars from
-nixpkgs-unstable; `modules/home/neovim/plugins.nix` lists them. They update with
-the flake inputs through `nix run .#flake-update`, and Neovim never downloads
+nixpkgs-unstable; `features/neovim/plugins.nix` lists them. They update with the
+flake inputs through `nix run .#flake-update`, and Neovim never downloads
 plugins or compiles parsers at runtime.
 
 To add a plugin, add its `vimPlugins` attribute to `plugins.nix` under its

@@ -97,7 +97,9 @@ its tests and is registered with `callPackage`, as `overlays/packages.nix`
 registers `packages/*/package.nix`. A feature registers its own checks: its
 manifest names `checks = ./checks.nix`, a function of `{ pkgs, dotfiles }`
 returning checks by name, and `flake/features.nix` adds each as
-`<feature>-<check>`.
+`<feature>-<check>`, such as `neovim-lua-specs`. `flake/checks.nix` keeps the
+checks that span features or need a blueprint's configuration, such as
+`secret-wrappers` and `neovim-startup`.
 
 Lint runs as flake checks too, so `nix flake check` gates it. `lint-nix`,
 `lint-shell`, and `lint-python` run statix and deadnix, shellcheck, and Pyrefly

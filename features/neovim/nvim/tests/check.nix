@@ -1,10 +1,10 @@
 # Runs the Neovim configuration's plenary specs against the plenary.nvim and
-# fzf-lua derivations from `modules/home/neovim/plugins.nix`, the same ones Home
+# fzf-lua derivations from `features/neovim/plugins.nix`, the same ones Home
 # Manager installs, which `tests/minimal_init.lua` loads. The plugins sit under
 # the default `site` packpath because plenary's child Neovim processes reject an
 # extended packpath.
 #
-# `flake/checks.nix` registers this as the `neovim` check with `callPackage`.
+# The feature's `checks.nix` registers this as the `neovim-lua-specs` check.
 {
   fzf,
   git,
@@ -19,13 +19,17 @@
 let
   neovimPlugins = import ../../plugins.nix vimPlugins;
 
-  # Excludes this runner, so editing it does not change the tested source.
+  # Every file of the tests but this runner, so editing it does not change the
+  # tested source.
   neovimTestSource = lib.fileset.toSource {
     root = ./..;
-    fileset = lib.fileset.difference (lib.fileset.unions [
+    fileset = lib.fileset.unions [
       ../lua
-      ./.
-    ]) ./check.nix;
+      ./README.md
+      ./config
+      ./lib
+      ./minimal_init.lua
+    ];
   };
 in
 runCommand "neovim"

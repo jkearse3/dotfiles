@@ -1,7 +1,7 @@
 # The Neovim plugins this configuration loads, keyed by the name `:packadd`
 # and the Lua specs in `nvim/lua/config` use for each (the derivation's
 # `pname`). This is the single plugin list: the Home Manager module installs
-# these derivations, and the `neovim` flake check takes its test plugins from
+# these derivations, and the `neovim-lua-specs` flake check takes its test plugins from
 # here, so both use the same nixpkgs revisions.
 vimPlugins: {
   "blink.cmp" = vimPlugins.blink-cmp;

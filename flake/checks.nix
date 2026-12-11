@@ -208,21 +208,11 @@ in
               opencode = ../features/agents/opencode/default.nix;
             };
           };
-
-          # The home build runs this Neovim site migration's fixture test, but
-          # `nix flake check` does not build a home configuration.
-          migrate-neovim-site = pkgs.callPackage ../modules/home/neovim/migrate-neovim-site/package.nix { };
-
-          # Runs the Neovim configuration's plenary specs on the plugin
-          # derivations Home Manager installs (`modules/home/neovim/plugins.nix`).
-          neovim = pkgs.callPackage ../modules/home/neovim/nvim/tests/check.nix {
-            inherit (config.packages) jjx;
-          };
         }
         # Starts Neovim as Home Manager installs it for the blueprint, so the
         # check exists only on that blueprint's system.
         // lib.optionalAttrs (system == neovimStartupBlueprint.system) {
-          neovim-startup = pkgs.callPackage ../modules/home/neovim/startup-check.nix {
+          neovim-startup = pkgs.callPackage ../features/neovim/startup-check.nix {
             neovim = neovimStartupHomeConfig.programs.neovim.finalPackage;
             neovimConfig = neovimStartupHomeConfig.home.file.".config/nvim".source;
             neovimPack = neovimStartupHomeConfig.xdg.dataFile."nvim/site/pack/hm".source;
