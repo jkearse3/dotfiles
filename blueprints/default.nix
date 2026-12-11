@@ -1,6 +1,6 @@
-# Declares concrete blueprints and the reusable workstation composition modules
-# they select. `flake/blueprints/` calls this function and owns output
-# construction and validation.
+# Declares concrete blueprints and the features they select.
+# `flake/blueprints/` calls this function and owns output construction and
+# validation.
 { inputs }:
 let
   # Personal commit identity shared by every blueprint. It signs with this Mac's
@@ -10,14 +10,6 @@ let
     name = "Johnnie Kearse III";
     email = "jkearse3@gmail.com";
     signingKey = config.ssh.keyHandles.git;
-  };
-
-  workstationHomeModule = {
-    imports = [
-    ];
-
-    # Darwin lacks the Linux mandb tooling used to generate Home Manager caches.
-    programs.man.generateCaches = false;
   };
 
   # Features under `features/` that every workstation blueprint applies.
@@ -50,6 +42,7 @@ let
     "zk"
     "homebrew"
     "apps"
+    "security"
     "agents"
     "nono"
     "playwright-cli"
@@ -57,16 +50,10 @@ let
     "secrets"
     "shell"
   ];
-
-  workstationDarwinModule = {
-    imports = [
-      ../modules/darwin/security.nix
-    ];
-  };
 in
 # Each declaration is a complete activation contract. Identity and state
 # versions are repeated intentionally so blueprints can evolve independently;
-# policy shared across declarations belongs in the composition modules above.
+# policy shared across declarations belongs in features.
 {
   # Unmarked member of the laptop-dev family: the development workstation for
   # every machine without variant tweaks. Secrets resolve through the
@@ -83,22 +70,17 @@ in
       module =
         { config, ... }:
         {
-          imports = [ workstationHomeModule ];
-
           vcs.identityPolicy = {
             identities.personal = personalIdentity config;
             defaultIdentity = "personal";
           };
         };
     };
-    darwin = {
-      stateVersion = 5;
-      module = workstationDarwinModule;
-    };
+    darwin.stateVersion = 5;
     features = workstationFeatures;
   };
 
-  # The laptop-dev family's work variant: the same workstation composition
+  # The laptop-dev family's work variant: the same workstation features
   # plus repository-scoped work VCS identity from the private profile input.
   laptop-dev-work = {
     system = "aarch64-darwin";
@@ -114,8 +96,6 @@ in
           inherit (inputs.dotfiles-private) workProfile;
         in
         {
-          imports = [ workstationHomeModule ];
-
           vcs.identityPolicy = {
             identities.personal = personalIdentity config;
             defaultIdentity = "personal";
@@ -133,10 +113,7 @@ in
           };
         };
     };
-    darwin = {
-      stateVersion = 5;
-      module = workstationDarwinModule;
-    };
+    darwin.stateVersion = 5;
     features = workstationFeatures;
   };
 }

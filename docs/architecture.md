@@ -3,7 +3,7 @@
 The repository composes configuration in one direction:
 
 ```text
-packages -> features, modules -> blueprints -> flake outputs
+packages -> features -> blueprints -> flake outputs
 ```
 
 ## Layers
@@ -21,14 +21,12 @@ sets described under [Module Interfaces](#module-interfaces), and the others
 patch or override upstream packages. `flake/nixpkgs.nix` applies them to that
 package set.
 
-`modules/home/` and `modules/darwin/` contain reusable Home Manager and
-nix-darwin modules. Importing a feature module normally activates that feature.
-Modules use concrete package and source interfaces supplied by the flake layer;
-they do not inspect flake inputs, blueprint IDs, or blueprint declarations.
-
-`features/` holds features, which are replacing `modules/` one at a time. A
-feature is a directory `features/<name>/` whose `default.nix` is a manifest: the
-features it `requires` and which of its two module files it has, such as
+`features/` holds every Home Manager and nix-darwin module, grouped into
+features. Features use the package and value interfaces the flake layer
+supplies; they do not inspect flake inputs, blueprint IDs, or blueprint
+declarations. A feature is a directory `features/<name>/` whose `default.nix` is
+a manifest: the features it `requires` and which of its two module files it has,
+such as
 `{ requires = [ "homebrew" ]; homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
 `home-manager.nix` is an ordinary Home Manager module and `darwin.nix` an
 ordinary nix-darwin module, each importing any part files it is split into; a
@@ -59,11 +57,12 @@ feature's modules take packages from `pkgs` and other flake values from the
 `dotfiles.*` options described under Module Interfaces.
 
 `blueprints/default.nix` contains complete reusable configuration recipes. A
-blueprint coordinates one Home Manager module and one nix-darwin module for a
-typed platform, user identity, and state versions. The current workstation
-composition is local to this file, and both blueprints reuse it. The blueprints
-form the laptop-dev family: `laptop-dev-default` is the development workstation
-for any machine without work-specific tweaks, and `laptop-dev-work` is the same
+blueprint selects features by name for a typed platform, user identity, and
+state versions, and may add a Home Manager or nix-darwin module of its own,
+which today only sets the VCS identity policy. The workstation's feature list is
+local to this file, and both blueprints reuse it. The blueprints form the
+laptop-dev family: `laptop-dev-default` is the development workstation for any
+machine without work-specific tweaks, and `laptop-dev-work` is the same
 workstation with them. No blueprint configures a secret provider, because
 secrets resolve through machine-local SecretSpec state (see
 [Secrets](secrets.md)). The work blueprint composes local private profile data
@@ -73,18 +72,18 @@ personal identity as its default.
 `flake/` contains flake-parts integration. Of the repository's own files,
 `flake.nix` imports modules from `flake/`, each explicitly; the `flake/` modules
 wire in `packages/`, `overlays/`, `features/`, and `blueprints/`, and blueprints
-import `modules/` and select features by name. Outside `flake/`, no directory
-holds flake-parts modules: `packages/`, `overlays/`, and `blueprints/` hold
-plain functions that their `flake/` module calls, `features/` holds plain data
-that `flake/features.nix` imports, and `modules/` holds Home Manager and
-nix-darwin modules. `flake/nixpkgs.nix` supplies shared per-system package
-arguments to the development shell and configuration constructors.
+select features by name. Outside `flake/`, no directory holds flake-parts
+modules: `packages/`, `overlays/`, and `blueprints/` hold plain functions that
+their `flake/` module calls, and `features/` holds plain data that
+`flake/features.nix` imports. `flake/nixpkgs.nix` supplies shared per-system
+package arguments to the development shell and configuration constructors.
 `flake/blueprints/default.nix` calls `blueprints/`, defines the blueprint
 schema, validates blueprint IDs, derives output names, and exports the selector
 inventory. Its private Home and Darwin constructors, `home-configuration.nix`
 and `darwin-configuration.nix`, sit beside it. The constructors select packages,
 inject identity and state versions, apply required configuration baselines, and
-import the blueprint modules. Workstation policy belongs in modules.
+import the blueprint's own module and its features' modules. Workstation policy
+belongs in features.
 
 `flake/checks.nix` registers the standalone tests that `nix flake check` runs. A
 test runs inside the derivation that delivers what it tests, such as a package
@@ -266,13 +265,12 @@ an overlay under `overlays/` and list it explicitly in `flake/nixpkgs.nix`. Add
 a standalone test that no derivation builds by registering it explicitly in
 `flake/checks.nix`; when the check needs more than running a script with some
 tools, define it in a `check.nix` next to its tests and register that file
-there. Add reusable policy under the appropriate `modules/` subtree, then import
-it explicitly from a blueprint composition. Add a migration of user state as a
-[home migration](#home-migrations) in the module that owns that state. Add a
-blueprint as another typed declaration in `blueprints/default.nix`. Add flake
-integration as a flake-parts module under `flake/` and import it explicitly from
-`flake.nix`. Add a feature as a directory `features/<name>/` whose `default.nix`
-manifest names its `home-manager.nix`, `darwin.nix`, and `checks.nix`, whichever
-it has, list `<name>` in `flake/features.nix`, and list it in a blueprint's
-`features`. Do not derive blueprints from hostnames or discover modules from the
-filesystem.
+there. Add reusable policy to the feature it belongs to, or as a new feature.
+Add a migration of user state as a [home migration](#home-migrations) in the
+feature that owns that state. Add a blueprint as another typed declaration in
+`blueprints/default.nix`. Add flake integration as a flake-parts module under
+`flake/` and import it explicitly from `flake.nix`. Add a feature as a directory
+`features/<name>/` whose `default.nix` manifest names its `home-manager.nix`,
+`darwin.nix`, and `checks.nix`, whichever it has, list `<name>` in
+`flake/features.nix`, and list it in a blueprint's `features`. Do not derive
+blueprints from hostnames or discover features from the filesystem.

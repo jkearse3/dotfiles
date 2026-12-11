@@ -42,6 +42,7 @@ let
     "rex"
     "rust"
     "secrets"
+    "security"
     "shell"
     "ssh"
     "terminal"

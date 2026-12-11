@@ -35,7 +35,8 @@ let
       };
       module = mkOption {
         type = types.deferredModule;
-        description = "Unevaluated Home Manager composition selected by this blueprint";
+        default = { };
+        description = "Blueprint-specific Home Manager settings beyond its features";
       };
     };
   };
@@ -48,7 +49,8 @@ let
       };
       module = mkOption {
         type = types.deferredModule;
-        description = "Unevaluated nix-darwin composition selected by this blueprint";
+        default = { };
+        description = "Blueprint-specific nix-darwin settings beyond its features";
       };
     };
   };

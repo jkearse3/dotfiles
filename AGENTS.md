@@ -68,6 +68,9 @@ To build against a local checkout of the `dotfiles-private` input, set
 - Register a feature's own checks in `checks.nix`, named in the manifest as
   `checks = ./checks.nix`; they run as `<feature>-<check>`.
 - Declare in `requires` every feature whose options a feature's modules read.
+- Name a feature's own options after the feature, such as `ssh.keyHandles`.
+- Put a Mac app's Homebrew cask in the feature that configures it, which then
+  requires `homebrew`; `apps` holds casks no feature configures.
 - A blueprint applies a feature by listing `<name>` in `features`.
 - A feature reads only files in its own directory, written as literal relative
   paths; it takes packages from `pkgs` (`overlays/packages.nix`) and other flake

@@ -1,4 +1,4 @@
-_: {
+{
   # sudo asks for the password in the terminal rather than through Touch ID.
   # Rex starts its panes from the desktop session, so pam_tid treats
   # a sudo there as local and puts its dialog on this Mac's screen, where no one
