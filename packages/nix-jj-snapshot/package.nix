@@ -1,7 +1,7 @@
 # A `nix` executable that snapshots the Jujutsu working copy before running
 # `realNix` with the same arguments; see `nix-jj-snapshot.sh`. The home
 # configuration puts it ahead of the real Nix on PATH
-# (`modules/home/nix/jj-snapshot.nix`). `realNix` defaults to the Nix that the
+# (`features/nix/jj-snapshot.nix`). `realNix` defaults to the Nix that the
 # Determinate installer puts in the default profile; the behavior test builds
 # an instance that runs a stub instead.
 {

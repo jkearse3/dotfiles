@@ -31,10 +31,13 @@ in
 {
   xdg.dataFile."nix-jj-snapshot/bin/nix".source = lib.getExe pkgs.repo.nix-jj-snapshot;
 
-  home.sessionPath = [ jjSnapshotNixBin ];
+  # `lib.mkBefore` puts both ahead of every other feature's definitions, so the
+  # wrapper wins over any other directory on PATH whatever the features' order.
+  home.sessionPath = lib.mkBefore [ jjSnapshotNixBin ];
 
-  programs.fish.shellInit = # fish
-    ''
-      set --global --export PATH ${lib.escapeShellArg jjSnapshotNixBin} (string match --invert -- ${lib.escapeShellArg jjSnapshotNixBin} $PATH)
-    '';
+  programs.fish.shellInit =
+    lib.mkBefore # fish
+      ''
+        set --global --export PATH ${lib.escapeShellArg jjSnapshotNixBin} (string match --invert -- ${lib.escapeShellArg jjSnapshotNixBin} $PATH)
+      '';
 }

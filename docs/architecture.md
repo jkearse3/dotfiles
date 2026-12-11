@@ -136,9 +136,9 @@ Mac's Secure Enclave key, which needs no approval (see `docs/ssh.md`). When the
 snapshot fails, for example on a Mac that does not have its key yet, the wrapper
 stops before running Nix; `NIX_SKIP_JJ_SNAPSHOT=1` skips the snapshot. The
 wrapper's script describes when it skips the snapshot on its own, and
-`modules/home/nix/jj-snapshot.nix` how it stays first on `PATH`. Where the
-wrapper does not run, such as before the first Home Manager activation,
-`jj status` snapshots by hand.
+`features/nix/jj-snapshot.nix` how it stays first on `PATH`. Where the wrapper
+does not run, such as before the first Home Manager activation, `jj status`
+snapshots by hand.
 
 ## Blueprint Outputs
 

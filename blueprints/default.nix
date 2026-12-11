@@ -14,25 +14,6 @@ let
 
   workstationHomeModule = {
     imports = [
-      ../modules/home/bash
-      ../modules/home/build-deps
-      ../modules/home/database
-      ../modules/home/gcp
-      ../modules/home/go
-      ../modules/home/javascript
-      ../modules/home/jsonnet
-      ../modules/home/kdl
-      ../modules/home/lua
-      ../modules/home/markdown
-      ../modules/home/media
-      ../modules/home/nix
-      ../modules/home/protobuf
-      ../modules/home/python
-      ../modules/home/resterm
-      ../modules/home/rust
-      ../modules/home/toml
-      ../modules/home/yaml
-      ../modules/home/zk
     ];
 
     # Darwin lacks the Linux mandb tooling used to generate Home Manager caches.
@@ -41,13 +22,32 @@ let
 
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
+    "bash"
+    "build-deps"
     "containers"
+    "database"
+    "gcp"
+    "go"
     "hex"
     "hunk"
+    "javascript"
+    "jsonnet"
+    "kdl"
+    "lua"
+    "markdown"
+    "media"
     "neovim"
+    "nix"
+    "protobuf"
+    "python"
+    "resterm"
+    "rust"
     "ssh"
     "terminal"
+    "toml"
     "vcs"
+    "yaml"
+    "zk"
     "homebrew"
     "apps"
     "agents"
@@ -60,7 +60,6 @@ let
 
   workstationDarwinModule = {
     imports = [
-      ../modules/darwin/determinate-nix.nix
       ../modules/darwin/security.nix
     ];
   };
