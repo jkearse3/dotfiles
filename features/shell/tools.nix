@@ -1,15 +1,7 @@
+# The command-line tools every shell gets, and the shell integrations of
+# direnv, fzf, and zoxide.
+{ pkgs, ... }:
 {
-  pkgs,
-  ...
-}:
-{
-  imports = [
-    ./fish
-    ./runtime-directory
-    ./starship
-    ./zsh
-  ];
-
   programs = {
     direnv.enable = true;
     fzf.enable = true;

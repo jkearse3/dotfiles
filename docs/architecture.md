@@ -32,14 +32,14 @@ features it `requires` and which of its two module files it has, such as
 `{ homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
 `home-manager.nix` is an ordinary Home Manager module and `darwin.nix` an
 ordinary nix-darwin module, each importing any part files it is split into; a
-concern whose halves share a value keeps both modules in one part file around
-one `let`, and each half imports its module from there. A tool's configuration
-and its Homebrew cask therefore live in one directory, beside the files they
-read, such as `init.lua`. `flake/features.nix` lists every feature by name and
-imports `features/<name>`, so the name and the path cannot disagree, and nothing
-in `features/` takes effect unless something imports it. It checks every
-manifest's shape and declares the features as the typed option
-`dotfiles.features`. An unknown key, a half that is not exactly
+concern whose halves share a value, such as shell's runtime directory, keeps
+both modules in one part file around one `let`, and each half imports its module
+from there. A tool's configuration and its Homebrew cask therefore live in one
+directory, beside the files they read, such as `init.lua`. `flake/features.nix`
+lists every feature by name and imports `features/<name>`, so the name and the
+path cannot disagree, and nothing in `features/` takes effect unless something
+imports it. It checks every manifest's shape and declares the features as the
+typed option `dotfiles.features`. An unknown key, a half that is not exactly
 `./home-manager.nix` or `./darwin.nix`, a module file the manifest does not
 name, a requirement naming no feature, and a directory under `features/` missing
 from the list each fail evaluation with a message naming the file and the fix. A
@@ -214,7 +214,8 @@ agents, and `pkgs.mermaid-ascii` that flake's packages. Evaluation fails when
 nixpkgs itself defines one of these set names. The flake's `packages` output is
 `pkgs.repo`, so the configurations install the same derivations it exports.
 
-The other flake values modules may read are typed read-only options that
+No module receives a special argument. The other flake values every Home Manager
+and nix-darwin module of a blueprint may read are typed read-only options that
 `flake/blueprints/flake-values.nix` declares and both builders import:
 `dotfiles.nixConfig` is the `nixConfig` that `flake.nix` declares, which the Nix
 module copies into the user's Nix configuration.

@@ -38,7 +38,6 @@ let
       ../modules/home/resterm
       ../modules/home/rust
       ../modules/home/secrets
-      ../modules/home/shell
       ../modules/home/ssh
       ../modules/home/terminal
       ../modules/home/toml
@@ -55,15 +54,16 @@ let
   };
 
   # Features under `features/` that every workstation blueprint applies.
-  workstationFeatures = [ "rex" ];
+  workstationFeatures = [
+    "rex"
+    "shell"
+  ];
 
   workstationDarwinModule = {
     imports = [
       ../modules/darwin/determinate-nix.nix
       ../modules/darwin/homebrew.nix
-      ../modules/darwin/runtime-directory.nix
       ../modules/darwin/security.nix
-      ../modules/darwin/shell.nix
     ];
   };
 in

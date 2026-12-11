@@ -1,6 +1,5 @@
 {
   config,
-  dotfilesUser,
   lib,
   ...
 }:
@@ -21,7 +20,7 @@ in
   # step has listed fish in /etc/shells, and leaves the account untouched when
   # it already uses fish.
   system.activationScripts.postActivation.text = ''
-    name=${lib.escapeShellArg dotfilesUser.name}
+    name=${lib.escapeShellArg config.system.primaryUser}
     shell=${lib.escapeShellArg fishLoginShell}
     if ! current=$(/usr/bin/dscl . -read "/Users/$name" UserShell); then
       echo "login-shell: cannot read the login shell of $name" >&2

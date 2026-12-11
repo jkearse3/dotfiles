@@ -28,8 +28,5 @@ withSystem blueprint.system (
       blueprint.home.module
     ]
     ++ featureModules blueprint;
-    extraSpecialArgs = {
-      dotfilesUser = blueprint.user;
-    };
   }
 )

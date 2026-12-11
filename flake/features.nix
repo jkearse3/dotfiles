@@ -16,6 +16,7 @@ let
   # evaluation below, and a file nothing imports has no effect.
   featureNames = [
     "rex"
+    "shell"
   ];
 
   featureDirectories = lib.attrNames (
