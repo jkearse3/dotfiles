@@ -29,33 +29,34 @@ they do not inspect flake inputs, blueprint IDs, or blueprint declarations.
 `features/` holds features, which are replacing `modules/` one at a time. A
 feature is a directory `features/<name>/` whose `default.nix` is a manifest: the
 features it `requires` and which of its two module files it has, such as
-`{ homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
+`{ requires = [ "homebrew" ]; homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
 `home-manager.nix` is an ordinary Home Manager module and `darwin.nix` an
 ordinary nix-darwin module, each importing any part files it is split into; a
 concern whose halves share a value, such as shell's runtime directory, keeps
 both modules in one part file around one `let`, and each half imports its module
 from there. A tool's configuration and its Homebrew cask therefore live in one
-directory, beside the files they read, such as `init.lua`. `flake/features.nix`
-lists every feature by name and imports `features/<name>`, so the name and the
-path cannot disagree, and nothing in `features/` takes effect unless something
-imports it. It checks every manifest's shape and declares the features as the
-typed option `dotfiles.features`. An unknown key, a half that is not exactly
-`./home-manager.nix` or `./darwin.nix`, a module file the manifest does not
-name, a requirement naming no feature, and a directory under `features/` missing
-from the list each fail evaluation with a message naming the file and the fix. A
-blueprint applies a feature by listing its name in `features`; selecting one
-without a feature it requires fails, naming the blueprint, the feature, and what
-to add. A feature reads only files in its own directory, so it reaches another
-feature only through `requires` and that feature's options. The `lint-features`
-check enforces this: an ast-grep rule in `flake/lint/features` finds every path
-literal that goes up a directory, and `check-parent-paths.sh` fails each one
-that resolves outside the feature, saying what to use instead; one that stays
-inside, such as `../skills.nix` from a subdirectory, is allowed. Nix itself
-refuses absolute paths in flake evaluation, and features receive no `self`. A
-path built from strings, such as `./sub + "/../x"`, still gets through; that
-takes intent, and review sees it. A feature's modules take packages from `pkgs`
-and other flake values from the `dotfiles.*` options described under Module
-Interfaces.
+directory, beside the files they read, such as `init.lua`; a feature with a cask
+requires `homebrew`, which enables Homebrew, and `apps` holds the casks no other
+feature configures. `flake/features.nix` lists every feature by name and imports
+`features/<name>`, so the name and the path cannot disagree, and nothing in
+`features/` takes effect unless something imports it. It checks every manifest's
+shape and declares the features as the typed option `dotfiles.features`. An
+unknown key, a half that is not exactly `./home-manager.nix` or `./darwin.nix`,
+a module file the manifest does not name, a requirement naming no feature, and a
+directory under `features/` missing from the list each fail evaluation with a
+message naming the file and the fix. A blueprint applies a feature by listing
+its name in `features`; selecting one without a feature it requires fails,
+naming the blueprint, the feature, and what to add. A feature reads only files
+in its own directory, so it reaches another feature only through `requires` and
+that feature's options. The `lint-features` check enforces this: an ast-grep
+rule in `flake/lint/features` finds every path literal that goes up a directory,
+and `check-parent-paths.sh` fails each one that resolves outside the feature,
+saying what to use instead; one that stays inside, such as `../skills.nix` from
+a subdirectory, is allowed. Nix itself refuses absolute paths in flake
+evaluation, and features receive no `self`. A path built from strings, such as
+`./sub + "/../x"`, still gets through; that takes intent, and review sees it. A
+feature's modules take packages from `pkgs` and other flake values from the
+`dotfiles.*` options described under Module Interfaces.
 
 `blueprints/default.nix` contains complete reusable configuration recipes. A
 blueprint coordinates one Home Manager module and one nix-darwin module for a

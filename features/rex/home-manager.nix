@@ -115,8 +115,8 @@ in
   targets.darwin.defaults."com.superlogical.rex" = {
     "Workspace.terminalStartupCommand" =
       "${config.home.profileDirectory}/bin/fish --login --interactive";
-    # JetBrains Mono with Nerd Font icons, from the Homebrew cask in
-    # modules/darwin/homebrew.nix, without ligatures, as Ghostty had it
+    # JetBrains Mono with Nerd Font icons, from the
+    # font-jetbrains-mono-nerd-font Homebrew cask, without ligatures, as Ghostty had it
     # (its default font with `font-feature = -calt/-liga/-dlig`).
     "Workspace.terminalFontName" = "JetBrainsMono Nerd Font";
     "Workspace.terminalAllowsLigatures" = false;

@@ -16,6 +16,8 @@ let
   # evaluation below, and a file nothing imports has no effect.
   featureNames = [
     "agents"
+    "apps"
+    "homebrew"
     "nono"
     "playwright-cli"
     "rex"

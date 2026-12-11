@@ -42,15 +42,14 @@ let
       ../modules/home/zk
     ];
 
-    # Applications are managed outside Home Manager.
-    targets.darwin.copyApps.enable = false;
-
     # Darwin lacks the Linux mandb tooling used to generate Home Manager caches.
     programs.man.generateCaches = false;
   };
 
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
+    "homebrew"
+    "apps"
     "agents"
     "nono"
     "playwright-cli"
@@ -62,7 +61,6 @@ let
   workstationDarwinModule = {
     imports = [
       ../modules/darwin/determinate-nix.nix
-      ../modules/darwin/homebrew.nix
       ../modules/darwin/security.nix
     ];
   };

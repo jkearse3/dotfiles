@@ -62,7 +62,7 @@ To build against a local checkout of the `dotfiles-private` input, set
 
 - A feature is `features/<name>/`, listed in `flake/features.nix`; its
   `default.nix` is a manifest naming its module files and `requires`, such as
-  `{ homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
+  `{ requires = [ "homebrew" ]; homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
 - `home-manager.nix` is an ordinary Home Manager module and `darwin.nix` an
   ordinary nix-darwin module; split either into part files it imports.
 - Register a feature's own checks in `checks.nix`, named in the manifest as
