@@ -1,5 +1,5 @@
 -- Rex keybindings: the ctrl+b prefix keymap shared with tmux
--- (modules/home/terminal/tmux/tmux.conf and tmux's defaults). Every prefix
+-- (features/terminal/tmux/tmux.conf and tmux's defaults). Every prefix
 -- binding is a ctrl+b sequence. Unlike tmux, shift+x closes the tab rather than
 -- the pane, shift+s renames the session rather than synchronizing panes,
 -- shift+t renames the tab rather than the pane, and shift+d closes the session

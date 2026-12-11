@@ -23,7 +23,7 @@
         python3Packages:
         pkgs.lib.unique (
           builtins.concatMap (package: package.dependencies) pythonPackages
-          # modules/home/hunk/hunk-config-merge.py imports tomlkit; it runs with
+          # features/hunk/hunk-config-merge.py imports tomlkit; it runs with
           # an interpreter its module builds, not as a package whose
           # `dependencies` can be collected.
           ++ [ python3Packages.tomlkit ]

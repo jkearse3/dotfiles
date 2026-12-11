@@ -2,7 +2,7 @@ preset = "all"
 project-includes = [
   "bootstrap",
   "features/agents/skills/**/scripts",
-  "modules/home/hunk",
+  "features/hunk",
   "features/vcs/jj/migrate-jj-sign-on-push",
   "features/vcs/jj/migrate-jj-signing-key",
   "packages/agent-store",

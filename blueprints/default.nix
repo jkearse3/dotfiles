@@ -16,12 +16,9 @@ let
     imports = [
       ../modules/home/bash
       ../modules/home/build-deps
-      ../modules/home/containers
       ../modules/home/database
       ../modules/home/gcp
       ../modules/home/go
-      ../modules/home/hex
-      ../modules/home/hunk
       ../modules/home/javascript
       ../modules/home/jsonnet
       ../modules/home/kdl
@@ -33,7 +30,6 @@ let
       ../modules/home/python
       ../modules/home/resterm
       ../modules/home/rust
-      ../modules/home/terminal
       ../modules/home/toml
       ../modules/home/yaml
       ../modules/home/zk
@@ -45,8 +41,12 @@ let
 
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
+    "containers"
+    "hex"
+    "hunk"
     "neovim"
     "ssh"
+    "terminal"
     "vcs"
     "homebrew"
     "apps"

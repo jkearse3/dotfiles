@@ -17,7 +17,10 @@ let
   featureNames = [
     "agents"
     "apps"
+    "containers"
+    "hex"
     "homebrew"
+    "hunk"
     "neovim"
     "nono"
     "playwright-cli"
@@ -25,6 +28,7 @@ let
     "secrets"
     "shell"
     "ssh"
+    "terminal"
     "vcs"
   ];
 
