@@ -2,7 +2,6 @@
   agentInteractivePolicy,
   agentLauncher,
   config,
-  dotfilesPackages,
   pkgs,
   lib,
   mkNonoWrapper,
@@ -28,7 +27,7 @@ let
   # free tier.
   piLaunchers = mkAgentLaunchers {
     name = "pi";
-    command = lib.getExe dotfilesPackages.pi;
+    command = lib.getExe pkgs.llm-agents.pi;
     secretEnvironment = "pi";
   };
 in
@@ -110,7 +109,7 @@ in
         # immutable store tree with lockfile-derived runtime dependencies,
         # built only after the extensions type-check, so extension changes
         # reach Pi at the next switch.
-        ".pi/agent/extensions".source = dotfilesPackages.pi-extension-root;
+        ".pi/agent/extensions".source = pkgs.repo.pi-extension-root;
         ".pi/agent/skills" = {
           source = config.agents.skillsDir;
           recursive = true;

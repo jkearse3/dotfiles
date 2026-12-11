@@ -1,5 +1,4 @@
 {
-  dotfilesPackages,
   lib,
   pkgs,
   ...
@@ -20,7 +19,7 @@ let
 in
 {
   home = {
-    packages = [ dotfilesPackages.hunk ];
+    packages = [ pkgs.llm-agents.hunk ];
 
     # Hunk rewrites this file when the user saves view preferences. Keep the
     # live file writable and merge tracked values only as missing defaults.

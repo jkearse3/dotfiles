@@ -1,11 +1,8 @@
-{
-  dotfilesPackages,
-  ...
-}:
+{ pkgs, ... }:
 {
   home.packages = [
-    dotfilesPackages.direnv-worktree
-    dotfilesPackages.worktree-include
+    pkgs.repo.direnv-worktree
+    pkgs.repo.worktree-include
   ];
 
   programs.git = {
@@ -21,11 +18,11 @@
       # alphabetically, so this name must sort before direnv-worktree: a new
       # worktree's .envrc may source the local files this copies.
       hook.copy-worktree-includes = {
-        command = "${dotfilesPackages.worktree-include}/bin/worktree-include --post-checkout";
+        command = "${pkgs.repo.worktree-include}/bin/worktree-include --post-checkout";
         event = "post-checkout";
       };
       hook.direnv-worktree = {
-        command = "${dotfilesPackages.direnv-worktree}/bin/direnv-worktree post-checkout";
+        command = "${pkgs.repo.direnv-worktree}/bin/direnv-worktree post-checkout";
         event = "post-checkout";
       };
       pull.rebase = true;

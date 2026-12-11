@@ -8,7 +8,7 @@
 #
 # A linter run over repository files is defined here with `mkLintCheck`. Any
 # other check lives in its own `check.nix` next to its tests and is registered
-# here with `callPackage`, as `flake/packages.nix` registers
+# here with `callPackage`, as `overlays/packages.nix` registers
 # `packages/*/package.nix`.
 #
 # This file is a module function over the top-level flake-parts arguments, so

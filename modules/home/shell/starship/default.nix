@@ -1,5 +1,4 @@
 {
-  dotfilesPackages,
   lib,
   pkgs,
   ...
@@ -9,7 +8,7 @@ let
     name = "jj-starship-prompt";
     runtimeInputs = [
       pkgs.jujutsu
-      dotfilesPackages.jjx
+      pkgs.repo.jjx
     ];
     text = builtins.readFile ./jj-starship-prompt.sh;
   };

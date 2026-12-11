@@ -8,15 +8,18 @@ packages -> modules -> blueprints -> flake outputs
 
 ## Layers
 
-`packages/` contains derivation implementations. `flake/packages.nix` registers
-those derivations. `flake/nixpkgs.nix` constructs the one package set, from
-`nixpkgs-unstable`, that the flake's own builds use: repository packages, apps,
-checks, formatters, development shells, and configurations. Packages taken from
-the `llm-agents` input, such as the coding agents the home configuration
-installs, keep that flake's own nixpkgs pin.
+`packages/` contains derivation implementations. `overlays/packages.nix`
+registers those derivations as the `pkgs.repo` set, and `flake/packages.nix`
+exports that set as the flake's packages. `flake/nixpkgs.nix` constructs the one
+package set, from `nixpkgs-unstable`, that the flake's own builds use:
+repository packages, apps, checks, formatters, development shells, and
+configurations. Packages taken from the `llm-agents` input, such as the coding
+agents the home configuration installs, keep that flake's own nixpkgs pin.
 
-`overlays/` contains nixpkgs overlays that patch or override upstream packages.
-`flake/nixpkgs.nix` applies them to that package set.
+`overlays/` contains nixpkgs overlays: `overlays/packages.nix` adds the package
+sets described under [Module Interfaces](#module-interfaces), and the others
+patch or override upstream packages. `flake/nixpkgs.nix` applies them to that
+package set.
 
 `modules/home/` and `modules/darwin/` contain reusable Home Manager and
 nix-darwin modules. Importing a feature module normally activates that feature.
@@ -58,7 +61,7 @@ are also registered as checks, because the home build does not necessarily build
 every package. A check that only runs a script with some tools is defined in
 `flake/checks.nix`; a check that needs more lives in its own `check.nix` next to
 its tests, such as `modules/home/neovim/nvim/tests/check.nix`, and
-`flake/checks.nix` registers it with `callPackage`, as `flake/packages.nix`
+`flake/checks.nix` registers it with `callPackage`, as `overlays/packages.nix`
 registers `packages/*/package.nix`.
 
 Lint runs as flake checks too, so `nix flake check` gates it. `lint-nix`,
@@ -169,9 +172,16 @@ checkout.
 
 ## Module Interfaces
 
-Reusable Home modules receive `dotfilesPackages`, which combines repository
-packages with selected external packages. `dotfilesNixConfig` is the `nixConfig`
-that `flake.nix` declares, which the Nix module copies into the user's Nix
+Modules take packages from `pkgs`. Beside nixpkgs, `overlays/packages.nix` adds
+one set per flake that builds packages outside nixpkgs, so a package's name says
+where it comes from and no nixpkgs name changes meaning: `pkgs.repo` holds the
+packages built from `packages/`, `pkgs.llm-agents` the llm-agents flake's coding
+agents, and `pkgs.mermaid-ascii` that flake's packages. Evaluation fails when
+nixpkgs itself defines one of these set names. The flake's `packages` output is
+`pkgs.repo`, so the configurations install the same derivations it exports.
+
+Reusable Home modules receive `dotfilesNixConfig`, the `nixConfig` that
+`flake.nix` declares, which the Nix module copies into the user's Nix
 configuration.
 
 Modules that contribute agent skills import `modules/home/agents/skills.nix`
@@ -202,14 +212,14 @@ of applied migrations and no order between them.
 
 ## Extension Rules
 
-Add a package implementation under `packages/` and register it explicitly in
-`flake/packages.nix`. Add an override of an upstream package as an overlay under
-`overlays/` and list it explicitly in `flake/nixpkgs.nix`. Add a standalone test
-that no derivation builds by registering it explicitly in `flake/checks.nix`;
-when the check needs more than running a script with some tools, define it in a
-`check.nix` next to its tests and register that file there. Add reusable policy
-under the appropriate `modules/` subtree, then import it explicitly from a
-blueprint composition. Add a migration of user state as a
+Add a package implementation under `packages/` and register it explicitly in the
+`repo` set of `overlays/packages.nix`. Add an override of an upstream package as
+an overlay under `overlays/` and list it explicitly in `flake/nixpkgs.nix`. Add
+a standalone test that no derivation builds by registering it explicitly in
+`flake/checks.nix`; when the check needs more than running a script with some
+tools, define it in a `check.nix` next to its tests and register that file
+there. Add reusable policy under the appropriate `modules/` subtree, then import
+it explicitly from a blueprint composition. Add a migration of user state as a
 [home migration](#home-migrations) in the module that owns that state. Add a
 blueprint as another typed declaration in `blueprints/default.nix`. Add flake
 integration as a flake-parts module under `flake/` and import it explicitly from

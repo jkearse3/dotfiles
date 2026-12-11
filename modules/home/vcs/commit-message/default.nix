@@ -1,9 +1,6 @@
-{
-  dotfilesPackages,
-  ...
-}:
+{ pkgs, ... }:
 {
   home.packages = [
-    dotfilesPackages.commit-message
+    pkgs.repo.commit-message
   ];
 }

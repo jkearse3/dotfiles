@@ -176,7 +176,7 @@ in
     # and discarding their string context keeps those derivations out of its
     # inputs. Building it fails when either configuration fails to evaluate.
     # The flake outputs are only read by attribute here, so the configurations,
-    # which take these packages through `dotfilesPackages`, do not form a cycle
+    # which take these packages through `pkgs.repo`, do not form a cycle
     # with it.
     perSystem =
       { pkgs, system, ... }:

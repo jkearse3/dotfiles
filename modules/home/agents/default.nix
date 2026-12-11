@@ -1,6 +1,5 @@
 {
   config,
-  dotfilesPackages,
   lib,
   pkgs,
   ...
@@ -8,11 +7,11 @@
 let
   agentInteractivePolicy = import ./interactive-policy.nix {
     inherit lib pkgs;
-    agentInteractiveDenied = dotfilesPackages.agent-interactive-denied;
+    agentInteractiveDenied = pkgs.repo.agent-interactive-denied;
   };
   agentLauncher = import ./launcher.nix {
     inherit lib pkgs;
-    scratchSweep = dotfilesPackages.scratch-sweep;
+    scratchSweep = pkgs.repo.scratch-sweep;
     exitSweepIdleFor = config.agents.scratchSweep.exitIdleFor;
   };
 in
@@ -52,11 +51,11 @@ in
 
     home = {
       packages = [
-        dotfilesPackages.agent-interactive-denied
-        dotfilesPackages.agent-store
-        dotfilesPackages.margin
-        dotfilesPackages.scratch-sweep
-        dotfilesPackages.token-count
+        pkgs.repo.agent-interactive-denied
+        pkgs.repo.agent-store
+        pkgs.repo.margin
+        pkgs.repo.scratch-sweep
+        pkgs.repo.token-count
       ];
 
       extraBuilderCommands = ''

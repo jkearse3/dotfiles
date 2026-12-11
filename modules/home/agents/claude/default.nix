@@ -6,7 +6,6 @@
   agentInteractivePolicy,
   agentLauncher,
   config,
-  dotfilesPackages,
   pkgs,
   lib,
   mkNonoWrapper,
@@ -218,7 +217,7 @@ let
   claude-wrapped = pkgs.symlinkJoin {
     name = "claude-code-wrapped";
     paths = [
-      dotfilesPackages.claude-code
+      pkgs.llm-agents.claude-code
     ];
     buildInputs = [
       pkgs.makeWrapper
@@ -333,7 +332,7 @@ in
   home.packages = [
     claudeLaunchers.launcher
     claudeLaunchers.nonoLauncher
-    dotfilesPackages.ccusage
+    pkgs.llm-agents.ccusage
     (pkgs.writeShellScriptBin "claude-mcp-add-linear" ''
       exec claude mcp add linear-server -s local --transport http https://mcp.linear.app/mcp
     '')

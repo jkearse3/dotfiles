@@ -3,7 +3,6 @@
 # to /bin/bash, which is bash 3.2 on macOS.
 {
   config,
-  dotfilesPackages,
   lib,
   pkgs,
   ...
@@ -19,9 +18,9 @@ let
   ];
   # Keep every tool rules/shell-tools.md lists installed.
   listedTools = [
-    dotfilesPackages.mermaid-ascii
-    dotfilesPackages.ports
-    dotfilesPackages.token-count
+    pkgs.mermaid-ascii.default
+    pkgs.repo.ports
+    pkgs.repo.token-count
     pkgs.ast-grep
     pkgs.comma-with-db
     pkgs.difftastic

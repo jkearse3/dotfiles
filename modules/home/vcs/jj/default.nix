@@ -1,6 +1,5 @@
 {
   config,
-  dotfilesPackages,
   lib,
   pkgs,
   ...
@@ -8,7 +7,7 @@
 {
   home = {
     packages = [
-      dotfilesPackages.jjx
+      pkgs.repo.jjx
     ];
 
     # jj 0.47 deprecates `git.sign-on-push` in favor of

@@ -2,7 +2,6 @@
   agentInteractivePolicy,
   agentLauncher,
   config,
-  dotfilesPackages,
   pkgs,
   lib,
   mkNonoWrapper,
@@ -26,7 +25,7 @@ let
   opencode-wrapped = pkgs.symlinkJoin {
     name = "opencode-wrapped";
     paths = [
-      dotfilesPackages.opencode
+      pkgs.llm-agents.opencode
     ];
     buildInputs = [
       pkgs.makeWrapper
@@ -53,7 +52,7 @@ let
   # log directory under `$HOME`, which the build sandbox leaves unwritable.
   opencodeFishCompletion = pkgs.runCommand "opencode-fish-completion" { } ''
     HOME=$(mktemp -d)
-    ${dotfilesPackages.opencode}/bin/opencode --completions fish > $out
+    ${pkgs.llm-agents.opencode}/bin/opencode --completions fish > $out
   '';
 
   opencodeLaunchers = mkAgentLaunchers {

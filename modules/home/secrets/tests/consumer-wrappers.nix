@@ -21,12 +21,14 @@ let
     manifest:
     let
       args = {
-        inherit lib pkgs;
-        config.agents.shellPath = "${pkgs.bash}/bin/bash";
-        dotfilesPackages = {
-          pi = child "pi";
-          opencode = child "opencode";
+        inherit lib;
+        pkgs = pkgs // {
+          llm-agents = {
+            pi = child "pi";
+            opencode = child "opencode";
+          };
         };
+        config.agents.shellPath = "${pkgs.bash}/bin/bash";
         agentInteractivePolicy.shellExports = "export TEST_INTERACTIVE_POLICY=applied";
         agentLauncher = { commandLine }: ''
           printf '%s\n' launcher >> "$CONSUMER_TRACE"

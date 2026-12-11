@@ -21,15 +21,15 @@
 # Agents' bash inherits PATH from the shell that launched them.
 {
   config,
-  dotfilesPackages,
   lib,
+  pkgs,
   ...
 }:
 let
   jjSnapshotNixBin = "${config.xdg.dataHome}/nix-jj-snapshot/bin";
 in
 {
-  xdg.dataFile."nix-jj-snapshot/bin/nix".source = lib.getExe dotfilesPackages.nix-jj-snapshot;
+  xdg.dataFile."nix-jj-snapshot/bin/nix".source = lib.getExe pkgs.repo.nix-jj-snapshot;
 
   home.sessionPath = [ jjSnapshotNixBin ];
 
