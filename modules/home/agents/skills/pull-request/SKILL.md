@@ -137,41 +137,65 @@ When historical sampling is necessary:
 
 ## Body
 
-Use this stable core shape unless a repository template supersedes it:
+Follow a repository PR template's structure when one exists, keeping each
+section it requires and applying the rules below to its matching sections.
+Otherwise use these sections in this order, omitting any whose rule says to.
 
-```markdown
-## Summary
+### Summary
 
-<Why this change exists, followed by the high-level solution or outcome.>
+- Lead with the problem or need, then the outcome, in one or two short
+  paragraphs; one sentence suffices for routine work.
+- Add context the title lacks.
 
-## What's Changed
+### What's Changed
 
-- <Concrete behavior, architecture, or implementation change>
-- <Another review-significant change>
-```
+- List what a reviewer must know about behavior, architecture, or
+  implementation, not the files changed.
+- Group by revision only when the revisions are meant to be reviewed separately.
+- Omit when the summary already says it all.
 
-- Write the summary in one or two short paragraphs:
-  - Lead with the real problem, limitation, need, or maintenance purpose.
-  - Follow with the solution or resulting outcome.
-  - For routine work, combine purpose and action in one concise sentence.
-  - Avoid repeating the title without adding context.
-- Use `What's Changed` for reviewer-significant behavior and implementation
-  details, not a mechanical list of changed files.
-- Append these sections only when they contain useful information:
+### Review Guide
 
-  ```markdown
-  ## Verification
+- Say where to start, whether to review by revision, what is mechanical, and
+  what needs close reading.
+- Omit when a reviewer can read the diff top to bottom as one concern.
 
-  ## Risks and Rollout
+### Verification
 
-  ## Screenshots
+- List each check and what it showed, and name any changed behavior no check
+  covered.
+- Use only evidence about the exact represented content: results observed in the
+  current session, exact-head evidence in context, or results the user supplied.
+- Never infer a pass from the presence of tests or configuration, or reuse
+  evidence after the content changes.
+- Omit without such evidence; if a template requires the section, stop and ask
+  for public wording.
 
-  ## Related
+### Risks and Rollout
 
-  ## Review Guide
-  ```
+- Name each failure that review and tests would not catch and what it affects,
+  such as a migration that locks a busy table or a default existing users
+  inherit.
+- Pair each with what contains it, such as deploy order, a flag, backward
+  compatibility, or rollback, and say when rollback cannot undo it.
+- List each step someone must take before, during, or after merging.
+- Omit when nothing qualifies and merging is the whole rollout; never pad it
+  with generic caution.
 
-- Keep an empty section only when a repository template requires it.
+### Screenshots
+
+- Include only images the user supplies.
+- Omit when the user supplied none; for a UI change, tell the user instead of
+  adding a placeholder.
+
+### Related
+
+- Link the parent PR of stacked work and any PR this supersedes or leaves
+  follow-up work to.
+- Link a ticket only when bound, as Title defines it. Use closing language only
+  when repository instructions, tracker integration, or the user establish that
+  merging closes it.
+- Omit when there is nothing to link.
 
 ### Existing Body
 
@@ -183,29 +207,6 @@ rather than blindly regenerating it:
 - Revise or remove generated claims that are stale after the scope change.
 - Do not silently discard content whose ownership or continued intent is
   uncertain; identify the ambiguity instead.
-
-### Verification Evidence
-
-Include verification only when supported by evidence tied to the exact
-represented content:
-
-- Commands and observed results from the current session
-- Exact-head evidence already available in context
-- Explicit results supplied by the user
-
-Then:
-
-- Never infer that checks passed from the presence of tests or configuration.
-- Do not reuse evidence after the verified content changes.
-- If a template requires verification text but reliable evidence is unavailable,
-  stop and ask for suitable public wording.
-
-### Related Work
-
-- When a ticket binding is established, link it under `Related`.
-- Use automatic-closing language only when repository instructions, tracker
-  integration, or explicit user intent establishes that merging this PR should
-  close the ticket. Otherwise link it without implying complete resolution.
 
 ## Boundaries
 
