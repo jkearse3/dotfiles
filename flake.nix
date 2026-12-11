@@ -76,6 +76,7 @@
           ./flake/blueprints
           ./flake/checks.nix
           ./flake/devshell.nix
+          ./flake/features.nix
           ./flake/nixpkgs.nix
           ./flake/packages.nix
           ./flake/python.nix

@@ -1,0 +1,11 @@
+# ast-grep rules for files under features/, run by the lint-features check.
+# feature-parent-path finds every path literal that goes up a directory, and
+# check-parent-paths.sh fails each one that resolves outside its feature, so
+# `../x.nix` from a subdirectory of the feature is allowed. Nix itself refuses
+# absolute paths in flake evaluation, and features receive no `self`, so
+# neither needs a rule here. A path built from strings, such as
+# `./sub + "/../x"`, still gets through; that takes intent, and review sees it.
+ruleDirs:
+  - rules
+testConfigs:
+  - testDir: rule-tests

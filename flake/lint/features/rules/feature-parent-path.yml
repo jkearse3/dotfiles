@@ -1,0 +1,10 @@
+id: feature-parent-path
+language: nix
+# A hint, not an error: it only finds the paths that go up a directory.
+# check-parent-paths.sh resolves each one and fails those that leave the
+# feature's directory, with the message an author sees.
+severity: hint
+message: This path goes up a directory; it must stay inside its feature's directory.
+rule:
+  kind: path_expression
+  regex: '(^|/)\.\.(/|$)'

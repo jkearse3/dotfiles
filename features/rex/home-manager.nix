@@ -1,3 +1,5 @@
+# The Rex feature's Home Manager half: Rex's configuration, theme, and shell
+# completion.
 {
   config,
   lib,
@@ -5,7 +7,7 @@
   ...
 }:
 let
-  # Rex comes from the rex-app Homebrew cask (modules/darwin/homebrew.nix)
+  # Rex comes from the rex-app Homebrew cask (installed by darwin.nix)
   # and updates itself in place. The cask links its CLI here, so this module
   # depends on the cask rather than on where Rex keeps the CLI inside its
   # app bundle; if a Rex update moves it, `brew reinstall --cask rex-app`

@@ -36,7 +36,6 @@ let
       ../modules/home/protobuf
       ../modules/home/python
       ../modules/home/resterm
-      ../modules/home/rex
       ../modules/home/rust
       ../modules/home/secrets
       ../modules/home/shell
@@ -54,6 +53,9 @@ let
     # Darwin lacks the Linux mandb tooling used to generate Home Manager caches.
     programs.man.generateCaches = false;
   };
+
+  # Features under `features/` that every workstation blueprint applies.
+  workstationFeatures = [ "rex" ];
 
   workstationDarwinModule = {
     imports = [
@@ -96,6 +98,7 @@ in
       stateVersion = 5;
       module = workstationDarwinModule;
     };
+    features = workstationFeatures;
   };
 
   # The laptop-dev family's work variant: the same workstation composition
@@ -137,5 +140,6 @@ in
       stateVersion = 5;
       module = workstationDarwinModule;
     };
+    features = workstationFeatures;
   };
 }

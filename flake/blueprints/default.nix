@@ -11,6 +11,9 @@
 let
   inherit (lib) mkOption types;
 
+  # Features a blueprint may select, from `flake/features.nix`.
+  featureNames = lib.attrNames config.dotfiles.features;
+
   userDeclarationType = types.submodule {
     options = {
       name = mkOption {
@@ -78,6 +81,16 @@ let
         type = darwinDeclarationType;
         description = "nix-darwin configuration";
       };
+      features = mkOption {
+        type = types.listOf (types.enum featureNames);
+        default = [ ];
+        description = ''
+          Features under `features/` that this blueprint applies, by name, each
+          at most once. Each contributes its Home Manager and nix-darwin halves,
+          whichever it has; they apply in name order, whatever order this list
+          gives.
+        '';
+      };
     };
   };
 
@@ -95,6 +108,43 @@ let
     else
       throw "Invalid blueprint IDs: ${lib.concatStringsSep ", " invalidIds}";
 
+  # The requirements that `selected`, a blueprint's feature names, leaves
+  # unmet, as `{ feature, required }` pairs, given the `features` definitions.
+  missingRequirements =
+    features: selected:
+    lib.concatMap (
+      feature:
+      map (required: { inherit feature required; }) (
+        lib.filter (required: !lib.elem required selected) features.${feature}.requires
+      )
+    ) selected;
+
+  # The names `selected` lists more than once.
+  duplicateFeatures =
+    selected: lib.filter (name: lib.count (other: other == name) selected > 1) (lib.unique selected);
+
+  # `blueprint`'s features in name order, once it lists none twice and every
+  # feature it selects has what it requires. Applying them in name order, not
+  # the order the blueprint lists them, means reordering the list cannot change
+  # a configuration; a feature whose definitions must come first, such as a PATH
+  # entry, says so itself with `lib.mkBefore`.
+  checkedFeatures =
+    blueprintId: blueprint:
+    let
+      duplicates = duplicateFeatures blueprint.features;
+      missing = missingRequirements config.dotfiles.features blueprint.features;
+      errors =
+        map (name: "blueprint `${blueprintId}` lists `${name}` more than once in `features`") duplicates
+        ++ map (
+          { feature, required }:
+          "blueprint `${blueprintId}` selects `${feature}`, which requires `${required}`; add it to `features`"
+        ) missing;
+    in
+    if errors == [ ] then
+      lib.sort lib.lessThan blueprint.features
+    else
+      throw (lib.concatStringsSep "\n" errors);
+
   blueprintOutputSpecs = lib.mapAttrs (blueprintId: blueprint: {
     inherit blueprintId;
     inherit (blueprint)
@@ -103,10 +153,22 @@ let
       home
       darwin
       ;
+    features = checkedFeatures blueprintId blueprint;
     os = "darwin";
     homeConfigurationName = "${blueprint.user.name}@${blueprintId}";
     darwinConfigurationName = blueprintId;
   }) config.dotfiles.blueprintDeclarations;
+
+  # The selected features' `homeManager` or `darwin` module files, in name
+  # order; a feature without that half contributes nothing.
+  featureModules =
+    half: blueprint:
+    lib.concatMap (
+      name:
+      lib.optional (
+        config.dotfiles.features.${name}.${half} != null
+      ) config.dotfiles.features.${name}.${half}
+    ) blueprint.features;
 
   # The module, imported by both builders, that gives every blueprint module
   # this flake's values as typed options.
@@ -114,9 +176,11 @@ let
 
   mkHomeConfiguration = import ./home-configuration.nix {
     inherit flakeValuesModule inputs withSystem;
+    featureModules = featureModules "homeManager";
   };
   mkDarwinConfiguration = import ./darwin-configuration.nix {
     inherit flakeValuesModule inputs withSystem;
+    featureModules = featureModules "darwin";
   };
 in
 {
@@ -198,6 +262,65 @@ in
         packages.eval-blueprints = pkgs.writeText "eval-blueprints.json" (
           builtins.toJSON blueprintDerivationPaths
         );
+
+        # Tests how unmet feature requirements and features listed twice are
+        # found, on fixed features.
+        checks.feature-requirements =
+          let
+            features = {
+              agents.requires = [
+                "secrets"
+                "nono"
+              ];
+              secrets.requires = [ ];
+              nono.requires = [ ];
+            };
+            failures = lib.runTests {
+              testAllMet = {
+                expr = missingRequirements features [
+                  "agents"
+                  "nono"
+                  "secrets"
+                ];
+                expected = [ ];
+              };
+              testOneMissing = {
+                expr = missingRequirements features [
+                  "agents"
+                  "nono"
+                ];
+                expected = [
+                  {
+                    feature = "agents";
+                    required = "secrets";
+                  }
+                ];
+              };
+              testUnselectedFeatureIgnored = {
+                expr = missingRequirements features [ "nono" ];
+                expected = [ ];
+              };
+              testDuplicateFound = {
+                expr = duplicateFeatures [
+                  "nono"
+                  "agents"
+                  "nono"
+                ];
+                expected = [ "nono" ];
+              };
+              testNoDuplicates = {
+                expr = duplicateFeatures [
+                  "agents"
+                  "nono"
+                ];
+                expected = [ ];
+              };
+            };
+          in
+          assert lib.assertMsg (
+            failures == [ ]
+          ) "feature-requirements tests failed: ${builtins.toJSON failures}";
+          pkgs.writeText "feature-requirements" "";
       };
   };
 }

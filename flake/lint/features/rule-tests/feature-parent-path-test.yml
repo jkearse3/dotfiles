@@ -1,0 +1,10 @@
+id: feature-parent-path
+valid:
+  - "{ a = ./init.lua; }"
+  - "{ a = ./sub/x.sh; }"
+  - "{ a = ./..x/y; }"
+  - "{ a = /etc/hosts; }"
+invalid:
+  - "{ a = ../secrets; }"
+  - "{ a = ./sub/../../x; }"
+  - "{ a = ../skills.nix; }"

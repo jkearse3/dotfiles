@@ -30,7 +30,8 @@ Run every command from the repository root.
   extension checks: Nix via statix/deadnix, tracked `.sh` and `.bash` files via
   shellcheck, and tracked Python files via Pyrefly (`all` preset) and Ruff's
   default rules plus a limit of 88 columns on docstring and standalone comment
-  lines)
+  lines, and files under `features/` via the ast-grep rules in
+  `flake/lint/features`)
 
 Routine commands select the blueprint from
 `$XDG_CONFIG_HOME/dotfiles/blueprint-id`, defaulting the config root to
@@ -54,6 +55,23 @@ To build against a local checkout of the `dotfiles-private` input, set
 `DOTFILES_PRIVATE_LOCAL` for the `nix run .#…` apps (`1`, `true`, or `yes` for
 `~/dotfiles-private`, or a checkout path); plain `nix` commands need
 `--override-input dotfiles-private path:<checkout>` instead.
+
+## Features
+
+`features/` holds features; see `docs/architecture.md`.
+
+- A feature is `features/<name>/`, listed in `flake/features.nix`; its
+  `default.nix` is a manifest naming its module files and `requires`, such as
+  `{ homeManager = ./home-manager.nix; darwin = ./darwin.nix; }`.
+- `home-manager.nix` is an ordinary Home Manager module and `darwin.nix` an
+  ordinary nix-darwin module; split either into part files it imports.
+- Register a feature's own checks in `checks.nix`, named in the manifest as
+  `checks = ./checks.nix`; they run as `<feature>-<check>`.
+- Declare in `requires` every feature whose options a feature's modules read.
+- A blueprint applies a feature by listing `<name>` in `features`.
+- A feature reads only files in its own directory, written as literal relative
+  paths; it takes packages from `pkgs` (`overlays/packages.nix`) and other flake
+  values from the `dotfiles.*` options in `flake/blueprints/flake-values.nix`.
 
 ## Completions
 

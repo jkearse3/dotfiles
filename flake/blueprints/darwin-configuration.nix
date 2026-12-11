@@ -1,14 +1,12 @@
 {
-  flakeValuesModule,
+  featureModules,
   inputs,
+  flakeValuesModule,
   withSystem,
 }:
 blueprint:
 withSystem blueprint.system (
-  {
-    pkgs,
-    ...
-  }:
+  { pkgs, ... }:
   let
     darwinBaselineModule = {
       nixpkgs.pkgs = pkgs;
@@ -26,6 +24,7 @@ withSystem blueprint.system (
       darwinBaselineModule
       flakeValuesModule
       blueprint.darwin.module
-    ];
+    ]
+    ++ featureModules blueprint;
   }
 )

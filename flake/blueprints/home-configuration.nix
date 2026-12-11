@@ -1,6 +1,7 @@
 {
-  flakeValuesModule,
+  featureModules,
   inputs,
+  flakeValuesModule,
   withSystem,
 }:
 blueprint:
@@ -25,7 +26,8 @@ withSystem blueprint.system (
       homeManagerBaselineModule
       flakeValuesModule
       blueprint.home.module
-    ];
+    ]
+    ++ featureModules blueprint;
     extraSpecialArgs = {
       dotfilesUser = blueprint.user;
     };

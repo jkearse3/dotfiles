@@ -74,6 +74,32 @@ in
       # The linters, run over the files in the flake source. `packages.lint`
       # builds them together, and they are flake checks individually.
       lintChecks = {
+        # A feature reads only files inside its own directory under
+        # `features/`, so it reaches another feature only through `requires`
+        # and options, and can change without breaking others. The ast-grep
+        # rule in `flake/lint/features` finds every path that goes up a
+        # directory, and `check-parent-paths.sh` fails those that leave the
+        # feature; their header says what else Nix already refuses. The rule's
+        # own tests run first.
+        lint-features = mkLintCheck {
+          name = "lint-features";
+          fileset = lib.fileset.unions [
+            ./lint/features
+            (lib.fileset.fileFilter (file: file.hasExt "nix") ../features)
+          ];
+          tools = [
+            pkgs.ast-grep
+            pkgs.coreutils
+            pkgs.jq
+          ];
+          command = ''
+            echo "Checking that features read only their own files..."
+            ast-grep test --config flake/lint/features/sgconfig.yml --skip-snapshot-tests
+            ast-grep scan --config flake/lint/features/sgconfig.yml --filter feature-parent-path \
+              --json=stream features | bash flake/lint/features/check-parent-paths.sh
+          '';
+        };
+
         lint-nix = mkLintCheck {
           name = "lint-nix";
           fileset = lib.fileset.fileFilter (file: file.hasExt "nix") ../.;
