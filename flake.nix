@@ -28,13 +28,8 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # llm-agents keeps its own nixpkgs pin, which cache.numtide.com builds
-    # against. Following ours yields the same store paths only while the two
-    # pins happen to agree; once they diverge, the cache misses and the agent
-    # packages build locally.
-    llm-agents = {
-      url = "github:numtide/llm-agents.nix";
-    };
+    # Not following our nixpkgs keeps cache.numtide.com hits.
+    llm-agents.url = "github:numtide/llm-agents.nix";
 
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
@@ -46,13 +41,10 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
-    # Renders Mermaid flowcharts and sequence diagrams as terminal text, which
-    # needs no image support from the terminal.
     mermaid-ascii = {
       url = "github:AlexanderGrooff/mermaid-ascii";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
-      # The package never reads `alex`, the author's personal flake collection,
-      # so it follows an input already locked instead of pinning its own tree.
+      # mermaid-ascii never reads `alex`; this avoids locking it.
       inputs.alex.follows = "nixpkgs-unstable";
     };
 
