@@ -36,7 +36,6 @@ let
       ../modules/home/rust
       ../modules/home/terminal
       ../modules/home/toml
-      ../modules/home/vcs
       ../modules/home/yaml
       ../modules/home/zk
     ];
@@ -47,6 +46,8 @@ let
 
   # Features under `features/` that every workstation blueprint applies.
   workstationFeatures = [
+    "ssh"
+    "vcs"
     "homebrew"
     "apps"
     "agents"
@@ -55,7 +56,6 @@ let
     "rex"
     "secrets"
     "shell"
-    "ssh"
   ];
 
   workstationDarwinModule = {

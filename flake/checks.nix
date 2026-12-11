@@ -209,24 +209,6 @@ in
             };
           };
 
-          # The home build runs this jj config migration's fixture test, but
-          # `nix flake check` does not build a home configuration.
-          migrate-jj-signing-key =
-            pkgs.callPackage ../modules/home/vcs/jj/migrate-jj-signing-key/package.nix
-              { };
-
-          # Runs the signing program git and jj use against a stand-in
-          # `ssh-keygen`.
-          ssh-sign-with-secure-enclave =
-            pkgs.callPackage ../modules/home/vcs/ssh-sign-with-secure-enclave/check.nix
-              { };
-
-          # The home build runs this jj config migration's fixture test, but
-          # `nix flake check` does not build a home configuration.
-          migrate-jj-sign-on-push =
-            pkgs.callPackage ../modules/home/vcs/jj/migrate-jj-sign-on-push/package.nix
-              { };
-
           # The home build runs this Neovim site migration's fixture test, but
           # `nix flake check` does not build a home configuration.
           migrate-neovim-site = pkgs.callPackage ../modules/home/neovim/migrate-neovim-site/package.nix { };

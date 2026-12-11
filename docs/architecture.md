@@ -253,8 +253,8 @@ only prints it. The command is safe to rerun on every switch: it changes only
 files still in the old shape and prints one line per file it changes. A comment
 on the step states when to delete it. The command's fixture test runs in the
 derivation the activation step runs, which is also registered as a flake check,
-as `modules/home/vcs/jj/migrate-jj-sign-on-push` is. Migrations keep no ledger
-of applied migrations and no order between them.
+as `features/vcs/jj/migrate-jj-sign-on-push` is. Migrations keep no ledger of
+applied migrations and no order between them.
 
 ## Extension Rules
 

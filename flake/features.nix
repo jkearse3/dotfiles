@@ -24,6 +24,7 @@ let
     "secrets"
     "shell"
     "ssh"
+    "vcs"
   ];
 
   featureDirectories = lib.attrNames (
