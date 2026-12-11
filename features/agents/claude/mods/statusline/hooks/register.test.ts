@@ -1,5 +1,10 @@
 import type { Engine } from "claude-code/testing";
-import type { On, RenderNode, SessionContextUsage } from "claude-code";
+import type {
+  On,
+  RenderNode,
+  SessionContextUsage,
+  TurnStepInput,
+} from "claude-code";
 import { expect, test } from "claude-code/testing";
 
 const FILLED: SessionContextUsage = {
@@ -23,9 +28,25 @@ function drawnText(node: RenderNode): string[] {
 // row as the mod draws it, the engine's own hint drawn as one Text.
 function answerEngine(
   on: On,
-  answers: { model: () => string; context: SessionContextUsage },
+  answers: {
+    model: () => string;
+    context: SessionContextUsage;
+    // The `CLAUDE_CODE_EFFORT_LEVEL` variable and `effortLevel` setting.
+    effortEnv?: string;
+    effortSetting?: string;
+  },
 ): ($: Engine) => Promise<string[]> {
   on("session.model", () => ({ value: answers.model() }));
+  on("env.get", (_, e) => ({
+    value:
+      e.name === "CLAUDE_CODE_EFFORT_LEVEL" ? answers.effortEnv : undefined,
+  }));
+  on("settings.read", () => ({
+    value:
+      answers.effortSetting === undefined
+        ? {}
+        : { effortLevel: answers.effortSetting },
+  }));
   on("session.usage", () => ({
     value: { startedAt: 0, context: answers.context, rateLimits: [] },
   }));
@@ -103,5 +124,144 @@ test("picks up a model switch at the next turn", async ($, on) => {
   expect(await drawnRow($)).toEqual([
     ENGINE_HINT,
     "claude-sonnet-5-5 │ 42% 84000/200000",
+  ]);
+});
+
+// Answers a model request with an empty reply, as the engine's bottom would.
+function answerSteps(on: On): void {
+  on("turn.step", async function* (_, e) {
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: "",
+      toolUses: [],
+      stopReason: "end_turn",
+      usage: null,
+    };
+  });
+}
+
+// Sends one model request and reads its stream to the end.
+async function step($: Engine, input: TurnStepInput): Promise<void> {
+  const stream = $.turn.step(input);
+  for await (const _ of stream);
+}
+
+async function startSession($: Engine): Promise<void> {
+  await $.session.start({
+    cwd: "/tmp",
+    surface: "terminal",
+    isInteractive: true,
+  });
+}
+
+test("shows the main loop's effort once it makes a request", async ($, on) => {
+  const drawnRow = answerEngine(on, {
+    model: () => "claude-opus-5-5",
+    context: FILLED,
+  });
+  answerSteps(on);
+
+  await startSession($);
+  await step($, {
+    turnId: "t1",
+    index: 0,
+    model: "claude-opus-5-5",
+    effort: "high",
+    messageCount: 1,
+  });
+
+  expect(await drawnRow($)).toEqual([
+    ENGINE_HINT,
+    "claude-opus-5-5 · high │ 42% 84000/200000",
+  ]);
+});
+
+test("ignores a subagent's effort", async ($, on) => {
+  const drawnRow = answerEngine(on, {
+    model: () => "claude-opus-5-5",
+    context: FILLED,
+  });
+  answerSteps(on);
+
+  await startSession($);
+  await step($, {
+    turnId: "t1",
+    index: 0,
+    model: "claude-haiku-5-5",
+    effort: "low",
+    messageCount: 1,
+    agentId: "a1",
+  });
+
+  expect(await drawnRow($)).toEqual([
+    ENGINE_HINT,
+    "claude-opus-5-5 │ 42% 84000/200000",
+  ]);
+});
+
+test("marks the configured effort until a request confirms it", async ($, on) => {
+  const drawnRow = answerEngine(on, {
+    model: () => "claude-opus-5-5",
+    context: FILLED,
+    effortSetting: "medium",
+  });
+  answerSteps(on);
+
+  await startSession($);
+  const before = await drawnRow($);
+  await step($, {
+    turnId: "t1",
+    index: 0,
+    model: "claude-opus-5-5",
+    effort: "medium",
+    messageCount: 1,
+  });
+
+  expect(before).toEqual([
+    ENGINE_HINT,
+    "claude-opus-5-5 · medium? │ 42% 84000/200000",
+  ]);
+  expect(await drawnRow($)).toEqual([
+    ENGINE_HINT,
+    "claude-opus-5-5 · medium │ 42% 84000/200000",
+  ]);
+});
+
+test("prefers the effort variable over the setting", async ($, on) => {
+  const drawnRow = answerEngine(on, {
+    model: () => "claude-opus-5-5",
+    context: FILLED,
+    effortEnv: "low",
+    effortSetting: "high",
+  });
+
+  await startSession($);
+
+  expect(await drawnRow($)).toEqual([
+    ENGINE_HINT,
+    "claude-opus-5-5 · low? │ 42% 84000/200000",
+  ]);
+});
+
+test("drops the effort for a model that takes none", async ($, on) => {
+  const drawnRow = answerEngine(on, {
+    model: () => "claude-haiku-5-5",
+    context: FILLED,
+    effortSetting: "high",
+  });
+  answerSteps(on);
+
+  await startSession($);
+  await step($, {
+    turnId: "t1",
+    index: 0,
+    model: "claude-haiku-5-5",
+    messageCount: 1,
+  });
+
+  expect(await drawnRow($)).toEqual([
+    ENGINE_HINT,
+    "claude-haiku-5-5 │ 42% 84000/200000",
   ]);
 });
