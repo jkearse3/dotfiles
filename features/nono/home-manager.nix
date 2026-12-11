@@ -31,8 +31,8 @@ let
         "${handle}.pub"
       ])
       [
-        config.dotfiles.gitKey.handle
-        config.dotfiles.hostsKey.handle
+        config.ssh.keyHandles.git
+        config.ssh.keyHandles.hosts
       ];
   mkNonoWrapper = import ./mk-wrapper.nix {
     pkgs = pkgs // {

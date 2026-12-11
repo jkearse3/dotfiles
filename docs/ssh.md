@@ -123,7 +123,7 @@ Mac or a title never involves the keys. The `git` key says "git" rather than
 "GitHub" because it can authenticate and sign for any forge it is added on.
 Another forge needs its own SSH host block naming the `git` handle, and the key
 added there. Its host also joins the exclusions of the `* !github.com` block in
-`modules/home/ssh/default.nix`, as in `* !github.com !gitlab.com`, because
+`features/ssh/home-manager.nix`, as in `* !github.com !gitlab.com`, because
 `IdentityFile` adds up across matching blocks and the forge would otherwise be
 offered the `hosts` key too.
 

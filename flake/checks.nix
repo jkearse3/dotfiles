@@ -187,8 +187,8 @@ in
           # Runs `bootstrap/secure_enclave_keys.py` against stand-ins for macOS's
           # `sc_auth` and `ssh-keygen`.
           secure-enclave-keys-bootstrap = pkgs.callPackage ../bootstrap/check.nix {
-            handleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.dotfiles.gitKey.handle;
-            hostsHandleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.dotfiles.hostsKey.handle;
+            handleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.ssh.keyHandles.git;
+            hostsHandleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.ssh.keyHandles.hosts;
           };
 
           # Runs the `nix` wrapper that snapshots jj against stub jj and Nix,
@@ -230,12 +230,6 @@ in
           # The home build runs this Neovim site migration's fixture test, but
           # `nix flake check` does not build a home configuration.
           migrate-neovim-site = pkgs.callPackage ../modules/home/neovim/migrate-neovim-site/package.nix { };
-
-          # The home build runs this git key handle migration's fixture test,
-          # but `nix flake check` does not build a home configuration.
-          migrate-git-key-handle-name =
-            pkgs.callPackage ../modules/home/ssh/migrate-git-key-handle-name/package.nix
-              { };
 
           # Runs the Neovim configuration's plenary specs on the plugin
           # derivations Home Manager installs (`modules/home/neovim/plugins.nix`).

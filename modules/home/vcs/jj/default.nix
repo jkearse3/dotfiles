@@ -39,7 +39,7 @@
       let
         migrate = lib.getExe (pkgs.callPackage ./migrate-jj-signing-key/package.nix { });
         repos = lib.escapeShellArg "${config.xdg.configHome}/jj/repos";
-        handle = lib.escapeShellArg config.dotfiles.gitKey.handle;
+        handle = lib.escapeShellArg config.ssh.keyHandles.git;
       in
       lib.hm.dag.entryAfter
         [

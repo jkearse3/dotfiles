@@ -23,6 +23,7 @@ let
     "rex"
     "secrets"
     "shell"
+    "ssh"
   ];
 
   featureDirectories = lib.attrNames (

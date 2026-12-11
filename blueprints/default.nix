@@ -9,7 +9,7 @@ let
   personalIdentity = config: {
     name = "Johnnie Kearse III";
     email = "jkearse3@gmail.com";
-    signingKey = config.dotfiles.gitKey.handle;
+    signingKey = config.ssh.keyHandles.git;
   };
 
   workstationHomeModule = {
@@ -34,7 +34,6 @@ let
       ../modules/home/python
       ../modules/home/resterm
       ../modules/home/rust
-      ../modules/home/ssh
       ../modules/home/terminal
       ../modules/home/toml
       ../modules/home/vcs
@@ -56,6 +55,7 @@ let
     "rex"
     "secrets"
     "shell"
+    "ssh"
   ];
 
   workstationDarwinModule = {

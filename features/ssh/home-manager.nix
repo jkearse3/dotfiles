@@ -6,8 +6,8 @@
 }:
 let
   homeDirectory = config.home.homeDirectory;
-  gitKeyHandle = config.dotfiles.gitKey.handle;
-  hostsKeyHandle = config.dotfiles.hostsKey.handle;
+  gitKeyHandle = config.ssh.keyHandles.git;
+  hostsKeyHandle = config.ssh.keyHandles.hosts;
   # The shell command that runs `migrate-git-key-handle-name` in `mode`
   # (`check` or `migrate`) from the handle's pre-rename name to its current one.
   gitKeyHandleNameCommand =
@@ -34,9 +34,9 @@ in
   # handle is the file OpenSSH uses to reach its key and holds no private key.
   # The script runs before Home Manager exists, so it writes the same paths
   # itself; the `secure-enclave-keys-bootstrap` check keeps them equal.
-  options.dotfiles = {
-    gitKey.handle = mkInternalPathOption "${homeDirectory}/.ssh/id_ecdsa_sk_rk_git" "Handle of this Mac's Secure Enclave git key";
-    hostsKey.handle = mkInternalPathOption "${homeDirectory}/.ssh/id_ecdsa_sk_rk_hosts" "Handle of this Mac's Secure Enclave hosts key";
+  options.ssh = {
+    keyHandles.git = mkInternalPathOption "${homeDirectory}/.ssh/id_ecdsa_sk_rk_git" "Handle of this Mac's Secure Enclave git key";
+    keyHandles.hosts = mkInternalPathOption "${homeDirectory}/.ssh/id_ecdsa_sk_rk_hosts" "Handle of this Mac's Secure Enclave hosts key";
   };
 
   config = {
