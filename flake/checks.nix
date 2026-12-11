@@ -195,8 +195,6 @@ in
           # built with the same nixpkgs as the wrapper the home profile installs.
           nix-jj-snapshot-behavior = pkgs.callPackage ../packages/nix-jj-snapshot/check.nix { };
 
-          diff-review-eval-boundary = pkgs.callPackage ../packages/diff-review-eval/boundary-check.nix { };
-
           # Runs the secrets feature's wrappers, and the pi and opencode
           # launchers built on them, against a stand-in SecretSpec. It spans
           # features, so it is registered here rather than in either one.

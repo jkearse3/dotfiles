@@ -12,9 +12,6 @@ Run every command from the repository root.
 - Update dependencies: `nix run .#flake-update`, following the `flake-update`
   skill (`packages/dotfiles-apps/skills/flake-update`), which covers fixing and
   explaining what an update breaks
-- Evaluate a change to the `diff-review` skill, only once the user approves the
-  run's token cost: `nix run .#diff-review-eval`, following the
-  `diff-review-eval` skill (`packages/diff-review-eval/skills/diff-review-eval`)
 - Measure agent rule tokens: `nix run .#rules-tokens -- --base <rev>` (per-rule
   counts of the rendered rules file, working tree against `<rev>`; omit `--base`
   for current counts only)

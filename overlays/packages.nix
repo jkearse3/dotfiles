@@ -29,10 +29,6 @@ let
       direnv-worktree = final.callPackage ../packages/direnv-worktree/package.nix {
         inherit argparse-completions;
       };
-      diff-review-eval = final.callPackage ../packages/diff-review-eval/package.nix {
-        inherit argparse-completions commit-message;
-        revision = inputs.self.rev or inputs.self.dirtyRev or "unknown";
-      };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
           argparse-completions
