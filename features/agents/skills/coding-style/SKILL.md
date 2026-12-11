@@ -82,7 +82,8 @@ rename once shipped. Before writing one:
 - Describe what callers rely on: input and output meaning, units, ordering, side
   effects, failure behavior, empty or default behavior, concurrency, and
   security boundaries. Never restate the name or signature.
-- Write any other comment only for a why or constraint the code cannot show.
+- Write any other comment only for a why or constraint the code cannot show, in
+  the fewest words that state it.
 
 ## Invalid States
 
