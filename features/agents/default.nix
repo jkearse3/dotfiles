@@ -13,4 +13,5 @@
     "vcs"
   ];
   homeManager = ./home-manager.nix;
+  darwin = ./darwin.nix;
 }
