@@ -159,14 +159,9 @@ let
   # stick still means editing `settings.json` and running a Home Manager switch.
   #
   # Precedence, per-leaf resolution, and array unioning are undocumented Claude
-  # Code internals, measured by hand against 2.1.238 on 2026-08-23. Only the
-  # coarse half of that is asserted: `claude-wrapped` below greps the packaged
-  # binary for the precedence chain and the `--settings` JSON-string capability,
-  # so a bump that drops either fails the build. The merge, union, and rule
-  # precedence behaviors themselves are observable only from inside a running
-  # session, so nothing here checks them; a bump that changes them shows up as a
-  # pinned value that quietly stops applying, or a machine-local write that
-  # quietly stops sticking.
+  # Code internals. The build probe below checks inline JSON and scalar
+  # precedence through `get_settings`. It does not exercise permission rule
+  # union or how Claude Code resolves competing rules when a tool runs.
   pinnedSettingsPath =
     assert lib.assertMsg (missingEnforcedPaths == [ ])
       "claude settings.json is missing enforced paths: ${lib.concatStringsSep ", " missingEnforcedPaths}";
@@ -220,27 +215,40 @@ let
     buildInputs = [
       pkgs.makeWrapper
     ];
+    nativeBuildInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
     postBuild = ''
-      # The settings pin is a `--settings` payload, so it holds only while
-      # Claude Code still resolves that flag above the machine-local user layer
-      # and still accepts the payload inline. Both are literals in the packaged
-      # binary, so assert them where it costs nothing rather than discovering a
-      # precedence change as a silently unpinned session. `bin/claude` is a
-      # shell wrapper, so the Mach-O payload beside it is what has to be read.
-      binary=$out/bin/.claude-wrapped
-      if [ ! -f "$binary" ]; then
-        echo "claude-code no longer ships bin/.claude-wrapped; find the binary carrying the settings chain before trusting the pin" >&2
-        exit 1
-      fi
+      # Query settings without sending a prompt or using real credentials.
+      fixture=$(mktemp -d)
+      mkdir -p "$fixture/home/.claude" "$fixture/project/.claude"
+      printf '%s\n' '{"model":"haiku"}' > "$fixture/home/.claude/settings.json"
+      printf '%s\n' '{"model":"opus"}' > "$fixture/project/.claude/settings.json"
+      printf '%s\n' '{"model":"haiku"}' > "$fixture/project/.claude/settings.local.json"
 
-      # `grep -a -F -q` rather than `strings`: no binutils dependency, and it
-      # stops at the first match instead of streaming ~320 MB to a pipe.
-      if ! grep -a -F -q '["userSettings","projectSettings","localSettings","flagSettings","policySettings"]' "$binary"; then
-        echo "claude-code no longer carries the settings precedence chain userSettings -> projectSettings -> localSettings -> flagSettings -> policySettings, so the --settings pin no longer outranks the machine-local layer; re-check how it resolves before trusting the pin" >&2
+      if ! (
+        cd "$fixture/project" || exit
+        export HOME="$fixture/home" CLAUDE_CONFIG_DIR="$fixture/home/.claude"
+        export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+        export ANTHROPIC_BASE_URL=http://127.0.0.1:1 ANTHROPIC_API_KEY=fixture
+        printf '%s\n' '{"type":"control_request","request_id":"settings","request":{"subtype":"get_settings"}}' |
+          timeout 15s "$out/bin/claude" --print --verbose --no-session-persistence \
+            --input-format stream-json --output-format stream-json --settings '{"model":"sonnet"}'
+      ) > "$fixture/response.jsonl"; then
+        echo "Claude Code did not answer the settings precedence probe with inline --settings JSON" >&2
         exit 1
       fi
-      if ! grep -a -F -q '"--settings <file-or-json>","Settings file or JSON string' "$binary"; then
-        echo "claude-code --settings no longer documents accepting a JSON string, which is how the overlay hands over its payload; re-check how it accepts settings before trusting the pin" >&2
+      if ! jq -se '
+        any(.[]; .type == "control_response" and .response.request_id == "settings"
+          and .response.subtype == "success" and (.response.response |
+            .effective.model == "sonnet" and (.sources |
+              any(.[]; .source == "userSettings" and .settings.model == "haiku")
+              and any(.[]; .source == "projectSettings" and .settings.model == "opus")
+              and any(.[]; .source == "localSettings" and .settings.model == "haiku"))))
+      ' "$fixture/response.jsonl" > /dev/null; then
+        echo "Claude Code did not resolve inline --settings above the user, project, and project-local model settings" >&2
+        cat "$fixture/response.jsonl" >&2
         exit 1
       fi
 
