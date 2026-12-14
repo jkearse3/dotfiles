@@ -41,6 +41,10 @@ Superlogical belongs only to this checkout: `.mcp.json`,
 `.opencode/opencode.json` and `.pi/mcp.json`. Approve project configuration in
 the client as needed.
 
+Add Linear in the projects that use it. In OpenCode, use a distinct Linear
+server name per repo and keep that name across its worktrees to reuse the
+repo's sign-in.
+
 ## Migration
 
 Keep one configured source per endpoint, including disabled entries. Use
@@ -50,14 +54,17 @@ overrides too.
 - Claude: a native registration can hide a plugin until disabled. To restrict an
   existing global Superlogical registration to this project, confirm the project
   URL and intentionally run `claude mcp remove --scope user superlogical`. This
-  deletes local OAuth credentials; expect to sign in again. Check for
-  project-local `linear-server` registrations before enabling shared Linear.
-- Pi: after switching, compare the complete `exa` and `linear` entries in
-  `~/.pi/agent/mcp.json` with the former `features/agents/pi/mcp.json`. File
-  entries win. Before retiring unchanged entries with `pi mcp remove NAME`,
-  check trusted projects for partial overrides such as `{"enabled":false}`. They
-  require a file-backed global entry. Keep that entry and exclude Pi, or migrate
-  to complete project definitions. Preserve edited entries for review. Rolling
-  back to a generation with the old merger may restore these entries.
+  deletes local OAuth credentials; expect to sign in again.
+- Pi: after switching, compare any `exa` entry in `~/.pi/agent/mcp.json` with
+  the former `features/agents/pi/mcp.json`. File entries win. Before retiring an
+  unchanged entry with `pi mcp remove exa`, check trusted projects for partial
+  overrides such as `{"enabled":false}`. They require a file-backed global entry.
+  Keep that entry and exclude Pi from managed Exa, or migrate to complete project
+  definitions. Preserve edited entries for review.
+- Pi: switching leaves any legacy global `linear` entry in
+  `~/.pi/agent/mcp.json`. Add complete `.pi/mcp.json` definitions in projects
+  that need Linear before retiring an unchanged global entry with
+  `pi mcp remove linear`. Preserve edited entries for review. Rolling back to
+  a generation with the old merger may restore legacy entries.
 - OpenCode: JSONC wins name collisions. Remove an experimental entry only from
   the writable JSON file or it can reappear when a declaration is retired.

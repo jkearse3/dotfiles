@@ -2,8 +2,6 @@
   lib,
   # Global HTTPS servers. Omit allow/deny to register in all three clients.
   servers ? {
-    linear.url = "https://mcp.linear.app/mcp";
-
     exa = {
       url = "https://mcp.exa.ai/mcp";
       allow = [ "pi" ];
