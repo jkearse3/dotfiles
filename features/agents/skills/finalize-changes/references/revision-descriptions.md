@@ -18,7 +18,7 @@
 - Write for someone reading the history months later with only the repository
   for context.
 - Lead with the motivation when it isn't obvious. Never invent a rationale.
-- Explain decisions and consequences rather than listing edits.
+- Describe the practical effect. Omit incidental implementation details.
 - Use concrete, declarative sentences. Reserve the imperative for the subject.
 - Keep each paragraph to one idea. Cut details the reader doesn't need.
 - State context directly; cite an issue or commit only to reinforce it.
