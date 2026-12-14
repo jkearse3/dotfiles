@@ -13,13 +13,16 @@
 
 ## Body
 
-- Always write one; it says what the subject and diff do not.
-- Give why when known; otherwise non-obvious details, compatibility, risks, or
-  exclusions.
-- Put prior state, the change, and other details in separate paragraphs.
+- Always write a body. One sentence is enough if it explains what the subject
+  and diff leave unclear.
+- Write for someone reading the history months later with only the repository
+  for context.
+- Lead with the motivation when it isn't obvious. Never invent a rationale.
+- Explain decisions and consequences rather than listing edits.
+- Use concrete, declarative sentences. Reserve the imperative for the subject.
+- Keep each paragraph to one idea. Cut details the reader doesn't need.
 - State context directly; cite an issue or commit only to reinforce it.
-- Write for a reader with only the repository: no tool output, no alternatives
-  not taken.
+- Omit tool output and alternatives not taken.
 
 ## Footer
 
