@@ -23,6 +23,9 @@
     }
   },
   "update": "disable",
+  "experimental": {
+    "project_overlay": true
+  },
   "websearch": {
     "provider": "exa"
   },
