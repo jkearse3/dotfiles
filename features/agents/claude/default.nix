@@ -5,6 +5,7 @@
 {
   agentInteractivePolicy,
   agentLauncher,
+  mcpConfigs,
   config,
   pkgs,
   lib,
@@ -187,6 +188,12 @@ let
   # hot-reloads a mod as it is saved and Claude Code can write its
   # `.claude-plugin/types/` declarations there.
   modsPath = "${config.home.homeDirectory}/.claude/mods";
+  mcpManifest = pkgs.writeText "plugin.json" (builtins.toJSON mcpConfigs.claude);
+  mods = pkgs.runCommandLocal "claude-mods" { } ''
+    mkdir -p "$out/dotfiles-mcp/.claude-plugin"
+    cp -R ${./mods}/. "$out/"
+    cp ${mcpManifest} "$out/dotfiles-mcp/.claude-plugin/plugin.json"
+  '';
 
   settingsOverlay = pkgs.writeShellApplication {
     name = "claude-settings-overlay";
@@ -360,7 +367,7 @@ in
       source = config.agents.skillsDir;
       recursive = true;
     };
-    ".claude/mods".source = ./mods;
+    ".claude/mods".source = mods;
     ".claude/CLAUDE.md".text = renderAgentsMarkdown {
       title = "Claude Code Instructions";
       registries = [

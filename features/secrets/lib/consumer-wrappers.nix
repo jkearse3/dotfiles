@@ -61,6 +61,7 @@ let
           };
         };
         agentInteractivePolicy.shellExports = "export TEST_INTERACTIVE_POLICY=applied";
+        mcpConfigs = { };
         agentLauncher = { commandLine }: ''
           printf '%s\n' launcher >> "$CONSUMER_TRACE"
           exec ${commandLine}

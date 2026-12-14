@@ -1,6 +1,7 @@
 {
   agentInteractivePolicy,
   agentLauncher,
+  mcpConfigs,
   config,
   pkgs,
   lib,
@@ -68,13 +69,18 @@ in
     ../shell.nix
   ];
 
-  config = {
-    home.packages = [
+  config.home = {
+    packages = [
       opencodeLaunchers.launcher
       opencodeLaunchers.nonoLauncher
     ];
-    home.file = {
-      ".config/opencode/opencode.jsonc".source = ./opencode.jsonc;
+    # MCP add --global writes the first existing file (JSON before JSONC).
+    # Never follow or replace an existing user file, even a broken link.
+    activation.openCodeMcp = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      run ${pkgs.bash}/bin/bash ${./seed-config.sh} "$HOME/.config/opencode/opencode.json"
+    '';
+    file = {
+      ".config/opencode/opencode.jsonc".text = builtins.toJSON mcpConfigs.opencode;
       # OpenCode reads terminal settings such as the theme from `cli.json`. It
       # saves a setting changed inside OpenCode by renaming a new file over
       # `cli.json`, so `force` lets the next switch restore this content instead

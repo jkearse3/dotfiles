@@ -1,6 +1,7 @@
 {
   agentInteractivePolicy,
   agentLauncher,
+  mcpConfigs,
   config,
   pkgs,
   lib,
@@ -23,8 +24,7 @@ let
   };
 
   # The `pi` secret environment supplies EXA_API_KEY. It is optional: when
-  # absent, the interpolated header is empty and Exa continues on its anonymous
-  # free tier.
+  # absent, the MCP extension omits the header.
   piLaunchers = mkAgentLaunchers {
     name = "pi";
     command = lib.getExe pkgs.llm-agents.pi;
@@ -71,26 +71,6 @@ in
         piLaunchers.nonoLauncher
       ];
 
-      # Pi's `/mcp` command rewrites `enabled` and `exposure` values, so the
-      # file must stay writable rather than a read-only Home Manager symlink.
-      # Each switch merges the servers in `mcp.json` into it: declared fields
-      # replace whatever Pi wrote, while undeclared servers and fields stay
-      # Pi-owned. Removing a declaration leaves its last value in the file
-      # until it is edited by hand. The Exa header keeps the literal
-      # `${EXA_API_KEY}` reference, which Pi expands at runtime, so the key
-      # never enters the Nix store.
-      activation.piMcp = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-        lib.hm.generators.mkImpureConfigMerger {
-          inherit pkgs;
-          format = "json";
-          empty = "{}";
-          mode = "600";
-          path = "${config.home.homeDirectory}/.pi/agent/mcp.json";
-          staticSettings = ./mcp.json;
-          jqOperation = "$dynamic * $static";
-        }
-      );
-
       file = {
         ".pi/agent/AGENTS.md".text = renderAgentsMarkdown {
           title = "Pi Instructions";
@@ -108,7 +88,9 @@ in
         # immutable store tree with lockfile-derived runtime dependencies,
         # built only after the extensions type-check, so extension changes
         # reach Pi at the next switch.
-        ".pi/agent/extensions".source = pkgs.repo.pi-extension-root;
+        ".pi/agent/extensions".source = pkgs.repo.pi-extension-root.override {
+          mcpServers = mcpConfigs.pi;
+        };
         ".pi/agent/skills" = {
           source = config.agents.skillsDir;
           recursive = true;

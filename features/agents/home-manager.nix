@@ -47,6 +47,7 @@ in
     ];
 
     _module.args = {
+      mcpConfigs = import ./mcp.nix { inherit lib; };
       inherit agentInteractivePolicy agentLauncher;
     };
 
@@ -65,7 +66,6 @@ in
       '';
 
       file = {
-        ".agents/mcp.json".source = ./mcp.json;
         ".agents/skills" = {
           source = config.agents.skillsDir;
           recursive = true;
