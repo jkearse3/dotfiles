@@ -292,6 +292,19 @@ require_main_checkout() {
 	exit 1
 }
 
+# A hint for tools running outside this checkout. A failed write must not
+# turn an already completed activation into a failed switch.
+record_checkout() {
+	local dir="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles" tmp
+	mkdir -p "$dir" || return 1
+	tmp=$(mktemp "$dir/.checkout.XXXXXXXX") || return 1
+	if pwd -P >"$tmp" && mv -fT "$tmp" "$dir/checkout"; then
+		return 0
+	fi
+	rm -f "$tmp"
+	return 1
+}
+
 # Runs `command`: build-home, switch-home, build-system, or switch-system on the
 # blueprint selected by `--blueprint` or the marker, or package-update or
 # flake-update, which builds the home and system configurations of the
@@ -341,8 +354,14 @@ main() {
 		echo "error: $command must run from the dotfiles repository root" >&2
 		exit 1
 	fi
-	if [[ $command == switch-* && -z $allows_worktree ]]; then
-		require_main_checkout "$command"
+	local main_switch=""
+	if [[ $command == switch-* ]]; then
+		if [[ -z $allows_worktree ]]; then
+			require_main_checkout "$command"
+			main_switch=1
+		elif (require_main_checkout "$command") 2>/dev/null; then
+			main_switch=1
+		fi
 	fi
 
 	if [[ $command == blueprint-diff && -z $base_rev ]]; then
@@ -389,6 +408,9 @@ main() {
 	*-home) nh_home "${command%-home}" "$output_name" ;;
 	*-system) nh_darwin "${command%-system}" "$output_name" ;;
 	esac
+	if [[ -n $main_switch ]]; then
+		record_checkout || echo "warning: could not record the activated dotfiles checkout" >&2
+	fi
 }
 
 main "$@"

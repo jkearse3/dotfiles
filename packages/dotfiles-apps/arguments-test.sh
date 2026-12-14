@@ -21,6 +21,7 @@ mkdir -p "$repo/flake/blueprints" "$work/home" "$work/config"
 touch "$repo/flake.nix" "$repo/flake/blueprints/default.nix"
 export HOME="$work/home"
 export XDG_CONFIG_HOME="$work/config"
+export XDG_STATE_HOME="$work/state"
 export GIT_CEILING_DIRECTORIES="$work"
 unset DOTFILES_PRIVATE_LOCAL
 
@@ -144,6 +145,32 @@ expect_output "--blueprint selects the blueprint" "Selected blueprint '$blueprin
 printf '%s\n' "$blueprint_id" >"$XDG_CONFIG_HOME/dotfiles/blueprint-id"
 run_app "$repo" build-system
 expect_output "the marker selects the blueprint" "Selected blueprint '$blueprint_id' from marker"
+
+# Exercise the packaged switch dispatch without activating a real profile.
+# shellcheck disable=SC2329
+nh() { return "${NH_STATUS:-0}"; }
+export -f nh
+checkout="$XDG_STATE_HOME/dotfiles/checkout"
+for kind in home system; do
+	run_app "$main" "switch-$kind"
+	expect "switch-$kind succeeds" 0 "Selected blueprint"
+	output=$(cat "$checkout")
+	expect "switch-$kind records the main checkout" 0 "$main_physical"
+	printf 'previous\n' >"$checkout"
+	run_app "$main" "switch-$kind" --allow-worktree
+	expect "override permits a main switch" 0 "Selected blueprint"
+	output=$(cat "$checkout")
+	expect "main switch with override still records the checkout" 0 "$main_physical"
+	printf 'previous\n' >"$checkout"
+	NH_STATUS=7 run_app "$main" "switch-$kind"
+	expect "switch-$kind propagates failure" 7 "Selected blueprint"
+	run_app "$work/linked" "switch-$kind" --allow-worktree
+	expect "explicit worktree switch succeeds" 0 "Selected blueprint"
+	run_app "$main" "build-$kind"
+	output=$(cat "$checkout")
+	expect "failure, worktree and build preserve the hint" 0 "previous"
+done
+unset -f nh
 
 run_app "$repo" flake-update --dry-run
 expect "--dry-run is rejected for flake-update" 2 "flake-update does not accept '--dry-run'"
