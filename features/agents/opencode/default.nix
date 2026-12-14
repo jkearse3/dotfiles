@@ -33,10 +33,7 @@ let
     ];
     # `OPENCODE_CONFIG_CONTENT` layers the `shell` key over the global config,
     # which stays a static file. Without it OpenCode takes `$SHELL`, and on
-    # macOS replaces fish with `/bin/zsh`. `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`
-    # skips skills under `~/.claude/skills` and a project's `.claude/skills`,
-    # which hold Claude-only skills, but keeps the `CLAUDE.md` instruction
-    # fallback for projects without `AGENTS.md`. Only Nix updates OpenCode:
+    # macOS replaces fish with `/bin/zsh`. Only Nix updates OpenCode:
     # `OPENCODE_DISABLE_AUTOUPDATE` skips the update check even if the
     # `update: "disable"` setting in `opencode.jsonc` is lost.
     postBuild = ''
@@ -44,8 +41,7 @@ let
         --set OPENCODE_CONFIG_CONTENT ${
           lib.escapeShellArg (builtins.toJSON { shell = config.agents.shellPath; })
         } \
-        --set OPENCODE_DISABLE_AUTOUPDATE 1 \
-        --set OPENCODE_DISABLE_CLAUDE_CODE_SKILLS 1
+        --set OPENCODE_DISABLE_AUTOUPDATE 1
     '';
   };
 

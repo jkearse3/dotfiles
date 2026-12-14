@@ -36,9 +36,8 @@ for wrapper in "${wrappers[@]}"; do
 	grep -qxF TEST_INTERACTIVE_POLICY=applied "$TEST_ROOT/environment"
 	if grep -q '^EXCLUDED=' "$TEST_ROOT/environment"; then fail 'excluded inherited secret'; fi
 	if [[ ${wrapper##*/} == *opencode ]]; then
-		grep -qxF OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 "$TEST_ROOT/environment"
 		grep -qxF OPENCODE_DISABLE_AUTOUPDATE=1 "$TEST_ROOT/environment"
-		if grep -qE '^OPENCODE_(ENABLE_EXA|DISABLE_EXTERNAL_SKILLS|DISABLE_LSP_DOWNLOAD)=' "$TEST_ROOT/environment"; then
+		if grep -qE '^OPENCODE_(ENABLE_EXA|DISABLE_CLAUDE_CODE_SKILLS|DISABLE_EXTERNAL_SKILLS|DISABLE_LSP_DOWNLOAD)=' "$TEST_ROOT/environment"; then
 			fail 'OpenCode wrapper sets a dropped variable'
 		fi
 	fi
