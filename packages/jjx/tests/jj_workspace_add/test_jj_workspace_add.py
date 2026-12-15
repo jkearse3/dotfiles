@@ -64,7 +64,7 @@ class WorkspaceAddTests(unittest.TestCase):
         (home / ".config").mkdir(parents=True)
         stubs = self.root / "stubs"
         stubs.mkdir()
-        for name in ("worktree-include", "direnv-worktree"):
+        for name in ("codex-worktree", "worktree-include", "direnv-worktree"):
             stub = stubs / name
             _ = stub.write_text(FOLLOW_UP_STUB)
             stub.chmod(0o755)
@@ -129,7 +129,11 @@ class WorkspaceAddTests(unittest.TestCase):
         self.assertEqual(result.stdout, os.fsencode(workspace) + b"\n")
         self.assertEqual(
             self.follow_ups(),
-            [f"worktree-include {workspace}", f"direnv-worktree prepare {workspace}"],
+            [
+                f"codex-worktree prepare {workspace}",
+                f"worktree-include {workspace}",
+                f"direnv-worktree prepare {workspace}",
+            ],
         )
         self.assertIn(b"stdout from worktree-include", result.stderr)
         top_level = run(
@@ -161,7 +165,7 @@ class WorkspaceAddTests(unittest.TestCase):
         result = self.workspace_add(str(workspace))
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, b"")
-        self.assertEqual(len(self.follow_ups()), 2)
+        self.assertEqual(len(self.follow_ups()), 3)
         self.assertIn(b"failure from worktree-include", result.stderr)
         self.assertIn(f"rerun: worktree-include {workspace}\n".encode(), result.stderr)
         self.assertNotIn(b"rerun: direnv-worktree", result.stderr)
@@ -179,7 +183,7 @@ class WorkspaceAddTests(unittest.TestCase):
             "git", "-C", str(workspace), "rev-parse", "--show-toplevel", env=self.env
         )
         self.assertEqual(top_level.stdout, os.fsencode(workspace) + b"\n")
-        self.assertEqual(len(self.follow_ups()), 2)
+        self.assertEqual(len(self.follow_ups()), 3)
 
     def test_fails_without_git_worktree_and_keeps_workspace(self) -> None:
         real_jj = shutil.which("jj", path=self.env["PATH"])
@@ -258,7 +262,7 @@ class DefaultDestinationTests(unittest.TestCase):
         self.home.symlink_to(real_home)
         stubs = self.root / "stubs"
         stubs.mkdir()
-        for name in ("worktree-include", "direnv-worktree"):
+        for name in ("codex-worktree", "worktree-include", "direnv-worktree"):
             stub = stubs / name
             _ = stub.write_text("#!/bin/sh\n")
             stub.chmod(0o755)

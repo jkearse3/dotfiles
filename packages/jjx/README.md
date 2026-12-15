@@ -93,11 +93,12 @@ anything, and `jjx workspace path` prints the repository's
 `~/.worktrees/<repository>` folder, so other tools find these workspaces by
 asking jjx instead of repeating the rule.
 
-It runs `worktree-include` to copy the local files the primary checkout's
-`.worktreeinclude` selects, then `direnv-worktree prepare` to authorize the
-workspace's `.envrc` when the repository has enabled it. It prints the workspace
-root on stdout. If a step fails, the workspace is kept and the error names the
-commands to rerun.
+It runs `codex-worktree prepare` to inherit Codex skill overrides for the new
+workspace. A failure here produces a warning. Next, `worktree-include` copies
+the local files selected by the primary checkout’s `.worktreeinclude`, and
+`direnv-worktree prepare` authorizes the workspace’s `.envrc` when enabled. The
+workspace root goes to stdout. If either of these last two steps fails, the
+workspace is kept and the error names the commands to rerun.
 
 `jjx workspace add` creates only colocated workspaces: it always passes
 `--colocate` to `jj workspace add` and rejects `--no-colocate`. If the new

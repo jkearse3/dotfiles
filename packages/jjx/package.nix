@@ -1,5 +1,6 @@
 {
   argparse-completions,
+  codex-worktree,
   commit-message,
   direnv-worktree,
   jujutsu,
@@ -10,6 +11,7 @@ let
   runtimePath = pkgs.lib.makeBinPath [
     pkgs.fzf
     pkgs.git
+    codex-worktree
     commit-message
     direnv-worktree
     jujutsu
@@ -32,6 +34,7 @@ pkgs.python3Packages.buildPythonApplication {
     # argparse_completions.testing, which the completion tests drive the
     # shells with.
     argparse-completions
+    codex-worktree
     commit-message
     jujutsu
     pkgs.fish

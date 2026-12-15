@@ -60,6 +60,7 @@ Jujutsu working copy first, so Nix sees new files; see
 - [Installation](docs/installation.md)
 - [Secrets](docs/secrets.md)
 - [SSH and commit signing](docs/ssh.md)
+- [Codex skill settings in worktrees](packages/codex-worktree/README.md)
 - [Direnv in linked worktrees](packages/direnv-worktree/README.md)
 - [Copying local files into worktrees](packages/worktree-include/README.md)
 - [Nix cheatsheet](docs/cheatsheets/nix.md)

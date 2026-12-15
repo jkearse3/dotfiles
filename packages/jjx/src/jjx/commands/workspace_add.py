@@ -31,6 +31,7 @@ from typing import cast
 from .process import capture_bytes, checked_bytes
 
 FOLLOW_UPS: tuple[tuple[str, ...], ...] = (
+    ("codex-worktree", "prepare"),
     ("worktree-include",),
     ("direnv-worktree", "prepare"),
 )
@@ -74,9 +75,10 @@ usage: {prog} [jj workspace add options] [DESTINATION]
 Run 'jj workspace add --colocate' with the given arguments, then prepare the
 new workspace as Git's post-checkout hook prepares a new worktree:
 
-  1. worktree-include copies the local files the primary checkout's
+  1. codex-worktree prepare syncs Codex skill overrides for this workspace.
+  2. worktree-include copies the local files the primary checkout's
      .worktreeinclude selects.
-  2. direnv-worktree prepare authorizes the workspace's .envrc when the
+  3. direnv-worktree prepare authorizes the workspace's .envrc when the
      repository has enabled it.
 
 Each step runs even if an earlier one fails. On success the workspace root is

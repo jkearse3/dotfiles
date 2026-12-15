@@ -23,6 +23,9 @@ let
       agent-store = final.callPackage ../packages/agent-store/package.nix { };
       agent-interactive-denied = final.callPackage ../packages/agent-interactive-denied/package.nix { };
       argparse-completions = final.callPackage ../packages/argparse-completions/package.nix { };
+      codex-worktree = final.callPackage ../packages/codex-worktree/package.nix {
+        inherit argparse-completions;
+      };
       commit-message = final.callPackage ../packages/commit-message/package.nix {
         inherit argparse-completions;
       };
@@ -32,6 +35,7 @@ let
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
           argparse-completions
+          codex-worktree
           commit-message
           direnv-worktree
           worktree-include

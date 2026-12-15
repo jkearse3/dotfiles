@@ -7,6 +7,7 @@ project-includes = [
   "features/vcs/jj/migrate-jj-signing-key",
   "packages/agent-store",
   "packages/argparse-completions",
+  "packages/codex-worktree",
   "packages/commit-message",
   "packages/direnv-worktree",
   "packages/margin",
@@ -19,6 +20,7 @@ project-includes = [
 search-path = [
   "packages/agent-store/src",
   "packages/argparse-completions/src",
+  "packages/codex-worktree/src",
   "packages/commit-message/src",
   "packages/direnv-worktree/src",
   "packages/margin/src",

@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = [
+    pkgs.repo.codex-worktree
     pkgs.repo.direnv-worktree
     pkgs.repo.worktree-include
   ];
@@ -14,16 +15,22 @@
         editor = "vim";
       };
       init.defaultBranch = "main";
-      # Git runs hooks in config order and Home Manager writes these sections
-      # alphabetically, so this name must sort before direnv-worktree: a new
-      # worktree's .envrc may source the local files this copies.
-      hook.copy-worktree-includes = {
-        command = "${pkgs.repo.worktree-include}/bin/worktree-include --post-checkout";
-        event = "post-checkout";
-      };
-      hook.direnv-worktree = {
-        command = "${pkgs.repo.direnv-worktree}/bin/direnv-worktree post-checkout";
-        event = "post-checkout";
+      hook = {
+        codex-worktree = {
+          command = "${pkgs.repo.codex-worktree}/bin/codex-worktree post-checkout";
+          event = "post-checkout";
+        };
+        # Git runs hooks in config order and Home Manager writes these sections
+        # alphabetically, so this name must sort before direnv-worktree: a new
+        # worktree's .envrc may source the local files this copies.
+        copy-worktree-includes = {
+          command = "${pkgs.repo.worktree-include}/bin/worktree-include --post-checkout";
+          event = "post-checkout";
+        };
+        direnv-worktree = {
+          command = "${pkgs.repo.direnv-worktree}/bin/direnv-worktree post-checkout";
+          event = "post-checkout";
+        };
       };
       pull.rebase = true;
       url."git@github.com:".insteadOf = "https://github.com/";
