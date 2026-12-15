@@ -6,6 +6,7 @@
 {
   name ? null,
   profile,
+  allow ? [ ],
   allowCwd ? true,
   command ? null,
 }:
@@ -99,6 +100,12 @@ let
 
       nono_cmd=(
         "$nono_bin" "wrap" "--profile" "$profile_arg"
+        ${lib.escapeShellArgs (
+          lib.concatMap (path: [
+            "--allow"
+            path
+          ]) allow
+        )}
       )
       [[ -n "$cwd_flag" ]] && nono_cmd+=("$cwd_flag")
       if [[ -n "$SSH_AUTH_SOCK" && -S "$SSH_AUTH_SOCK" ]]; then

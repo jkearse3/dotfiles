@@ -20,6 +20,7 @@ in
     ./skills.nix
     ./shell.nix
     ./claude
+    ./codex
     ./opencode
     ./pi
   ];

@@ -186,7 +186,8 @@ in
     readOnly = true;
     description = ''
       Builds a wrapper that runs a command inside the nono sandbox with a named
-      profile. Takes `{ name, command, profile }`; see
+      profile. Optional `allow` directories grant this command read/write access
+      with either the named profile or a project overlay. See
       `features/nono/mk-wrapper.nix`.
     '';
   };

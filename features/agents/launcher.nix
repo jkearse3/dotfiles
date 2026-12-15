@@ -1,6 +1,4 @@
-# The launch step every agent launcher (`claude`, `pi`, `opencode` and their
-# `nono-` variants) ends with, kept in one place so all six run their agent the
-# same way.
+# The common launch step for all direct and sandboxed agent launchers.
 #
 # `scratchSweep` is the `scratch-sweep` package, and `exitSweepIdleFor` the
 # `--idle-for` duration its exit sweep of the launch root passes.

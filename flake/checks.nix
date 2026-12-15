@@ -18,11 +18,11 @@
 let
   inherit (config.dotfiles) repoFiles;
 
-  # The blueprint whose Home Manager configuration the `neovim-startup` check
-  # starts Neovim from. It does not read the private flake input.
-  neovimStartupBlueprint = config.flake.blueprints.laptop-dev-default;
-  neovimStartupHomeConfig =
-    config.flake.homeConfigurations.${neovimStartupBlueprint.homeConfigurationName}.config;
+  # The blueprint whose Home Manager configuration the integration checks
+  # use. It does not read the private flake input.
+  defaultBlueprint = config.flake.blueprints.laptop-dev-default;
+  defaultHomeConfig =
+    config.flake.homeConfigurations.${defaultBlueprint.homeConfigurationName}.config;
   # A home configuration whose Secure Enclave key handle paths
   # `bootstrap/secure-enclave-keys.sh` must install to; every blueprint shares
   # the paths.
@@ -207,13 +207,16 @@ in
             };
           };
         }
-        # Starts Neovim as Home Manager installs it for the blueprint, so the
-        # check exists only on that blueprint's system.
-        // lib.optionalAttrs (system == neovimStartupBlueprint.system) {
+        # Exercise the packages and files Home Manager installs for this
+        # blueprint on its target system.
+        // lib.optionalAttrs (system == defaultBlueprint.system) {
+          codex-sandbox = pkgs.callPackage ./codex-sandbox-check.nix {
+            inherit (defaultHomeConfig) home;
+          };
           neovim-startup = pkgs.callPackage ../features/neovim/startup-check.nix {
-            neovim = neovimStartupHomeConfig.programs.neovim.finalPackage;
-            neovimConfig = neovimStartupHomeConfig.home.file.".config/nvim".source;
-            neovimPack = neovimStartupHomeConfig.xdg.dataFile."nvim/site/pack/hm".source;
+            neovim = defaultHomeConfig.programs.neovim.finalPackage;
+            neovimConfig = defaultHomeConfig.home.file.".config/nvim".source;
+            neovimPack = defaultHomeConfig.xdg.dataFile."nvim/site/pack/hm".source;
           };
         };
     };
