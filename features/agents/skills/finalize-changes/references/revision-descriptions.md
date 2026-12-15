@@ -13,8 +13,8 @@
 
 ## Body
 
-- Always write a body. One sentence is enough if it explains what the subject
-  and diff leave unclear.
+- Always write a body. Explain what the subject and diff leave unclear,
+  especially why the previous behavior mattered.
 - Write for someone reading the history months later with only the repository
   for context.
 - Lead with the motivation when it isn't obvious. Never invent a rationale.
