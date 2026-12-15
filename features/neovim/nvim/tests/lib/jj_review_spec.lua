@@ -117,9 +117,17 @@ describe("lazy JJ review", function()
 
 	it("keeps file progress across rewrites and flags only changed patches", function()
 		local function metadata(hash)
-			return vim.json.encode({ path = "a.lua", display = "a.lua", status = "M", identity = hash })
-				.. "\n"
-				.. vim.json.encode({ path = "b.lua", display = "b.lua", status = "M", identity = "same" })
+			return vim.json.encode({
+				path = "a.lua",
+				display = "a.lua",
+				status = "M",
+				identity = hash,
+			}) .. "\n" .. vim.json.encode({
+				path = "b.lua",
+				display = "b.lua",
+				status = "M",
+				identity = "same",
+			})
 		end
 		finish(1, metadata("one"))
 		vim.fn.maparg("M", "n", false, true).callback()
@@ -603,6 +611,7 @@ describe("lazy JJ review", function()
 
 		buffer = review.open(directory, revision)
 		finish(3, files({ "a.lua" }))
+		assert.matches("(unverified quote)", review.review_prompt(buffer), 1, true)
 		expand_a(4, { "alpha", "beta", "gamma" })
 		assert.are.equal(2, #comment_marks())
 		local prompt = review.review_prompt(buffer)
@@ -688,6 +697,64 @@ describe("lazy JJ review", function()
 		end
 	)
 
+	it("keeps removed file feedback accessible but out of the default batch", function()
+		finish(1, files({ "a.lua" }))
+		vim.fn.maparg("c", "n", false, true).callback()
+		write_comment("File concern")
+		buffer = review.open(directory, revision)
+		finish(2, files({ "b.lua" }))
+		assert.matches("File concern", marks_text(), 1, true)
+		assert.is_nil(review.review_prompt(buffer))
+		assert.matches("a.lua (outdated)", review.review_prompt(buffer, true), 1, true)
+		vim.fn.maparg("gP", "n", false, true).callback()
+		assert.matches("[ ]", vim.api.nvim_get_current_line(), 1, true)
+		vim.fn.maparg("q", "n", false, true).callback()
+	end)
+	it("copies a single question, then selects remaining feedback and resolves manually", function()
+		local function key(lhs)
+			vim.fn.maparg(lhs, "n", false, true).callback()
+		end
+		finish(1, files({ "a.lua" }))
+		expand_a(2, { "alpha", "beta" })
+		key("gC")
+		assert.are.equal("win", vim.api.nvim_win_get_config(0).relative)
+		write_comment("Overall observation")
+		vim.api.nvim_win_set_cursor(0, { row("beta"), 0 })
+		key("c")
+		vim.api.nvim_buf_set_lines(0, 0, -1, false, { "Why?" })
+		local original = vim.fn.setreg
+		local prompt
+		vim.fn.setreg = function(_, value)
+			prompt = value
+		end
+		local ok, err = pcall(function()
+			key("<C-g>")
+			assert.matches("Why?", prompt, 1, true)
+			assert.is_nil(prompt:find("Overall observation", 1, true))
+			assert.is_nil(review_comments.load(directory, revision.change_id)[2].status)
+			key("gs")
+			assert.are.equal(
+				"submitted",
+				review_comments.load(directory, revision.change_id)[2].status
+			)
+			key("gP")
+			assert.matches("submitted", vim.api.nvim_get_current_line(), 1, true)
+			key("<CR>")
+			assert.matches("Overall observation", prompt, 1, true)
+			assert.is_nil(prompt:find("Why?", 1, true))
+			key("gP")
+			key("r")
+			assert.are.equal(
+				"resolved",
+				review_comments.load(directory, revision.change_id)[2].status
+			)
+			key("gP")
+			key("r")
+			assert.is_nil(review_comments.load(directory, revision.change_id)[2].status)
+		end)
+		vim.fn.setreg = original
+		assert(ok, err)
+	end)
 	it("refuses to overwrite a comment store it cannot read", function()
 		local path = review_comments.store_path(directory, revision.change_id)
 		vim.fn.mkdir(vim.fs.dirname(path), "p")

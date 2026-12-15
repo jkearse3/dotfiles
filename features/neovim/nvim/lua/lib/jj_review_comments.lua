@@ -15,8 +15,10 @@ local M = {}
 ---@field id string Stable identifier within the change's comment store.
 ---@field path string Root-relative path of the commented file.
 ---@field commit_id string Target commit whose diff the comment's lines were taken from.
----@field lines lib.jj_review_comments.Line[] Contiguous source lines in diff order; never empty.
+---@field lines lib.jj_review_comments.Line[] Contiguous source lines in diff order; empty for file and review feedback.
 ---@field body string Markdown review text.
+---@field scope? "review"|"file" Absent for anchored comments.
+---@field status? "submitted"|"resolved" Absent for drafts, including legacy comments.
 
 ---@alias lib.jj_review_comments.Placement
 ---| "current" Anchored in the commit it was written against.
@@ -86,7 +88,9 @@ local function valid_store(store)
 			or type(comment.commit_id) ~= "string"
 			or type(comment.body) ~= "string"
 			or type(comment.lines) ~= "table"
-			or #comment.lines == 0
+			or (comment.scope ~= nil and comment.scope ~= "review" and comment.scope ~= "file")
+			or (comment.status ~= nil and comment.status ~= "submitted" and comment.status ~= "resolved")
+			or (comment.scope == nil) == (#comment.lines == 0)
 		then
 			return false
 		end
@@ -230,6 +234,13 @@ local function locate_comment(comment, view)
 		comment = comment,
 		lines = comment.lines,
 	}
+	if
+		comment.scope == "review"
+		or (comment.scope == "file" and view.files and view.files[comment.path])
+	then
+		result.placement = "current"
+		return result
+	end
 	local file = view.files and view.files[comment.path]
 	if not view.files then
 		result.placement = "unloaded"
@@ -303,11 +314,31 @@ function M.line_label(lines)
 	return "?"
 end
 
+--- Human-readable scope for the editor, feedback list and clipboard.
+function M.label(comment, lines)
+	if comment.scope == "review" then
+		return "Overall review"
+	end
+	if comment.scope == "file" then
+		return comment.path
+	end
+	return comment.path .. ":" .. M.line_label(lines or comment.lines)
+end
+
 ---@param number integer
 ---@param item lib.jj_review_comments.Located
 ---@param outdated boolean
 ---@return string
 local function prompt_section(number, item, outdated)
+	if item.comment.scope then
+		return "## "
+			.. number
+			.. ". "
+			.. M.label(item.comment)
+			.. (outdated and " (outdated)" or "")
+			.. "\n\n"
+			.. vim.trim(item.comment.body)
+	end
 	local quoted = {}
 	for _, line in ipairs(item.lines) do
 		local prefix = line.kind == "add" and "+" or (line.kind == "delete" and "-" or " ")
@@ -322,7 +353,7 @@ local function prompt_section(number, item, outdated)
 		.. item.comment.path
 		.. ":"
 		.. M.line_label(item.lines)
-		.. (outdated and " (outdated)" or "")
+		.. (outdated and " (outdated)" or item.placement == "unloaded" and " (unverified quote)" or "")
 		.. "\n\n"
 		.. fence
 		.. "diff\n"
@@ -358,7 +389,8 @@ function M.compose_prompt(context, located, include_stale)
 			.. context.commit_id
 			.. ").",
 		"Inspect the reviewed diff with `" .. context.diff_command .. "`.",
-		"Each comment quotes the diff lines it refers to; line numbers are from that diff.",
+		"Answer questions, investigate concerns and make requested changes. A question alone asks for an answer.",
+		"Report the outcome of each point. Verify unverified quotes against the current code before acting.",
 	}
 	if include_stale then
 		header[#header + 1] = "Comments marked outdated quote code that has since changed;"

@@ -163,23 +163,50 @@ local comment_tags = {
 ---@return table[] virt_lines
 local function comment_virt_lines(item)
 	local outdated = item.placement == "stale" or item.placement == "outside"
-	local highlight = outdated and "JjReviewCommentStale" or "JjReviewComment"
+	local highlight = (outdated or item.comment.status == "resolved") and "JjReviewCommentStale"
+		or "JjReviewComment"
 	local lines = {}
-	if outdated then
-		lines[#lines + 1] = {
+	if item.comment.status or item.comment.scope then
+		table.insert(lines, {
 			{
-				"  ▎ " .. text(item.comment.path) .. ":" .. review_comments.line_label(
-					item.lines
-				) .. comment_tags[item.placement],
-				highlight,
+				"  ▎ "
+					.. (item.comment.scope and review_comments.label(item.comment) .. " · " or "")
+					.. (item.comment.status or "draft"),
+				"Comment",
 			},
-		}
-		lines[#lines + 1] = { { "  ▎   was: " .. text(item.lines[1].text), highlight } }
+		})
+	end
+	if outdated then
+		table.insert(
+			lines,
+			{
+				{
+					"  ▎ "
+						.. text(review_comments.label(item.comment, item.lines))
+						.. comment_tags[item.placement],
+					highlight,
+				},
+			}
+		)
+		if item.lines[1] then
+			table.insert(lines, { { "  ▎   was: " .. text(item.lines[1].text), highlight } })
+		end
 	elseif comment_tags[item.placement] then
 		lines[#lines + 1] = { { "  ▎" .. comment_tags[item.placement], highlight } }
 	end
 	for _, line in ipairs(vim.split(vim.trim(item.comment.body), "\n", { plain = true })) do
-		lines[#lines + 1] = { { "  ▎ " .. text(line), highlight } }
+		local part = ""
+		for char in text(line):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+			if
+				vim.fn.strdisplaywidth(part .. char)
+				> math.max(16, math.min(86, vim.api.nvim_win_get_width(0) - 18))
+			then
+				table.insert(lines, { { "  ▎ " .. part, highlight } })
+				part = ""
+			end
+			part = part .. char
+		end
+		table.insert(lines, { { "  ▎ " .. part, highlight } })
 	end
 	return lines
 end
@@ -211,7 +238,10 @@ local function show_comments(session, result, notice_row)
 		local index = file_indexes[item.comment.path]
 		item.row = item.first_row
 			or (index and (not session.focused or index == session.focused) and session.rows[index])
-			or (item.placement == "outside" and notice_row or nil)
+			or (
+				(item.placement == "outside" or item.comment.scope == "review") and notice_row
+				or nil
+			)
 		item.order = order
 	end
 	table.sort(located, function(a, b)
@@ -220,7 +250,8 @@ local function show_comments(session, result, notice_row)
 		if a_index ~= b_index then
 			return a_index < b_index
 		end
-		local a_line, b_line = a.lines[1].line, b.lines[1].line
+		local a_line, b_line =
+			a.lines[1] and a.lines[1].line or 0, b.lines[1] and b.lines[1].line or 0
 		if a_line ~= b_line then
 			return a_line < b_line
 		end
@@ -504,14 +535,12 @@ local function load_files(session)
 				return
 			end
 			if file.identity then
-				file.identity = vim.fn.sha256(
-					vim.json.encode({
-						file.display,
-						file.status,
-						file.identity,
-						file.conflict and session.revision.commit_id or "",
-					})
-				)
+				file.identity = vim.fn.sha256(vim.json.encode({
+					file.display,
+					file.status,
+					file.identity,
+					file.conflict and session.revision.commit_id or "",
+				}))
 			end
 			files[#files + 1] = file
 		end
@@ -708,6 +737,7 @@ local function leave_file(session)
 	end
 	file.edge = nil
 	file.scan = nil
+	file.pending_line = nil
 	file.expanded = false
 	session.focused = nil
 	return index
@@ -783,6 +813,16 @@ open_file = function(session, index, context)
 		file.restore_page = nil
 		read_page(session, file, number)
 		if vim.api.nvim_get_current_buf() == session.buffer then
+			if file.pending_line then
+				local line = file.pending_line
+				file.pending_line = nil
+				return seek_line(
+					session,
+					file,
+					line.side == "old" and "old_line" or "new_line",
+					line.line
+				)
+			end
 			if anchor and (anchor.new_line or anchor.old_line) then
 				return seek_line(
 					session,
@@ -958,6 +998,7 @@ function M.refresh(buffer)
 		local change_id = session.revision.change_id
 		session.comparison, session.revision = comparison, comparison.revision
 		session.focused = nil
+		session.copied = nil
 		session.restore = nil
 		session.files, session.rows, session.files_loaded = {}, {}, false
 		if session.revision.change_id ~= change_id then
@@ -1111,7 +1152,7 @@ local function update_comments(session, change_id, mutate)
 		vim.notify(err, vim.log.levels.ERROR)
 		return false
 	end
-	if session.revision.change_id == change_id then
+	if session.active and session.revision.change_id == change_id then
 		session.comments = stored
 		redraw(session)
 	end
@@ -1156,9 +1197,7 @@ local function choose_comment(items, prompt, callback)
 	vim.ui.select(items, {
 		prompt = prompt,
 		format_item = function(item)
-			return text(item.comment.path)
-				.. ":"
-				.. review_comments.line_label(item.lines)
+			return text(review_comments.label(item.comment, item.lines))
 				.. " "
 				.. text(vim.split(vim.trim(item.comment.body), "\n", { plain = true })[1])
 		end,
@@ -1198,6 +1237,9 @@ local function open_comment_editor(session, draft)
 					return
 				end
 				local comment = vim.deepcopy(draft)
+				if comment.body ~= body then
+					comment.status = nil
+				end
 				comment.body = body
 				stored[index or #stored + 1] = comment
 			end)
@@ -1207,13 +1249,45 @@ local function open_comment_editor(session, draft)
 		end,
 	})
 
-	vim.cmd("botright 8split")
-	vim.api.nvim_win_set_buf(0, editor)
-	vim.wo.winbar = "Review comment on "
-		.. text(draft.path)
-		.. ":"
-		.. review_comments.line_label(draft.lines)
-		.. " — :w saves, empty deletes, :q closes"
+	local width = math.max(1, math.min(80, vim.api.nvim_win_get_width(0) - 6))
+	local height = math.min(7, math.max(1, vim.api.nvim_win_get_height(0) - 4))
+	local window = vim.api.nvim_open_win(editor, true, {
+		relative = "win",
+		row = math.max(0, math.min(vim.fn.winline(), vim.api.nvim_win_get_height(0) - height - 2)),
+		col = math.max(0, math.floor((vim.api.nvim_win_get_width(0) - width) / 2) - 1),
+		width = width,
+		height = height,
+		style = "minimal",
+		border = "rounded",
+		title = " " .. text(review_comments.label(draft)) .. " ",
+		footer = " C-s save   C-g save & copy   :q! cancel ",
+	})
+	vim.wo[window].wrap = true
+	vim.wo[window].linebreak = true
+	local function finish(copy)
+		vim.cmd.stopinsert()
+		vim.cmd.write()
+		if vim.bo[editor].modified then
+			return
+		end
+		vim.api.nvim_win_close(window, false)
+		if copy and session.active and session.revision.change_id == change_id then
+			for _, item in ipairs(session.located) do
+				if item.comment.id == draft.id then
+					M.copy_review_prompt(session.buffer, true, { item })
+				end
+			end
+		end
+	end
+	vim.keymap.set({ "i", "n" }, "<C-s>", function()
+		finish(false)
+	end, { buffer = editor })
+	vim.keymap.set({ "i", "n" }, "<C-g>", function()
+		finish(true)
+	end, { buffer = editor })
+	if draft.body == "" then
+		vim.cmd.startinsert()
+	end
 end
 
 --- Edits the comment on the selected rows, or starts one. Only normal-mode edits reuse an existing
@@ -1243,6 +1317,17 @@ function M.edit_comment(buffer, first_row, last_row, is_new)
 	local rows = {}
 	for row = first_row, last_row do
 		rows[#rows + 1] = row
+	end
+	local selected = session.rendered.rows[first_row]
+	if selected and selected.kind == "file" and first_row == last_row then
+		return open_comment_editor(session, {
+			id = review_comments.new_id(),
+			scope = "file",
+			path = selected.path,
+			commit_id = session.revision.commit_id,
+			lines = {},
+			body = "",
+		})
 	end
 	local lines, path, err = review_comments.anchor_lines(session.rendered.rows, rows)
 	if not lines then
@@ -1319,9 +1404,7 @@ function M.list_comments(buffer)
 		items[#items + 1] = {
 			bufnr = buffer,
 			lnum = item.row or 1,
-			text = text(item.comment.path)
-				.. ":"
-				.. review_comments.line_label(item.lines)
+			text = text(review_comments.label(item.comment, item.lines))
 				.. (item.placement == "current" and "" or " [" .. item.placement .. "]")
 				.. " "
 				.. text(vim.split(vim.trim(item.comment.body), "\n", { plain = true })[1]),
@@ -1339,7 +1422,7 @@ end
 ---@param buffer integer
 ---@param include_stale? boolean Also include comments whose code has changed or left the diff.
 ---@return string? prompt Nil when there is no session or no qualifying comment.
-function M.review_prompt(buffer, include_stale)
+function M.review_prompt(buffer, include_stale, selection)
 	local session = sessions[buffer]
 	if not session then
 		return nil
@@ -1348,27 +1431,192 @@ function M.review_prompt(buffer, include_stale)
 		change_id = session.revision.change_id,
 		commit_id = session.revision.commit_id,
 		diff_command = "jj " .. table.concat(comparison_args(session), " "),
-	}, session.located, include_stale)
+	}, selection or session.located, include_stale)
 end
 
 --- Copies the agent review prompt to the clipboard, or the unnamed register without one.
 ---@param buffer integer
 ---@param include_stale? boolean
-function M.copy_review_prompt(buffer, include_stale)
-	local prompt = M.review_prompt(buffer, include_stale)
+function M.copy_review_prompt(buffer, include_stale, selection)
+	local prompt = M.review_prompt(buffer, include_stale, selection)
 	if not prompt then
 		vim.notify("No review comments to copy", vim.log.levels.INFO)
 		return
 	end
 	local register = vim.fn.has("clipboard") == 1 and "+" or '"'
 	vim.fn.setreg(register, prompt)
-	local _, count = prompt:gsub("\n## %d+%. ", "")
+	local session = sessions[buffer]
+	session.copied = {}
+	for _, item in ipairs(selection or session.located) do
+		if include_stale or (item.placement ~= "outside" and item.placement ~= "stale") then
+			session.copied[item.comment.id] = vim.deepcopy(item.comment)
+		end
+	end
 	vim.notify(
-		"Copied review prompt with "
-			.. count
-			.. (count == 1 and " comment" or " comments")
-			.. (register == "+" and " to the clipboard" or " to the unnamed register")
+		"Copied "
+			.. vim.tbl_count(session.copied)
+			.. " review point(s) to "
+			.. (register == "+" and "clipboard" or "unnamed register")
+			.. " · gs marks submitted"
 	)
+end
+
+local function submitted(session)
+	if not session.copied then
+		return vim.notify("Copy feedback first")
+	end
+	local count = 0
+	if
+		update_comments(session, session.revision.change_id, function(stored)
+			for _, comment in ipairs(stored) do
+				if
+					vim.deep_equal(session.copied[comment.id], comment)
+					and comment.status ~= "resolved"
+				then
+					comment.status = "submitted"
+					count = count + 1
+				end
+			end
+		end)
+	then
+		session.copied = nil
+		vim.notify("Marked " .. count .. " unchanged point(s) submitted")
+	end
+end
+
+--- Keep batch selection ephemeral. Only an explicit state change writes to disk.
+local function feedback(session)
+	if #session.located == 0 then
+		return vim.notify("No review comments")
+	end
+	local items = session.located
+	local change_id = session.revision.change_id
+	local selected = {}
+	local buffer = vim.api.nvim_create_buf(false, true)
+	vim.bo[buffer].bufhidden = "wipe"
+	local width = math.max(1, math.min(94, vim.api.nvim_win_get_width(0) - 4))
+	local height = math.max(1, math.min(#items, vim.api.nvim_win_get_height(0) - 4))
+	local win = vim.api.nvim_open_win(buffer, true, {
+		relative = "win",
+		width = width,
+		height = height,
+		style = "minimal",
+		border = "rounded",
+		row = 1,
+		col = 1,
+		title = " Feedback ",
+		footer = " Space toggle  Enter copy  o open  e edit  r resolve/reopen  q close ",
+	})
+	local function draw()
+		local lines = {}
+		for i, item in ipairs(items) do
+			local status = item.comment.status or "draft"
+			local label = review_comments.label(item.comment, item.lines)
+			local placement = item.placement == "current" and "" or " · " .. item.placement
+			lines[i] = (selected[i] and "[x] " or "[ ] ")
+				.. status
+				.. "  "
+				.. text(label)
+				.. placement
+				.. "  "
+				.. text(item.comment.body)
+		end
+		vim.bo[buffer].modifiable = true
+		vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
+		vim.bo[buffer].modifiable = false
+	end
+	for i, item in ipairs(items) do
+		selected[i] = not item.comment.status
+			and item.placement ~= "outside"
+			and item.placement ~= "stale"
+	end
+	draw()
+	local function close()
+		vim.api.nvim_win_close(win, true)
+	end
+	local function bind(key, callback)
+		vim.keymap.set("n", key, function()
+			if
+				not session.active
+				or session.revision.change_id ~= change_id
+				or session.located ~= items
+			then
+				close()
+				return vim.notify("Review changed. Reopen feedback.")
+			end
+			callback(vim.fn.line("."))
+		end, { buffer = buffer })
+	end
+	bind("q", close)
+	bind("<Esc>", close)
+	bind("<Space>", function(i)
+		selected[i] = not selected[i]
+		draw()
+	end)
+	bind("<CR>", function()
+		local batch = {}
+		for i, item in ipairs(items) do
+			if selected[i] then
+				table.insert(batch, item)
+			end
+		end
+		if #batch == 0 then
+			return vim.notify("Select feedback with Space")
+		end
+		close()
+		M.copy_review_prompt(session.buffer, true, batch)
+	end)
+	bind("o", function(i)
+		local item = items[i]
+		close()
+		if item.row and item.placement ~= "unloaded" then
+			vim.api.nvim_win_set_cursor(0, { item.row, 0 })
+			vim.cmd("normal! zvzz")
+			return
+		end
+		for index, file in ipairs(session.files) do
+			if file.path == item.comment.path then
+				local line = item.lines[1]
+				if line and item.comment.commit_id == session.revision.commit_id then
+					file.pending_line = line
+				end
+				open_file(session, index)
+				if file.spool and file.pending_line then
+					file.pending_line = nil
+					seek_line(
+						session,
+						file,
+						line.side == "old" and "old_line" or "new_line",
+						line.line
+					)
+				elseif not file.pending_line and item.placement == "unloaded" then
+					vim.notify(
+						"Original quote is unverified. Check the current file before acting."
+					)
+				end
+				return
+			end
+		end
+		vim.notify("File is outside this comparison")
+	end)
+	bind("e", function(i)
+		close()
+		open_comment_editor(session, vim.deepcopy(items[i].comment))
+	end)
+	bind("r", function(i)
+		close()
+		update_comments(session, change_id, function(stored)
+			local index = comment_index(stored, items[i].comment.id)
+			if index then
+				local comment = stored[index]
+				if comment.status == "resolved" then
+					comment.status = nil
+				else
+					comment.status = "resolved"
+				end
+			end
+		end)
+	end)
 end
 
 --- Lists the review buffer's key mappings in a float that closes when the cursor moves.
@@ -1632,12 +1880,31 @@ function M.open_comparison(repo, comparison, navigation)
 	map("C", function()
 		M.list_comments(buffer)
 	end, "List review comments")
+	map("gC", function()
+		open_comment_editor(session, {
+			id = review_comments.new_id(),
+			scope = "review",
+			path = "",
+			commit_id = session.revision.commit_id,
+			lines = {},
+			body = "",
+		})
+	end, "Comment on the whole review")
 	map("gp", function()
-		M.copy_review_prompt(buffer)
-	end, "Copy review prompt")
+		local items = comments_at(session, vim.fn.line("."))
+		if #items == 0 then
+			return feedback(session)
+		end
+		choose_comment(items, "Copy one comment", function(item)
+			M.copy_review_prompt(buffer, true, { item })
+		end)
+	end, "Copy one comment or select feedback")
 	map("gP", function()
-		M.copy_review_prompt(buffer, true)
-	end, "Copy review prompt with stale comments")
+		feedback(session)
+	end, "Select, copy or resolve feedback")
+	map("gs", function()
+		submitted(session)
+	end, "Mark last copied feedback submitted")
 	vim.api.nvim_clear_autocmds({ group = group, buffer = buffer })
 	vim.api.nvim_create_autocmd("BufWinLeave", {
 		group = group,

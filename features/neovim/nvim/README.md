@@ -134,20 +134,20 @@ stale buffers are refused.
   commit.
 - **`c`**, visual **`c`:** comment on the cursor line, or edit its comment; in
   visual mode, comment on the selected source lines of one file. The comment
-  opens in a Markdown split: `:w` saves it and saving it empty deletes it.
-- **`dc`**, **`]m` / `[m`**, **`C`:** delete, navigate, or list comments in the
-  location list.
-- **`gp` / `gP`:** copy an agent review prompt with the diff command, quoted
-  diff lines, and each comment to the clipboard; `gP` also includes stale
-  comments.
+  opens in a Markdown float. Use Ctrl-S to save and return, Ctrl-G to save
+  and copy that point, or :q! to discard edits. Writing an empty comment deletes
+  it. Use c on a file header for file feedback or gC for the whole review.
+- **dc**, **]m / [m**, **C** delete, navigate or list comments.
+- **gp** copies the current point. **gP** opens feedback selection. Drafts
+  start selected unless stale. Space toggles a point, Enter copies, o opens,
+  e edits and r resolves or reopens. Use **gs** after pasting to mark the
+  last copied points submitted. Only unchanged points are marked.
 
 Review comments are stored per repository and change ID under
 `stdpath("data")/jj-review/comments`, so they survive restarts, amends, and
 rebases. Each redraw re-anchors a comment to the nearest identical run of its
 quoted lines: comments on a rewritten change are marked carried, and comments
-whose lines are gone from a fully loaded file are marked stale and left out of
-`gp`. Comments in collapsed or paged files stay unverified and keep their
-original quote.
+whose lines are gone from a fully loaded file are marked stale. The batch picker excludes them by default. Copying one explicitly with `gp` labels it outdated. Unloaded quotes are marked unverified.
 
 `<leader>jc` (`:JjReviewComments`) lists every change in the repository that has
 review comments, marked open, landed (now immutable), gone (abandoned or

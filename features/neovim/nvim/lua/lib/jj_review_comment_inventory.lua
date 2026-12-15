@@ -51,10 +51,7 @@ local function preview_lines(repo, entry)
 		return lines
 	end
 	for _, comment in ipairs(entry.comments) do
-		lines[#lines + 1] = "## "
-			.. display(comment.path)
-			.. ":"
-			.. review_comments.line_label(comment.lines)
+		lines[#lines + 1] = "## " .. display(review_comments.label(comment))
 		lines[#lines + 1] = ""
 		vim.list_extend(lines, vim.split(vim.trim(comment.body), "\n", { plain = true }))
 		lines[#lines + 1] = ""
