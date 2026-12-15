@@ -42,6 +42,7 @@ in
       default = [
         "shared/environment"
         "shared/shell-tools"
+        "shared/communication"
         "shared/workflow"
         "shared/version-control"
       ];
