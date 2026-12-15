@@ -40,7 +40,10 @@ let
   };
 in
 {
-  imports = [ ../rules.nix ];
+  imports = [
+    ../rules.nix
+    ./mcp.nix
+  ];
 
   home = {
     packages = [

@@ -1,6 +1,6 @@
 {
   lib,
-  # Global HTTPS servers. Omit allow/deny to register in all three clients.
+  # Global HTTPS servers. Omit allow/deny to register in every client.
   servers ? {
     exa = {
       url = "https://mcp.exa.ai/mcp";
@@ -23,6 +23,7 @@ let
   inherit (lib) mkOption types;
   clients = [
     "claude"
+    "codex"
     "opencode"
     "pi"
   ];
@@ -108,6 +109,7 @@ in
     author.name = "dotfiles";
     mcpServers = lib.mapAttrs (_: server: server // { type = "http"; }) (forClient "claude");
   };
+  codex.mcp_servers = forClient "codex";
   opencode = (lib.importJSON ./opencode/opencode.jsonc) // {
     mcp.servers = lib.mapAttrs (_: server: server // { type = "remote"; }) (forClient "opencode");
   };

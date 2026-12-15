@@ -5,6 +5,10 @@ let
   extensions = pkgs.repo.pi-extension-root.override { mcpServers = configs.pi; };
   url = "https://example.invalid/mcp";
   render = servers: import ./mcp.nix { inherit lib servers; };
+  codexProfile =
+    mcpConfigs:
+    (import ./codex/mcp.nix { inherit pkgs mcpConfigs; })
+    .home.file.".codex/dotfiles.config.toml".source;
   fixture = render {
     everyone = { inherit url; };
     only = {
@@ -14,6 +18,10 @@ let
     except = {
       inherit url;
       deny = [ "claude" ];
+    };
+    codexOnly = {
+      inherit url;
+      allow = [ "codex" ];
     };
   };
   rejected = servers: !(builtins.tryEval (render servers).pi).success;
@@ -42,6 +50,37 @@ in
     [[ "$(launch nono --config='approval_policy = "on-request"')" != *--dangerously-bypass* ]]
     [[ "$(launch nono --remote unix://)" == "--remote unix://" ]]
     [[ "$(launch nono remote-control start)" == "remote-control start" ]]
+    touch "$out"
+  '';
+
+  codex-mcp = pkgs.runCommandLocal "check-codex-mcp" { } ''
+    export HOME="$TMPDIR/home"
+    export CODEX_HOME="$HOME/.codex"
+    mkdir -p "$CODEX_HOME"
+    export codex=${lib.getExe pkgs.llm-agents.codex}
+    printf '[mcp_servers.personal]\nurl = "${url}"\n' > "$CODEX_HOME/config.toml"
+    cp "$CODEX_HOME/config.toml" original
+    touch "$CODEX_HOME/other.config.toml"
+    profile="$CODEX_HOME/dotfiles.config.toml"
+    servers() {
+      mode="$1" ${pkgs.bash}/bin/bash ${./codex/launch.sh} "''${@:2}" mcp list --json |
+        ${lib.getExe pkgs.jq} -cr '[.[] | select(.transport.url == "${url}" and .enabled) | .name] | sort | join(",")'
+    }
+    ln -s ${codexProfile fixture} "$profile"
+    for launcher in direct nono; do
+      [[ "$(servers "$launcher")" == codexOnly,everyone,except,personal ]]
+      [[ "$(servers "$launcher" -p other)" == personal ]]
+      [[ "$(servers "$launcher" -pother)" == personal ]]
+      [[ "$(servers "$launcher" --profile other)" == personal ]]
+      [[ "$(servers "$launcher" --profile=other)" == personal ]]
+    done
+    ln -sfn ${
+      codexProfile (render {
+        renamed = credentialed;
+      })
+    } "$profile"
+    [[ "$(servers direct)" == personal ]]
+    cmp original "$CODEX_HOME/config.toml"
     touch "$out"
   '';
 
@@ -172,6 +211,15 @@ in
     assert rejected { test.url = "${url}/{env:EXA_API_KEY}"; };
     assert (render { renamed = credentialed; }).pi.renamed.optionalHeaders.x-api-key == "EXA_API_KEY";
     assert (render { renamed = credentialed; }).claude.mcpServers == { };
+    assert (render { renamed = credentialed; }).codex.mcp_servers == { };
+    assert
+      (render {
+        excluded = {
+          inherit url;
+          deny = [ "codex" ];
+        };
+      }).codex.mcp_servers == { };
+    assert fixture.codex.mcp_servers.everyone == { inherit url; };
     assert
       (render {
         test = {
