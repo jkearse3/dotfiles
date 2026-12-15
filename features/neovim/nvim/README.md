@@ -52,7 +52,7 @@ file. There is no mandatory file-scope picker.
 
 | Key          | Inspect                                                                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<leader>jd` | Recorded working change. Refresh follows its change ID. |
+| `<leader>jd` | Recorded working change. Refresh follows its change ID.                                                                                               |
 | `<leader>jl` | Configured JJ revision history; Enter reviews a revision against its parents.                                                                         |
 | `<leader>jb` | Local bookmark range: nearest strictly older first-parent bookmark or trunk fork point → selected bookmark; Ctrl-L lists only that range's revisions. |
 | `<leader>jf` | Rename-aware file history; Enter reviews the whole revision, focusing its historical filename.                                                        |
@@ -110,11 +110,15 @@ stale buffers are refused.
 
 ### Within the overview
 
+- **gS** saves one checkpoint per change or bookmark, replacing the previous
+  one. **gu** switches between the full diff and changes since that checkpoint.
+  **R** refreshes the current end. This compares the two target file trees, so
+  changes inherited through a rebase are included. Mark files in the full diff.
 - **gm** toggles a file review mark. **M** marks and advances to the next
-  unreviewed file. A check mark survives reopening. A circular arrow means
-  the compared file versions or modes changed.
-- **Enter** opens the selected file. **-** returns to its overview entry.
-  Use native folds for directories and hunks. The overview starts unfolded.
+  unreviewed file. A check mark survives reopening. A circular arrow means the
+  compared file versions or modes changed.
+- **Enter** opens the selected file. **-** returns to its overview entry. Use
+  native folds for directories and hunks. The overview starts unfolded.
 - **gr** picks a revision in a bookmark range. **gR** returns to the pinned
   combined range and restores the reading position.
 - **`]f` / `[f`**, **`f`:** move between files in the current view.
@@ -134,20 +138,22 @@ stale buffers are refused.
   commit.
 - **`c`**, visual **`c`:** comment on the cursor line, or edit its comment; in
   visual mode, comment on the selected source lines of one file. The comment
-  opens in a Markdown float. Use Ctrl-S to save and return, Ctrl-G to save
-  and copy that point, or :q! to discard edits. Writing an empty comment deletes
-  it. Use c on a file header for file feedback or gC for the whole review.
+  opens in a Markdown float. Use Ctrl-S to save and return, Ctrl-G to save and
+  copy that point, or :q! to discard edits. Writing an empty comment deletes it.
+  Use c on a file header for file feedback or gC for the whole review.
 - **dc**, **]m / [m**, **C** delete, navigate or list comments.
-- **gp** copies the current point. **gP** opens feedback selection. Drafts
-  start selected unless stale. Space toggles a point, Enter copies, o opens,
-  e edits and r resolves or reopens. Use **gs** after pasting to mark the
-  last copied points submitted. Only unchanged points are marked.
+- **gp** copies the current point. **gP** opens feedback selection. Drafts start
+  selected unless stale. Space toggles a point, Enter copies, o opens, e edits
+  and r resolves or reopens. Use **gs** after pasting to mark the last copied
+  points submitted. Only unchanged points are marked.
 
 Review comments are stored per repository and change ID under
 `stdpath("data")/jj-review/comments`, so they survive restarts, amends, and
 rebases. Each redraw re-anchors a comment to the nearest identical run of its
 quoted lines: comments on a rewritten change are marked carried, and comments
-whose lines are gone from a fully loaded file are marked stale. The batch picker excludes them by default. Copying one explicitly with `gp` labels it outdated. Unloaded quotes are marked unverified.
+whose lines are gone from a fully loaded file are marked stale. The batch picker
+excludes them by default. Copying one explicitly with `gp` labels it outdated.
+Unloaded quotes are marked unverified.
 
 `<leader>jc` (`:JjReviewComments`) lists every change in the repository that has
 review comments, marked open, landed (now immutable), gone (abandoned or
@@ -165,16 +171,17 @@ page footer; larger patches page at that size, with page numbers in the footer.
 Generation is asynchronous and cancellable. Up to sixteen private file caches
 are retained and only the focused file is rendered.
 
-Each request times out after 30 seconds. File spools are capped at 32 MiB;
-metadata at 2 MiB / 10,000 files; individual patch lines at 2 MiB. Line-origin
-resolution analyzes only the selected file's origin and forward comparison
-patches, with a **1 MiB limit on each file-scoped analysis patch**. Unrelated
-repository changes do not consume that budget; oversized selected-file patches
-are explicitly refused, never silently truncated. File verification and
-working-copy jump mapping also have 1 MiB limits. If line inspection exceeds
-these limits, use revision/bookmark review or external tools instead. Failed
-patch generation never displays partial output. Replacement, deletion,
-cancellation and editor exit clean up owned temporary files.
+Each request times out after 30 seconds. File spools are capped at 32 MiB; file
+overview at 4 MiB / 10,000 files, other metadata at 2 MiB; individual patch
+lines at 2 MiB. Line-origin resolution analyzes only the selected file's origin
+and forward comparison patches, with a **1 MiB limit on each file-scoped
+analysis patch**. Unrelated repository changes do not consume that budget;
+oversized selected-file patches are explicitly refused, never silently
+truncated. File verification and working-copy jump mapping also have 1 MiB
+limits. If line inspection exceeds these limits, use revision/bookmark review or
+external tools instead. Failed patch generation never displays partial output.
+Replacement, deletion, cancellation and editor exit clean up owned temporary
+files.
 
 ### Previous drafts
 

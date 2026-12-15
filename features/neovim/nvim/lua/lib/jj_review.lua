@@ -59,8 +59,9 @@ end
 local fileset = sources.fileset
 
 local function comparison_args(session)
-	if session.comparison.from then
-		return { "diff", "--from", session.comparison.from, "--to", session.revision.commit_id }
+	local base = session.since or session.comparison.from
+	if base then
+		return { "diff", "--from", base, "--to", session.revision.commit_id }
 	end
 	return { "diff", "-r", session.revision.commit_id }
 end
@@ -177,17 +178,14 @@ local function comment_virt_lines(item)
 		})
 	end
 	if outdated then
-		table.insert(
-			lines,
+		table.insert(lines, {
 			{
-				{
-					"  ▎ "
-						.. text(review_comments.label(item.comment, item.lines))
-						.. comment_tags[item.placement],
-					highlight,
-				},
-			}
-		)
+				"  ▎ "
+					.. text(review_comments.label(item.comment, item.lines))
+					.. comment_tags[item.placement],
+				highlight,
+			},
+		})
 		if item.lines[1] then
 			table.insert(lines, { { "  ▎   was: " .. text(item.lines[1].text), highlight } })
 		end
@@ -295,11 +293,25 @@ local function show_comments(session, result, notice_row)
 end
 
 local function review_mark(session, file)
+	if session.since then
+		return ""
+	end
 	local previous = session.progress and session.progress.files[file.path]
 	if not previous then
 		return ""
 	end
 	return previous == file.identity and "  ✓" or "  ↻"
+end
+
+local function comparison_title(session)
+	if session.since then
+		return ("Since checkpoint · %s → %s · %s"):format(
+			jj_id.short(session.since),
+			jj_id.short(session.revision.commit_id),
+			text(session.comparison.title)
+		)
+	end
+	return text(session.comparison.title)
 end
 
 local function redraw(session)
@@ -332,9 +344,11 @@ local function redraw(session)
 				.. " / "
 				.. jj_id.short(session.revision.commit_id)
 				.. " vs "
-				.. (session.comparison.from and jj_id.short(session.comparison.from) or "parents")
+				.. (session.since and jj_id.short(session.since) or session.comparison.from and jj_id.short(
+					session.comparison.from
+				) or "parents")
 				.. " · "
-				.. text(session.comparison.title)
+				.. comparison_title(session)
 				.. (session.comparison.source.kind == "fixed" and " · pinned" or " · latest"),
 		})
 		if session.comparison.focus and session.comparison.focus.line then
@@ -447,7 +461,7 @@ local function redraw(session)
 		or ""
 	render.set_review_state(
 		session.buffer,
-		"Pinned JJ review: " .. text(session.comparison.title) .. summary,
+		"Pinned JJ review: " .. comparison_title(session) .. summary,
 		"fresh"
 	)
 	local items = {}
@@ -459,13 +473,13 @@ local function redraw(session)
 		vim.fn.setqflist(
 			{},
 			"r",
-			{ id = session.quickfix, title = text(session.comparison.title), items = items }
+			{ id = session.quickfix, title = comparison_title(session), items = items }
 		)
 		if vim.api.nvim_get_current_buf() == session.buffer then
 			vim.cmd("silent chistory " .. list.nr)
 		end
 	else
-		vim.fn.setqflist({}, " ", { title = text(session.comparison.title), items = items })
+		vim.fn.setqflist({}, " ", { title = comparison_title(session), items = items })
 		session.quickfix = vim.fn.getqflist({ id = 0 }).id
 	end
 	for window, view in pairs(anchors) do
@@ -515,7 +529,9 @@ local function load_files(session)
 	vim.list_extend(args, { "-T", template })
 	capture(session, args, function(output, err)
 		if err then
-			session.notice = text(err)
+			session.notice = (
+				session.since and "Checkpoint comparison unavailable · gu for full diff · " or ""
+			) .. text(err)
 			redraw(session)
 			return
 		end
@@ -873,6 +889,9 @@ local function move_file(session, direction)
 end
 
 local function mark_reviewed(session, advance)
+	if session.since then
+		return vim.notify("Return to the full diff with gu to mark files")
+	end
 	local index = current_file(session)
 	local file = session.files[index]
 	if not file or not file.identity then
@@ -964,6 +983,38 @@ function M.cancel(buffer)
 		session.notice = "Requests cancelled — R refreshes the overview"
 		redraw(session)
 	end
+end
+
+-- A checkpoint records the pinned endpoints, regardless of where @ has moved.
+local function set_checkpoint(session)
+	if session.since or not session.files_loaded then
+		return vim.notify("Set the checkpoint from a loaded full diff")
+	end
+	if progress.set_checkpoint(session.repo, session.comparison) then
+		vim.notify("Checkpoint set at " .. jj_id.short(session.revision.commit_id))
+	end
+end
+
+-- Replace only the comparison view. Refresh still resolves the original source.
+local function toggle_checkpoint(session)
+	local baseline
+	if not session.since then
+		local err
+		baseline, err = progress.checkpoint(session.repo, session.comparison)
+		if not baseline then
+			return vim.notify(err, vim.log.levels.WARN)
+		end
+	end
+	cancel(session)
+	for _, file in ipairs(session.files) do
+		drop(file)
+	end
+	session.since = baseline
+	session.focused, session.restore = nil, nil
+	session.files, session.rows, session.files_loaded = {}, {}, false
+	session.notice = "Loading comparison…"
+	redraw(session)
+	load_files(session)
 end
 
 --- Resolves the latest source transactionally. Failed resolution preserves the pinned view/cache.
@@ -1664,6 +1715,9 @@ end
 
 -- Keep the combined snapshot pinned while examining its constituent revisions.
 local function pick_revision(session)
+	if session.since then
+		return vim.notify("Return to the full diff with gu to inspect revisions")
+	end
 	local combined = session.navigation and session.navigation.combined or session.comparison
 	if not combined.from then
 		vim.notify("Open a bookmark range with <leader>jb to browse its revisions")
@@ -1802,6 +1856,12 @@ function M.open_comparison(repo, comparison, navigation)
 	map("x", function()
 		M.cancel(buffer)
 	end, "Cancel requests")
+	map("gS", function()
+		set_checkpoint(session)
+	end, "Set checkpoint at reviewed version")
+	map("gu", function()
+		toggle_checkpoint(session)
+	end, "Toggle full diff / since checkpoint")
 	map("R", function()
 		M.refresh(buffer)
 	end, "Refresh and clear cache (pinned: same version; latest: newest source)")
