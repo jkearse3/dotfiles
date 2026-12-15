@@ -110,6 +110,9 @@ stale buffers are refused.
 
 ### Within the overview
 
+- **gm** toggles a file review mark. **M** marks and advances to the next
+  unreviewed file. A check mark survives reopening. A circular arrow means
+  the compared file versions or modes changed.
 - **Enter** opens the selected file. **-** returns to its overview entry.
   Use native folds for directories and hunks. The overview starts unfolded.
 - **gr** picks a revision in a bookmark range. **gR** returns to the pinned

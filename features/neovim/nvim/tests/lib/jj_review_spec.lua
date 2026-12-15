@@ -115,6 +115,25 @@ describe("lazy JJ review", function()
 		end
 	)
 
+	it("keeps file progress across rewrites and flags only changed patches", function()
+		local function metadata(hash)
+			return vim.json.encode({ path = "a.lua", display = "a.lua", status = "M", identity = hash })
+				.. "\n"
+				.. vim.json.encode({ path = "b.lua", display = "b.lua", status = "M", identity = "same" })
+		end
+		finish(1, metadata("one"))
+		vim.fn.maparg("M", "n", false, true).callback()
+		assert.matches("M b.lua", vim.api.nvim_get_current_line(), 1, true)
+		vim.fn.maparg("gm", "n", false, true).callback()
+		buffer = review.open(
+			directory,
+			vim.tbl_extend("force", revision, { commit_id = string.rep("b", 40) })
+		)
+		finish(2, metadata("two"))
+		assert.matches("a.lua  ↻", contents(), 1, true)
+		assert.matches("b.lua  ✓", contents(), 1, true)
+	end)
+
 	it("lands on the first file header below a compact revision header", function()
 		assert.are.equal(1, vim.api.nvim_win_get_cursor(0)[1])
 		finish(1, files({ "a.lua", "b.lua" }))

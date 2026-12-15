@@ -1,5 +1,6 @@
 local M = {}
 local process = require("lib.jj_review_process")
+local progress = require("lib.jj_review_progress")
 local page = require("lib.jj_review_page")
 local render = require("lib.jj_diff_render")
 local jj_id = require("lib.jj_id")
@@ -262,6 +263,14 @@ local function show_comments(session, result, notice_row)
 	end
 end
 
+local function review_mark(session, file)
+	local previous = session.progress and session.progress.files[file.path]
+	if not previous then
+		return ""
+	end
+	return previous == file.identity and "  ✓" or "  ↻"
+end
+
 local function redraw(session)
 	if not session.active or not vim.api.nvim_buf_is_valid(session.buffer) then
 		return
@@ -352,7 +361,7 @@ local function redraw(session)
 				path = file.path,
 				text = (file.expanded and "[-] " or "[+] ") .. file.status .. " " .. text(
 					file.display
-				) .. (state and "  " .. text(state) or ""),
+				) .. review_mark(session, file) .. (state and "  " .. text(state) or ""),
 			})
 		session.rows[index] = row
 		result.file_rows[#result.file_rows + 1] = row
@@ -394,9 +403,20 @@ local function redraw(session)
 	session.rendered = result
 	render.decorate(session.buffer, result)
 	show_comments(session, result, notice_row)
+	local count, changed = 0, 0
+	for _, file in ipairs(session.files) do
+		local mark = review_mark(session, file)
+		if mark == "  ✓" then
+			count = count + 1
+		elseif mark ~= "" then
+			changed = changed + 1
+		end
+	end
+	local summary = count + changed > 0 and (" · %d/%d reviewed"):format(count, #session.files)
+		or ""
 	render.set_review_state(
 		session.buffer,
-		"Pinned JJ review: " .. text(session.comparison.title),
+		"Pinned JJ review: " .. text(session.comparison.title) .. summary,
 		"fresh"
 	)
 	local items = {}
@@ -453,8 +473,13 @@ end
 
 local open_file
 local function load_files(session)
-	local template =
-		'"{\\"path\\":" ++ stringify(path).escape_json() ++ ",\\"display\\":" ++ display_diff_path.escape_json() ++ ",\\"status\\":" ++ status_char.escape_json() ++ "}\\n"'
+	local template = [=[ "{" ++
+ '"path":' ++ stringify(path).escape_json() ++
+ ',"display":' ++ display_diff_path.escape_json() ++
+ ',"status":' ++ status_char.escape_json() ++
+ ',"identity":' ++ stringify(concat(source.normal_value(),":",source.file_type(),":",source.executable(),":",target.normal_value(),":",target.file_type(),":",target.executable())).escape_json() ++
+ ',"conflict":' ++ json(source.conflict() || target.conflict()) ++ "}\n" ]=]
+	session.progress = progress.load(session.repo, session.comparison)
 	local args = comparison_args(session)
 	vim.list_extend(args, { "-T", template })
 	capture(session, args, function(output, err)
@@ -477,6 +502,16 @@ local function load_files(session)
 				session.notice = "Invalid or oversized JJ file overview"
 				redraw(session)
 				return
+			end
+			if file.identity then
+				file.identity = vim.fn.sha256(
+					vim.json.encode({
+						file.display,
+						file.status,
+						file.identity,
+						file.conflict and session.revision.commit_id or "",
+					})
+				)
 			end
 			files[#files + 1] = file
 		end
@@ -518,7 +553,7 @@ local function load_files(session)
 		if session.rows[1] then
 			vim.api.nvim_win_set_cursor(0, { session.rows[1], 0 })
 		end
-	end)
+	end, 4 * 1024 * 1024)
 end
 
 local read_page
@@ -795,6 +830,41 @@ local function move_file(session, direction)
 		return render.navigate_file(direction)
 	end
 	open_file(session, session.focused + direction)
+end
+
+local function mark_reviewed(session, advance)
+	local index = current_file(session)
+	local file = session.files[index]
+	if not file or not file.identity then
+		return
+	end
+	local data = progress.update(session.repo, session.comparison, function(state)
+		if not advance and state.files[file.path] == file.identity then
+			state.files[file.path] = nil
+		else
+			state.files[file.path] = file.identity
+		end
+	end)
+	if not data then
+		return
+	end
+	session.progress = data
+	redraw(session)
+	if advance then
+		for step = 1, #session.files - 1 do
+			local next_index = (index + step - 1) % #session.files + 1
+			if review_mark(session, session.files[next_index]) ~= "  ✓" then
+				if session.focused then
+					open_file(session, next_index)
+				else
+					vim.api.nvim_win_set_cursor(0, { session.rows[next_index], 0 })
+					vim.cmd("normal! zv")
+				end
+				return
+			end
+		end
+		vim.notify("All files reviewed")
+	end
 end
 
 local function move_hunk(session, direction)
@@ -1457,6 +1527,12 @@ function M.open_comparison(repo, comparison, navigation)
 	map("<CR>", function()
 		M.toggle(buffer)
 	end, "Open file, return or toggle description")
+	map("gm", function()
+		mark_reviewed(session, false)
+	end, "Toggle file reviewed")
+	map("M", function()
+		mark_reviewed(session, true)
+	end, "Mark reviewed and advance")
 	map("]f", function()
 		move_file(session, 1)
 	end, "Next file")
