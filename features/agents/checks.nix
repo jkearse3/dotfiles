@@ -7,8 +7,13 @@ let
   render = servers: import ./mcp.nix { inherit lib servers; };
   codexProfile =
     mcpConfigs:
-    (import ./codex/mcp.nix { inherit pkgs mcpConfigs; })
-    .home.file.".codex/dotfiles.config.toml".source;
+    let
+      files = (import ./codex/mcp.nix { inherit pkgs mcpConfigs; }).home.file;
+      profile = files.".codex/dotfiles.config.toml";
+    in
+    assert profile.force;
+    assert !(files ? ".codex/config.toml");
+    profile.source;
   fixture = render {
     everyone = { inherit url; };
     only = {
