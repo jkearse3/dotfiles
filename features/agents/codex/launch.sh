@@ -17,10 +17,6 @@ check_config() {
 
 # Select embedded mode explicitly to avoid a daemon fallback warning.
 embedded=(--no-daemon)
-profile=()
-if [[ ${CODEX_HOME:-$HOME/.codex} == "$HOME/.codex" && -f $HOME/.codex/dotfiles.config.toml ]]; then
-	profile=(--profile dotfiles)
-fi
 command_pending=true
 pending=
 for arg in "$@"; do
@@ -47,12 +43,7 @@ for arg in "$@"; do
 	-c=*) check_config "${arg#-c=}" ;;
 	-c?*) check_config "${arg#-c}" ;;
 	--config=*) check_config "${arg#--config=}" ;;
-	-p | --profile)
-		profile=()
-		pending=value
-		;;
-	-p?* | --profile=*) profile=() ;;
-	--enable | --disable | --remote-auth-token-env | --env | -i | --image | -m | --model | --local-provider | -C | --cd | --add-dir)
+	--enable | --disable | --remote-auth-token-env | --env | -i | --image | -m | --model | --local-provider | -p | --profile | -C | --cd | --add-dir)
 		pending=value
 		;;
 	-*) ;;
@@ -66,5 +57,4 @@ for arg in "$@"; do
 		;;
 	esac
 done
-exec "$codex" "${embedded[@]}" "${permissions[@]}" "${profile[@]}" \
-	-c features.omit_skill_descriptions=false -c allow_login_shell=false "$@"
+exec "$codex" "${embedded[@]}" "${permissions[@]}" "$@"

@@ -11,6 +11,7 @@ let
   '';
   codex = import ../features/agents/codex {
     inherit lib pkgs;
+    mcpConfigs.codex.mcp_servers = { };
     config = {
       inherit home;
       nono.mkWrapper = import ../features/nono/mk-wrapper.nix {

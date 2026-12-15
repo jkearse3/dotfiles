@@ -3,6 +3,7 @@
   agentLauncher,
   config,
   lib,
+  mcpConfigs,
   pkgs,
   ...
 }:
@@ -20,18 +21,7 @@ let
       args: config.nono.mkWrapper (args // { allow = [ "${config.home.homeDirectory}/.codex" ]; });
     mkSecretsWrapper = config.secrets.mkWrapper;
   };
-  codexCommand =
-    mode:
-    lib.getExe (
-      pkgs.writeShellApplication {
-        name = "codex-${mode}";
-        text = ''
-          mode=${mode}
-          codex=${lib.getExe pkgs.llm-agents.codex}
-          ${builtins.readFile ./launch.sh}
-        '';
-      }
-    );
+  codexCommand = import ./command.nix { inherit pkgs; };
   codexLaunchers = mkAgentLaunchers {
     name = "codex";
     command = codexCommand "direct";
@@ -40,19 +30,27 @@ let
   };
 in
 {
-  imports = [
-    ../rules.nix
-    ./mcp.nix
+  imports = [ ../rules.nix ];
+
+  home.packages = [
+    codexLaunchers.launcher
+    codexLaunchers.nonoLauncher
   ];
 
-  home = {
-    packages = [
-      codexLaunchers.launcher
-      codexLaunchers.nonoLauncher
-    ];
+  programs.codex = {
+    enable = true;
+    package = null; # Keep the direct and sandboxed launchers on PATH.
+
+    # Codex writes trust decisions here. Switches reapply declared values
+    # and leave retired servers in place until removed with codex mcp remove.
+    mutableSettings = true;
+    settings = mcpConfigs.codex // {
+      features.omit_skill_descriptions = false;
+      allow_login_shell = false;
+    };
 
     # Codex discovers the shared ~/.agents/skills tree directly.
-    file.".codex/AGENTS.md".text = renderAgentsMarkdown {
+    context = renderAgentsMarkdown {
       title = "Codex Instructions";
       registries = [
         {

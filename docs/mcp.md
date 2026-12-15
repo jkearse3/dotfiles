@@ -25,12 +25,13 @@ seconds for `timeout`. Server and tool exposure accept `codemode`, `deferred`,
 fixture with Codex, loads OpenCode's config and checks Pi's registrations.
 
 Run `nix run .#switch-home` and open a fresh session. Removing a declaration
-retires the managed registration. Keep secrets out of URLs and the registry.
+retires the managed registration automatically in Claude Code, OpenCode and Pi.
+Keep secrets out of URLs and the registry.
 
 | Client      | Managed                                     | Personal experiments                                                                   | Sign in                |
 | ----------- | ------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------- |
 | Claude Code | `dotfiles-mcp` plugin in the installed mods | `claude mcp add --scope user --transport http NAME URL`                                | `/mcp`                 |
-| Codex       | `~/.codex/dotfiles.config.toml`             | `codex mcp add NAME --url URL` writes `~/.codex/config.toml`                           | `codex mcp login NAME` |
+| Codex       | Merged into `~/.codex/config.toml`          | `codex mcp add NAME --url URL` writes `~/.codex/config.toml`                           | `codex mcp login NAME` |
 | OpenCode    | `~/.config/opencode/opencode.jsonc`         | `opencode mcp add NAME --global --url URL` writes the writable sibling `opencode.json` | `/mcps`                |
 | Pi          | `shared-mcp` extension                      | `pi mcp add NAME --url URL` writes `~/.pi/agent/mcp.json`                              | interactive `/mcp`     |
 
@@ -39,14 +40,18 @@ Claude's plugin registrations use `plugin:dotfiles-mcp:NAME`; overriding
 already uses Exa. Pi shell MCP commands only see file entries. Interactive
 changes to extension servers last for the session.
 
-The local `codex` and `nono-codex` launchers select `--profile dotfiles` by
-default. Selecting another profile with `-p` or `--profile` replaces the managed
-profile. The launchers pass `agents`, `remote-control`, `app-server` and `queue`
-through without selecting a profile, even locally. Custom `CODEX_HOME`
-directories, remote and cloud sessions, the desktop app and IDE clients do not
-automatically select it. Keep personal registrations in `~/.codex/config.toml`.
-Use distinct names across scopes because Codex merges individual fields and
-rejects a command and a URL under the same name.
+Home Manager merges the declared Codex URLs, `allow_login_shell` and
+`features.omit_skill_descriptions` into writable `~/.codex/config.toml` at each
+switch. Codex keeps personal servers, project trust and other undeclared
+settings. The merge rewrites TOML, so comments and formatting may change.
+Clients and profiles that read this file inherit the settings. A custom
+`CODEX_HOME` uses its own config. Use distinct server names to avoid merging
+personal credentials with a managed URL.
+
+To retire a Codex server, remove it from the registry or exclude Codex, switch
+home, then run `codex mcp remove NAME` on each affected machine. Removing the
+declaration alone leaves its last value in the file. Removing only the local
+entry lets the next switch restore it.
 
 Superlogical belongs only to this checkout: `.mcp.json`, `.codex/config.toml`,
 `.opencode/opencode.json` and `.pi/mcp.json`. Approve project configuration in
