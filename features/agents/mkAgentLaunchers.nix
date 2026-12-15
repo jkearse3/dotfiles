@@ -80,7 +80,18 @@ let
     in
     pkgs.writeShellApplication {
       name = launcherName;
-      inherit runtimeInputs;
+      # Codex discovers zsh on PATH. Keep explicit bash and GNU tools ahead
+      # of macOS tools even when the caller starts with /usr/bin:/bin.
+      runtimeInputs = [
+        pkgs.zsh
+        pkgs.bashInteractive
+        pkgs.coreutils
+        pkgs.gnused
+        pkgs.gawk
+        pkgs.gnugrep
+        pkgs.findutils
+      ]
+      ++ runtimeInputs;
       # Apply the non-interactive policy to the secret wrapper, nono, the agent,
       # and every command the agent runs without changing the user's
       # interactive shell.

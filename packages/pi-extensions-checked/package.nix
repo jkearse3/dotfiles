@@ -22,6 +22,7 @@ pkgs.runCommandLocal "pi-extensions-checked"
   {
     nativeBuildInputs = [
       nodejs
+      pkgs.zsh
       typescript
     ];
   }

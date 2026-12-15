@@ -40,7 +40,7 @@ export default function monitorExtension(pi: ExtensionAPI): void {
         {
           command: Type.String({
             minLength: 1,
-            description: "Shell command run with bash -c in the session's cwd.",
+            description: "Shell command run with zsh -c in the session's cwd.",
           }),
           description: Type.String({
             minLength: 1,

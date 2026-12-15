@@ -1,6 +1,7 @@
 # Environment
 
-- Shell commands run in non-interactive Bash.
+- Shell commands run in non-interactive zsh.
+- Use `bash -c '…'` for Bash-specific syntax.
 - The machine runs macOS.
 - coreutils, sed, awk, grep, find, and xargs are GNU; tar is BSD.
 - Never search all of `/nix/store`; find the package path first, e.g. with

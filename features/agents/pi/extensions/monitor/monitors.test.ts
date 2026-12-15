@@ -47,6 +47,13 @@ function start(recorder: Recorder, command: string, timeoutMs = 10_000) {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+test("monitor commands run in non-interactive zsh", async () => {
+  const recorder = recordMonitor();
+  start(recorder, 'print -r -- "$options[interactive]"');
+  await recorder.finished;
+  assert.deepEqual(recorder.events[0], { kind: "output", lines: ["off"] });
+});
+
 test("start returns before the command prints anything", async () => {
   const recorder = recordMonitor();
   const monitor = start(recorder, "sleep 0.3; echo fired");

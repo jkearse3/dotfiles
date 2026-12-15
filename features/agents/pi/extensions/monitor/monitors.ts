@@ -197,7 +197,7 @@ class RunningMonitor {
     this.batchWindowMs = batchWindowMs;
     this.emit = emit;
     // Its own process group, so stopping it also stops the command's children.
-    this.child = spawn("bash", ["-c", request.command], {
+    this.child = spawn("zsh", ["-c", request.command], {
       cwd: request.cwd,
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "ignore"],

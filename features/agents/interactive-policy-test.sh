@@ -15,6 +15,7 @@ ssh_agent=${10}
 ssh_keygen=${11}
 real_git=${12}
 git_shim=${13}
+zsh=${14}
 workdir=$(mktemp -d)
 test_ssh_agent_pid=
 
@@ -26,6 +27,15 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$workdir/home/.config"
+
+# Start like a GUI client, before nix-darwin has initialized the shell.
+echo 'export PATH=/usr/bin:/bin' >"$workdir/home/.zshenv"
+# shellcheck disable=SC2016
+env -u __NIX_DARWIN_SET_ENVIRONMENT_DONE -u __ETC_ZSHENV_SOURCED \
+	HOME="$workdir/home" ZDOTDIR="$workdir/home" PATH=/usr/bin:/bin \
+	"$probe" "$zsh" -c '
+		[[ "$(command -v git)" == "$1" && "$(command -v jj)" == "$2" ]]
+	' zsh "$git_shim" "$jj_shim"
 
 # The probe's child shell expands the policy variables after the wrapper exports them.
 # shellcheck disable=SC2016

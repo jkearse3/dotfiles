@@ -239,6 +239,10 @@ let
   ];
 
   shellExports = ''
+    # Keep nix-darwin's /etc/zshenv and the user's brew shellenv from
+    # replacing PATH after the policy shims have been prepended.
+    export __ETC_ZSHENV_SOURCED=1
+    export ZDOTDIR=${pkgs.emptyDirectory}
     export PATH=${lib.escapeShellArg path}:"$PATH"
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: value: "export ${name}=${lib.escapeShellArg value}") environment
@@ -279,7 +283,8 @@ let
           ${lib.getExe' pkgs.openssh "ssh-agent"} \
           ${lib.getExe' pkgs.openssh "ssh-keygen"} \
           ${lib.getExe pkgs.git} \
-          ${lib.getExe gitShim}
+          ${lib.getExe gitShim} \
+          ${lib.getExe pkgs.zsh}
         touch "$out"
       '';
 in

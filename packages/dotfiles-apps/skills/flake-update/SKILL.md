@@ -47,10 +47,12 @@ doing so skips the checks or drops the generated lists.
    kept in a file for reading errors:
 
    ```bash
-   log="$(mktemp -t flake-update.XXXXXX)"
-   nix run .#flake-update 2>&1 | tee "$log" |
-     grep --line-buffered -E '^(==>|error:|warning: could|Resuming|Dependencies unchanged)'
-   echo "flake-update exited ${PIPESTATUS[0]}; full log: $log"
+   bash -c '
+     log="$(mktemp -t flake-update.XXXXXX)"
+     nix run .#flake-update 2>&1 | tee "$log" |
+       grep --line-buffered -E "^(==>|error:|warning: could|Resuming|Dependencies unchanged)"
+     echo "flake-update exited ${PIPESTATUS[0]}; full log: $log"
+   '
    ```
 
    A run takes several minutes, longer when it builds packages. When the harness

@@ -44,9 +44,9 @@ in
     internal = true;
     type = lib.types.str;
     readOnly = true;
-    default = "${config.home.profileDirectory}/bin/bash";
+    default = "${config.home.profileDirectory}/bin/zsh";
     description = ''
-      Absolute path of the bash that agent frontends run shell commands in.
+      Absolute path of the zsh that agent frontends run shell commands in.
 
       It points into the home profile rather than the Nix store so frontends
       that persist it in their own mutable settings, such as pi, keep a path
@@ -75,6 +75,9 @@ in
       }
     ];
 
-    home.packages = [ pkgs.bashInteractive ];
+    home.packages = [
+      pkgs.zsh
+      pkgs.bashInteractive
+    ];
   };
 }
