@@ -87,6 +87,7 @@ local function cancel(session)
 		job.cancel()
 	end
 	for _, file in ipairs(session.files) do
+		file.scan = nil
 		if file.job then
 			file.job = nil
 			file.error = "Cancelled; collapse and expand to retry"
@@ -520,13 +521,74 @@ local function load_files(session)
 	end)
 end
 
-local function read_page(session, file, number)
+local read_page
+
+-- Scan a page at a time and yield between reads. Never move a different view.
+local function seek_line(session, file, side, line, screen_offset, column)
+	if
+		not session.active
+		or session.files[session.focused] ~= file
+		or not file.spool
+		or vim.api.nvim_get_current_buf() ~= session.buffer
+	then
+		return
+	end
+	-- Supersede a pending last-page search and retain a usable page even if the requested line is absent.
+	if file.seeking then
+		read_page(session, file, 1)
+	end
+	local spool = file.spool
+	local function scan(number)
+		if
+			not session.active
+			or session.files[session.focused] ~= file
+			or file.spool ~= spool
+			or vim.api.nvim_get_current_buf() ~= session.buffer
+			or file.scan ~= scan
+		then
+			return
+		end
+		local body, next_position, err =
+			page.read(spool, file.path, file.status == "D", file.positions[number])
+		if err then
+			return vim.notify(err, vim.log.levels.WARN)
+		end
+		for row, item in ipairs(body.rows) do
+			if item.kind ~= "hunk" and item[side] == line then
+				file.body, file.next, file.page = body, next_position, number
+				file.positions[number + 1] = next_position
+				redraw(session)
+				local target = session.rows[session.focused] + row
+				vim.fn.winrestview({
+					lnum = target,
+					col = column or 0,
+					topline = math.max(1, target - (screen_offset or 5)),
+				})
+				vim.cmd("normal! zv")
+				return
+			end
+		end
+		if next_position then
+			file.positions[number + 1] = next_position
+			vim.schedule(function()
+				scan(number + 1)
+			end)
+		else
+			vim.notify("Line is outside the displayed patch context", vim.log.levels.INFO)
+		end
+	end
+	file.scan = scan
+	scan(1)
+end
+
+read_page = function(session, file, number)
 	local edge = file.edge
 	file.edge = nil
 	session.seek_end = nil
 	if edge then
 		number = edge == -1 and #file.positions or 1
 	end
+	file.scan = nil
 	local body, next_position, err =
 		page.read(file.spool, file.path, file.status == "D", file.positions[number])
 	if edge == -1 and next_position then
@@ -610,6 +672,7 @@ local function leave_file(session)
 		file.job = nil
 	end
 	file.edge = nil
+	file.scan = nil
 	file.expanded = false
 	session.focused = nil
 	return index
@@ -625,16 +688,20 @@ local function overview(session)
 	vim.cmd("normal! zv")
 end
 
-open_file = function(session, index)
+open_file = function(session, index, context)
 	local file = session.files[index]
-	if not file or session.focused == index then
+	if not file or (session.focused == index and not context) then
 		return
 	end
-	leave_file(session)
+	local anchor = context and session.rendered.rows[vim.fn.line(".")]
+	local view = vim.fn.winsaveview()
+	if not context then
+		leave_file(session)
+	end
 	session.focused = index
 	make_room(session, file)
 	file.expanded, file.error = true, nil
-	if file.spool then
+	if file.spool and not context then
 		read_page(session, file, file.page or 1)
 		vim.fn.winrestview(
 			file.view or { lnum = session.rendered.hunk_rows[1] or 1, topline = 1, col = 0 }
@@ -643,7 +710,10 @@ open_file = function(session, index)
 	end
 	local args = { "--config", "diff.git.show-path-prefix=true" }
 	vim.list_extend(args, comparison_args(session))
-	vim.list_extend(args, { "--git", "--", fileset(file.path) })
+	vim.list_extend(
+		args,
+		{ "--git", "--context", tostring(context or file.context or 3), "--", fileset(file.path) }
+	)
 	local job
 	job = process.start(session.repo, args, patch_limit, function(err)
 		local live = session.active and session.jobs[job] and file.job == job
@@ -660,6 +730,9 @@ open_file = function(session, index)
 			redraw(session)
 			return
 		end
+		unlink(file.spool)
+		file.context = context or file.context
+		file.body, file.next = nil, nil
 		file.spool = job.path
 		file.positions = { { offset = 0, old = 0, new = 0, hunk = false } }
 		local number = 1
@@ -675,6 +748,16 @@ open_file = function(session, index)
 		file.restore_page = nil
 		read_page(session, file, number)
 		if vim.api.nvim_get_current_buf() == session.buffer then
+			if anchor and (anchor.new_line or anchor.old_line) then
+				return seek_line(
+					session,
+					file,
+					anchor.new_line and "new_line" or "old_line",
+					anchor.new_line or anchor.old_line,
+					view.lnum - view.topline,
+					view.col
+				)
+			end
 			vim.fn.winrestview(
 				file.view or { lnum = session.rendered.hunk_rows[1] or 1, topline = 1, col = 0 }
 			)
@@ -819,7 +902,7 @@ end
 
 local working_file_error = sources.file_error
 
-local function working_line(session)
+local function working_line(session, command)
 	local row = session.rendered.rows[vim.api.nvim_win_get_cursor(0)[1]]
 	if not row or not row.location then
 		vim.notify("Select a surviving source line", vim.log.levels.WARN)
@@ -898,7 +981,11 @@ local function working_line(session)
 						)
 						return
 					end
-					vim.cmd.edit(vim.fn.fnameescape(absolute))
+					local origin = vim.api.nvim_get_current_win()
+					vim.cmd[command or "edit"](vim.fn.fnameescape(absolute))
+					if command then
+						render.restore_split(origin)
+					end
 					vim.api.nvim_win_set_cursor(0, { line, 0 })
 				end
 			)
@@ -1397,6 +1484,39 @@ function M.open_comparison(repo, comparison, navigation)
 	map("f", function()
 		M.pick_file(buffer)
 	end, "Find file")
+	for key, step in pairs({ ["+"] = 10, ["_"] = -10 }) do
+		map(key, function()
+			local file = session.files[session.focused]
+			if file and file.body and not file.job then
+				local context = math.max(3, (file.context or 3) + step)
+				if context ~= (file.context or 3) then
+					open_file(session, session.focused, context)
+				end
+			end
+		end, step > 0 and "More context" or "Less context")
+	end
+	map("gl", function()
+		local file = session.files[session.focused]
+		if not file or not file.spool then
+			return
+		end
+		vim.ui.input({ prompt = "Source line (prefix - for old side): " }, function(value)
+			if value and value:match("^%-?%d+$") then
+				seek_line(
+					session,
+					file,
+					value:sub(1, 1) == "-" and "old_line" or "new_line",
+					math.abs(tonumber(value))
+				)
+			end
+		end)
+	end, "Jump to source line across pages")
+	map("gF", function()
+		working_line(session, "vsplit")
+	end, "Working file in vertical split")
+	map("<C-w>gf", function()
+		working_line(session, "tabedit")
+	end, "Working file in tab")
 	map("gf", function()
 		working_line(session)
 	end, "Open working-copy line")

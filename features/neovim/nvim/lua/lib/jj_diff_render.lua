@@ -181,7 +181,8 @@ function M.changed_spans(before, after)
 	return before_start, before_end, after_start, after_end
 end
 
-local function mark_changed_pairs(rows, deleted_rows, added_rows)
+--- Highlight only differing spans in adjacent deleted and added runs.
+function M.mark_changed_pairs(rows, deleted_rows, added_rows)
 	for index = 1, math.min(#deleted_rows, #added_rows) do
 		local deleted = rows[deleted_rows[index]]
 		local added = rows[added_rows[index]]
@@ -200,7 +201,7 @@ local function append_source_block(result, file, hunk, parsed)
 	local deleted_rows = {}
 	local added_rows = {}
 	local function flush_changed_block()
-		mark_changed_pairs(result.rows, deleted_rows, added_rows)
+		M.mark_changed_pairs(result.rows, deleted_rows, added_rows)
 		deleted_rows = {}
 		added_rows = {}
 	end
@@ -341,11 +342,16 @@ function M.render(parsed)
 end
 
 local function set_default_highlights()
+	-- Tokyo Night's line tints preserve syntax foregrounds. Use stronger tints on edits.
+	if vim.g.colors_name == "tokyonight-night" then
+		vim.api.nvim_set_hl(0, "JjDiffAddedText", { default = true, bg = 0x314b42 })
+		vim.api.nvim_set_hl(0, "JjDiffDeletedText", { default = true, bg = 0x503044 })
+	end
 	vim.api.nvim_set_hl(0, "JjDiffFileHeader", { default = true, link = "Title" })
-	vim.api.nvim_set_hl(0, "JjDiffHunkHeader", { default = true, link = "DiffText" })
+	vim.api.nvim_set_hl(0, "JjDiffHunkHeader", { default = true, link = "Comment" })
 	vim.api.nvim_set_hl(0, "JjDiffMetadata", { default = true, link = "Comment" })
-	vim.api.nvim_set_hl(0, "JjDiffAddedText", { default = true, link = "DiffText" })
-	vim.api.nvim_set_hl(0, "JjDiffDeletedText", { default = true, link = "DiffText" })
+	vim.api.nvim_set_hl(0, "JjDiffAddedText", { default = true, link = "DiffAdded" })
+	vim.api.nvim_set_hl(0, "JjDiffDeletedText", { default = true, link = "DiffRemoved" })
 end
 
 local function add_highlight(buffer, row, start_col, end_col, group, priority, whole_line)
@@ -496,6 +502,20 @@ vim.api.nvim_create_autocmd("BufEnter", {
 	end,
 })
 
+--- New splits and tabs inherit review-local options without entering the review buffer.
+function M.restore_split(origin)
+	local state = window_states[origin]
+	local window = vim.api.nvim_get_current_win()
+	if not state or window == origin then
+		return
+	end
+	for option, value in pairs(state.options) do
+		if vim.wo[window][option] == vim.wo[origin][option] then
+			vim.wo[window][option] = value
+		end
+	end
+end
+
 --- Captures options before a window enters the review buffer.
 ---@param window integer
 ---@param buffer integer Review buffer the saved options belong to.
@@ -534,11 +554,12 @@ local function configure_window(window, buffer)
 		vim.wo[window].foldlevel = 99
 		vim.wo[window].foldenable = true
 	end
-	vim.wo[window].number = true
+	local overview = rendered_buffers[buffer].total and not rendered_buffers[buffer].focused
+	vim.wo[window].number = not overview
 	vim.wo[window].relativenumber = false
 	vim.wo[window].numberwidth = 12
 	vim.wo[window].signcolumn = "no"
-	vim.wo[window].statuscolumn = review_statuscolumn
+	vim.wo[window].statuscolumn = overview and "" or review_statuscolumn
 	vim.wo[window].statusline = review_statusline
 	vim.wo[window].winbar = review_winbar
 	vim.wo[window].cursorline = true
@@ -812,6 +833,15 @@ function M.winbar()
 	end
 	local row = vim.api.nvim_win_get_cursor(window)[1]
 	local file = file_at_row(rendered, row)
+	if rendered.total and not rendered.focused then
+		return " JJ review"
+	elseif rendered.focused then
+		local path = rendered.rows[rendered.file_rows[1]].path
+		return " "
+			.. display_text(path):gsub("%%", "%%%%")
+			.. " %= "
+			.. progress_at_row(rendered, row)
+	end
 	return (file ~= "" and file or state.title):gsub("%%", "%%%%")
 end
 
@@ -826,7 +856,7 @@ function M.statusline()
 		return ""
 	end
 	local row = vim.api.nvim_win_get_cursor(window)[1]
-	local progress = progress_at_row(rendered, row)
+	local progress = rendered.focused and "" or progress_at_row(rendered, row)
 	local title = state.title:gsub("%%", "%%%%")
 	local freshness = state.freshness == "stale" and "  %#WarningMsg#[stale]%*"
 		or (state.freshness == "unknown" and "  %#WarningMsg#[status unknown]%*" or "")

@@ -117,7 +117,11 @@ stale buffers are refused.
 - **`]f` / `[f`**, **`f`:** move between files in the current view.
 - **`]c` / `[c`:** navigate hunks, continuing onto the next page or file.
 - **`]p` / `[p`:** next/previous bounded patch page for the current file.
-- **`gf`:** map a surviving source line from the comparison's target to recorded
+- **+ / _** increase or decrease file context by ten lines, starting at three.
+- **gl** seeks a new source line across pages. Prefix the number with a minus
+  sign to seek the old side. **gF** opens the verified file in a vertical split,
+  **Ctrl-W gf** in a tab.
+- **gf** maps a surviving source line from the comparison's target to recorded
   working-copy contents. Deleted lines have no target; unsafe disk/buffer
   mismatches are refused rather than jumping to misleading offsets.
 - **`x`:** cancel pending source lookup and review requests.

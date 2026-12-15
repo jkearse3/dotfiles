@@ -1,4 +1,5 @@
 local M = {}
+local render = require("lib.jj_diff_render")
 local process = require("lib.jj_review_process")
 
 -- Most patches render whole; larger ones page so redraws and highlighting stay responsive.
@@ -37,6 +38,11 @@ function M.read(spool, path, deleted, position)
 	}
 	local old_fragment = { path = path, lines = {}, rows = {} }
 	local new_fragment = { path = path, lines = {}, rows = {} }
+	local deleted_rows, added_rows = {}, {}
+	local function flush()
+		render.mark_changed_pairs(result.rows, deleted_rows, added_rows)
+		deleted_rows, added_rows = {}, {}
+	end
 	local consumed = 0
 	for _ = 1, M.max_lines do
 		if consumed == #content then
@@ -60,42 +66,64 @@ function M.read(spool, path, deleted, position)
 		end
 		local line = content:sub(consumed + 1, boundary - 1)
 		consumed = math.min(boundary, #content)
-		local row = #result.lines + 1
-		local item = { kind = "metadata", text = line, path = path }
-		local old, new = line:match("^@@ %-(%d+),?%d* %+(%d+),?%d* @@")
-		if old then
-			state.old, state.new, state.hunk = tonumber(old), tonumber(new), true
-			item.kind = "hunk"
-			item.new_line = state.new
-			result.hunk_rows[#result.hunk_rows + 1] = row
-		elseif line:match("^diff %-%-git ") then
+		-- The file header already identifies both paths. Preserve mode, rename and binary notices.
+		if
+			line:match("^diff %-%-git ")
+			or (
+				not state.hunk
+				and (line:match("^index ") or line:match("^%-%-%- ") or line:match("^%+%+%+ "))
+			)
+		then
 			state.hunk = false
-		elseif state.hunk then
-			local prefix = line:sub(1, 1)
-			if prefix == " " or prefix == "+" or prefix == "-" then
-				item.kind = prefix == " " and "context" or prefix == "+" and "add" or "delete"
-				item.text = line:sub(2)
-				if prefix ~= "+" then
-					item.old_line = state.old
-					state.old = state.old + 1
-					old_fragment.lines[#old_fragment.lines + 1] = item.text
-					if prefix == "-" then
-						old_fragment.rows[#old_fragment.lines] = row
+		else
+			local row = #result.lines + 1
+			local item = { kind = "metadata", text = line, path = path }
+			local old, new = line:match("^@@ %-(%d+),?%d* %+(%d+),?%d* @@")
+			if old then
+				state.old, state.new, state.hunk = tonumber(old), tonumber(new), true
+				item.kind = "hunk"
+				item.new_line = state.new
+				result.hunk_rows[#result.hunk_rows + 1] = row
+			elseif line:match("^diff %-%-git ") then
+				state.hunk = false
+			elseif state.hunk then
+				local prefix = line:sub(1, 1)
+				if prefix == " " or prefix == "+" or prefix == "-" then
+					item.kind = prefix == " " and "context" or prefix == "+" and "add" or "delete"
+					item.text = line:sub(2)
+					if prefix ~= "+" then
+						item.old_line = state.old
+						state.old = state.old + 1
+						old_fragment.lines[#old_fragment.lines + 1] = item.text
+						if prefix == "-" then
+							old_fragment.rows[#old_fragment.lines] = row
+						end
 					end
-				end
-				if prefix ~= "-" then
-					item.new_line = state.new
-					if not deleted then
-						item.location = { path = path, line = state.new }
+					if prefix ~= "-" then
+						item.new_line = state.new
+						if not deleted then
+							item.location = { path = path, line = state.new }
+						end
+						state.new = state.new + 1
+						new_fragment.lines[#new_fragment.lines + 1] = item.text
+						new_fragment.rows[#new_fragment.lines] = row
 					end
-					state.new = state.new + 1
-					new_fragment.lines[#new_fragment.lines + 1] = item.text
-					new_fragment.rows[#new_fragment.lines] = row
 				end
 			end
+			if item.kind == "delete" then
+				if #added_rows > 0 then
+					flush()
+				end
+				table.insert(deleted_rows, row)
+			elseif item.kind == "add" then
+				table.insert(added_rows, row)
+			elseif #deleted_rows + #added_rows > 0 then
+				flush()
+			end
+			result.lines[row], result.rows[row] = item.text, item
 		end
-		result.lines[row], result.rows[row] = item.text, item
 	end
+	flush()
 	result.syntax_fragments = { old_fragment, new_fragment }
 	state.offset = position.offset + consumed
 	local size = assert(vim.uv.fs_stat(spool)).size

@@ -217,6 +217,37 @@ describe("lazy JJ review", function()
 		assert.is_true(vim.api.nvim_buf_line_count(buffer) < page.max_lines + 20)
 	end)
 
+	it("keeps the selected change fixed when context expands and marks edited words", function()
+		finish(1, files({ "a.lua" }))
+		review.toggle(buffer)
+		finish(2, "@@ -20 +20 @@\n-return one\n+return two\n")
+		vim.api.nvim_win_set_cursor(0, { row("return two"), 4 })
+		vim.fn.maparg("+", "n", false, true).callback()
+		assert.is_true(vim.tbl_contains(requests[3].args, "13"))
+		finish(3, "@@ -19,2 +19,2 @@\n context\n-return one\n+return two\n")
+		assert.are.same({ row("return two"), 4 }, vim.api.nvim_win_get_cursor(0))
+		assert.matches(
+			"JjDiffAddedText",
+			vim.inspect(vim.api.nvim_buf_get_extmarks(buffer, -1, 0, -1, { details = true })),
+			1,
+			true
+		)
+	end)
+	it("seeks past the first page of a single hunk", function()
+		finish(1, files({ "a.lua" }))
+		review.toggle(buffer)
+		finish(2, patch(20000))
+		local input = vim.ui.input
+		vim.ui.input = function(_, cb)
+			cb("19999")
+		end
+		local ok, err = pcall(vim.fn.maparg("gl", "n", false, true).callback)
+		vim.ui.input = input
+		assert(ok, err)
+		assert.is_true(vim.wait(5000, function()
+			return vim.api.nvim_get_current_line() == "line 19999"
+		end))
+	end)
 	it("ignores cancelled callbacks and cleans caches on replacement and deletion", function()
 		finish(1, files({ "a.lua" }))
 		select_file("a.lua")
@@ -444,6 +475,31 @@ describe("lazy JJ review", function()
 		assert(ok, err)
 	end)
 
+	it("gives a source-line jump priority over an unfinished backward search", function()
+		local max, input = page.max_lines, vim.ui.input
+		page.max_lines = 2
+		vim.ui.input = function(_, cb)
+			cb("1")
+		end
+		local ok, err = pcall(function()
+			local function key(lhs)
+				vim.fn.maparg(lhs, "n", false, true).callback()
+			end
+			finish(1, files({ "a.lua", "b.lua" }))
+			select_file("b.lua")
+			key("<CR>")
+			finish(2, "@@ -0,0 +1 @@\n+x\n")
+			key("[c")
+			finish(3, "@@ -0,0 +1 @@\n+a\n@@ -0,0 +4 @@\n+b\n@@ -0,0 +7 @@\n+c\n")
+			assert.matches("loading", contents(), 1, true)
+			key("gl")
+			vim.wait(20)
+			assert.are.equal("a", vim.api.nvim_get_current_line())
+			assert.is_nil(contents():find("loading", 1, true))
+		end)
+		page.max_lines, vim.ui.input = max, input
+		assert(ok, err)
+	end)
 	it("bounds expanded pages and evicts the least recently used disk cache", function()
 		local paths = {}
 		for i = 1, 17 do
@@ -646,7 +702,7 @@ describe("bounded JJ patch pages", function()
 			write_raw(spool, patch(page.max_lines + 600))
 			local first, next_position =
 				page.read(spool, "a.lua", false, { offset = 0, old = 0, new = 0, hunk = false })
-			assert.are.equal(page.max_lines - 5, first.rows[page.max_lines].new_line)
+			assert.are.equal(page.max_lines - 5, first.rows[#first.rows].new_line)
 			local second = assert(page.read(spool, "a.lua", false, next_position))
 			assert.are.equal(page.max_lines - 4, second.rows[1].location.line)
 			write_raw(
@@ -656,7 +712,7 @@ describe("bounded JJ patch pages", function()
 			local deleted = assert(
 				page.read(spool, "a.lua", true, { offset = 0, old = 0, new = 0, hunk = false })
 			)
-			assert.is_nil(deleted.rows[5].location)
+			assert.is_nil(deleted.rows[#deleted.rows].location)
 			vim.fn.delete(spool)
 		end
 	)
