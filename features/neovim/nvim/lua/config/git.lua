@@ -135,6 +135,9 @@ vim.keymap.set(
 	jj_comment_inventory.pick_current,
 	{ desc = "JJ: Commented changes" }
 )
+vim.api.nvim_create_user_command("JjReview", function(opts)
+	jj_sources.open_id(opts.args)
+end, { nargs = 1, desc = "Review a JJ change or commit ID against its parents" })
 vim.api.nvim_create_user_command("JjReviewComments", jj_comment_inventory.pick_current, {
 	desc = "Browse JJ changes with review comments",
 })

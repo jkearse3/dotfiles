@@ -61,6 +61,11 @@ file. There is no mandatory file-scope picker.
 | `<leader>jc` | Changes with review comments; Enter reviews one, Ctrl-X deletes its comments.                                                                         |
 | `<leader>jx` | Cancel pending source lookup and outstanding review requests, including from a source-file buffer.                                                    |
 
+Use `:JjReview <id>` to review a revision against its parents without a bookmark
+or a history search. A unique prefix works. With a change ID, `R` follows
+rewrites. With a commit ID, it keeps that exact version. An invalid or ambiguous
+ID leaves the current review intact.
+
 The former `gdb` and `gdl` routes are now `jb` and `ja`. `gds` is removed: use
 `jr` to return to review and buffer-local `f` to find a file. `gdr` and
 standalone `je` are also absent. Git mappings remain separate; JJ failures never

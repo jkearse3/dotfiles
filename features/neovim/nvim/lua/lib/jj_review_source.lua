@@ -4,7 +4,7 @@ local diff = require("lib.jj_diff")
 
 ---@class lib.jj_review.Source
 ---@field kind "working"|"revision"|"fixed"|"bookmark"|"line"|"bookmarks"|"file-history"
----@field name? string Full change ID, exact commit ID, or local bookmark name.
+---@field name? string Change or commit ID (possibly abbreviated), or local bookmark name.
 ---@field path? string Root-relative path for line attribution or file history.
 ---@field line? integer One-based recorded working-file line.
 
@@ -220,7 +220,9 @@ local function resolve(repo, source, run)
 			return nil, "Invalid JJ change identity"
 		end
 		revset = "change_id(" .. revset .. ")"
-	elseif source.kind ~= "fixed" or not revset or not revset:match("^%x+$") then
+	elseif source.kind == "fixed" and revset and revset:match("^%x+$") then
+		revset = "commit_id(" .. revset .. ")"
+	else
 		return nil, "Invalid JJ review source"
 	end
 	local target, err = revision(run, revset)
@@ -231,7 +233,11 @@ local function resolve(repo, source, run)
 		revision = target,
 		title = source.kind == "fixed" and "Pinned draft against parents"
 			or "Revision against parents",
-		source = source,
+		-- Keep refresh independent of future prefix collisions.
+		source = {
+			kind = source.kind,
+			name = source.kind == "fixed" and target.commit_id or target.change_id,
+		},
 	}
 end
 
@@ -361,6 +367,24 @@ end
 ---@param callback fun(result: lib.jj_file_history.Result)
 function M.inspect_file_history(repo, path, callback)
 	inspect(repo, { kind = "file-history", path = path }, callback)
+end
+
+--- Open one unambiguous JJ ID. Change IDs track rewrites, commit IDs stay pinned.
+function M.open_id(id)
+	local kind
+	if id:match("^[k-z]+$") then
+		kind = "revision"
+	elseif id:match("^%x+$") then
+		kind = "fixed"
+	else
+		return vim.notify("JjReview expects a JJ change ID or commit ID", vim.log.levels.WARN)
+	end
+	local repo = vim.b.jj_review_repo or root()
+	if repo then
+		inspect(repo, { kind = kind, name = id }, function(comparison)
+			require("lib.jj_review").open_comparison(repo, comparison)
+		end)
+	end
 end
 
 --- Open recorded @. Subsequent refreshes follow this change even if @ moves.

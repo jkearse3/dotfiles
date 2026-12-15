@@ -1929,6 +1929,7 @@ function M.open_comparison(repo, comparison, navigation)
 	vim.bo[buffer].bufhidden = "hide"
 	vim.bo[buffer].swapfile = false
 	vim.bo[buffer].readonly = true
+	vim.b[buffer].jj_review_repo = repo
 	vim.bo[buffer].filetype = "jjdiff"
 	render.prepare_window(vim.api.nvim_get_current_win(), buffer)
 	vim.api.nvim_win_set_buf(0, buffer)
