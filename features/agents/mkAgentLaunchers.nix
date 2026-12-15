@@ -23,6 +23,8 @@
 # - `extraArguments` is already-quoted shell text placed between the agent
 #   command and the launcher's own arguments, so a caller's explicit flag
 #   still comes later. Default: none.
+# - `nonoCommand` replaces `command` inside the nono wrapper when the agent
+#   needs to check sandbox state before selecting its defaults.
 # - `extraTmpdirVariables` names further variables `agentLauncher` points at the
 #   private temp root, such as an agent's own temp-dir override. Default: none.
 # - `runtimeInputs` are packages put on the launcher's PATH for `setup`. The
@@ -39,6 +41,7 @@
 {
   name,
   command,
+  nonoCommand ? command,
   secretEnvironment,
   setup ? "",
   extraArguments ? "",
@@ -49,7 +52,7 @@ let
   entrypoint = mkNonoWrapper {
     name = "${name}-entrypoint";
     profile = "coding-agents";
-    inherit command;
+    command = nonoCommand;
   };
 
   mkLauncher =

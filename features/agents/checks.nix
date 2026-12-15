@@ -24,6 +24,27 @@ let
   };
 in
 {
+  codex-permissions = pkgs.runCommandLocal "check-codex-permissions" { } ''
+    export codex=${lib.getExe' pkgs.coreutils "echo"}
+    export NONO_CAP_FILE="$TMPDIR/cap.json"
+    unset NONO_WRAPPER_DISABLE
+    launch() {
+      mode="$1" ${pkgs.bash}/bin/bash ${./codex/launch.sh} "''${@:2}"
+    }
+    [[ "$(launch nono)" == *--approve-for-me* ]]
+    touch "$NONO_CAP_FILE"
+    [[ "$(launch direct)" == *--approve-for-me* ]]
+    [[ "$(launch nono resume --last)" == *--dangerously-bypass-approvals-and-sandbox* ]]
+    [[ "$(NONO_WRAPPER_DISABLE=1 launch nono)" == *--approve-for-me* ]]
+    [[ "$(launch nono -s read-only)" != *--dangerously-bypass* ]]
+    [[ "$(launch direct -a never)" != *--approve-for-me* ]]
+    [[ "$(launch nono -c sandbox_mode=read-only)" != *--dangerously-bypass* ]]
+    [[ "$(launch nono --config='approval_policy = "on-request"')" != *--dangerously-bypass* ]]
+    [[ "$(launch nono --remote unix://)" == "--remote unix://" ]]
+    [[ "$(launch nono remote-control start)" == "remote-control start" ]]
+    touch "$out"
+  '';
+
   mcp-clients =
     pkgs.runCommandLocal "check-mcp-clients"
       {
