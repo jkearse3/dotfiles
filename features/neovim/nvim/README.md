@@ -52,6 +52,7 @@ file. There is no mandatory file-scope picker.
 
 | Key          | Inspect                                                                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<leader>jd` | Recorded working change. Refresh follows its change ID. |
 | `<leader>jl` | Configured JJ revision history; Enter reviews a revision against its parents.                                                                         |
 | `<leader>jb` | Local bookmark range: nearest strictly older first-parent bookmark or trunk fork point → selected bookmark; Ctrl-L lists only that range's revisions. |
 | `<leader>jf` | Rename-aware file history; Enter reviews the whole revision, focusing its historical filename.                                                        |
@@ -109,9 +110,12 @@ stale buffers are refused.
 
 ### Within the overview
 
-- **Enter:** expand/collapse a file. Only expansion loads its displayed patch.
-- **`]f` / `[f`**, **`f`:** navigate/find file headers without loading patches.
-- **`]c` / `[c`:** navigate hunks in displayed pages only.
+- **Enter** opens the selected file. **-** returns to its overview entry.
+  Use native folds for directories and hunks. The overview starts unfolded.
+- **gr** picks a revision in a bookmark range. **gR** returns to the pinned
+  combined range and restores the reading position.
+- **`]f` / `[f`**, **`f`:** move between files in the current view.
+- **`]c` / `[c`:** navigate hunks, continuing onto the next page or file.
 - **`]p` / `[p`:** next/previous bounded patch page for the current file.
 - **`gf`:** map a surviving source line from the comparison's target to recorded
   working-copy contents. Deleted lines have no target; unsafe disk/buffer
@@ -147,15 +151,12 @@ that absorbed it. Unreadable stores are only deleted from the picker.
 
 Reviews stay pinned until explicit refresh. The source-line gutter, syntax
 highlighting, quickfix index, paging and navigation are shared across entry
-points. Search and hunk navigation cover displayed pages, not unloaded text.
+points. Search covers the displayed page.
 
 A file's patch renders whole when it fits in 10,000 patch lines / 2 MiB, with no
-page footer; larger patches page at that size, and their header says
-`large patch, cached page N`. File generation is asynchronous and cancellable,
-spooling privately to disk; pages render after generation finishes. Collapse
-retains the cache. Expanded files share a 10,000-row budget (and at most eight
-are expanded), and sixteen file caches are retained, with least-recently-used
-collapse/eviction. Syntax highlighting parses each loaded page once.
+page footer; larger patches page at that size, with page numbers in the footer.
+Generation is asynchronous and cancellable. Up to sixteen private file caches
+are retained and only the focused file is rendered.
 
 Each request times out after 30 seconds. File spools are capped at 32 MiB;
 metadata at 2 MiB / 10,000 files; individual patch lines at 2 MiB. Line-origin

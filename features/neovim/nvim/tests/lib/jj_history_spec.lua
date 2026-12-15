@@ -20,7 +20,7 @@ describe("read-only JJ history", function()
 	end
 	local function wait_overview()
 		assert.is_true(vim.wait(5000, function()
-			return review_text():find("not loaded", 1, true) ~= nil
+			return review_text():find("changed files", 1, true) ~= nil
 		end))
 	end
 	local function expand_file(path, expected)
@@ -149,7 +149,7 @@ describe("read-only JJ history", function()
 			end
 			assert.is_true(
 				vim.wait(5000, function()
-					return content():find("not loaded", 1, true) ~= nil
+					return content():find("changed files", 1, true) ~= nil
 				end),
 				content()
 			)
@@ -468,7 +468,7 @@ describe("read-only JJ history", function()
 		end
 		assert.is_true(
 			vim.wait(5000, function()
-				return content():find("not loaded", 1, true) ~= nil
+				return content():find("changed files", 1, true) ~= nil
 			end),
 			content()
 		)
@@ -490,7 +490,7 @@ describe("read-only JJ history", function()
 		review.refresh(buffer)
 		assert.is_true(
 			vim.wait(5000, function()
-				return content():find("not loaded", 1, true) ~= nil
+				return content():find("changed files", 1, true) ~= nil
 			end),
 			content()
 		)
@@ -513,7 +513,7 @@ describe("read-only JJ history", function()
 				return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n") .. "\n"
 			end
 			assert.is_true(vim.wait(5000, function()
-				return content():find("not loaded", 1, true) ~= nil
+				return content():find("changed files", 1, true) ~= nil
 			end))
 			vim.fn.maparg("]f", "n", false, true).callback()
 			review.toggle(buffer)

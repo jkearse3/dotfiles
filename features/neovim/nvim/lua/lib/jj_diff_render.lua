@@ -455,6 +455,11 @@ local review_statusline = "%!v:lua.require'lib.jj_diff_render'.statusline()"
 local review_winbar = "%!v:lua.require'lib.jj_diff_render'.winbar()"
 
 local review_window_options = {
+	"foldmethod",
+	"foldexpr",
+	"foldlevel",
+	"foldenable",
+	"foldtext",
 	"number",
 	"relativenumber",
 	"numberwidth",
@@ -522,6 +527,13 @@ end
 local function configure_window(window, buffer)
 	M.prepare_window(window, buffer)
 
+	if vim.wo[window].foldexpr ~= "v:lua.require'lib.jj_diff_render'.fold()" then
+		vim.wo[window].foldexpr = "v:lua.require'lib.jj_diff_render'.fold()"
+		vim.wo[window].foldtext = "v:lua.require'lib.jj_diff_render'.fold_text()"
+		vim.wo[window].foldmethod = "expr"
+		vim.wo[window].foldlevel = 99
+		vim.wo[window].foldenable = true
+	end
 	vim.wo[window].number = true
 	vim.wo[window].relativenumber = false
 	vim.wo[window].numberwidth = 12
@@ -741,7 +753,11 @@ local function progress_at_row(rendered, row)
 	local current_hunk = last_row_at_or_before(rendered.hunk_rows, row)
 	local hunk_index = math.max(current_hunk - first_hunk + 1, 1)
 
-	local progress = string.format("file %d/%d", file_index, #rendered.file_rows)
+	local progress = string.format(
+		"file %d/%d",
+		rendered.focused or file_index,
+		rendered.total or #rendered.file_rows
+	)
 	if hunk_count > 0 then
 		progress = string.format("%s · hunk %d/%d", progress, hunk_index, hunk_count)
 	end
@@ -753,6 +769,35 @@ local function file_at_row(rendered, row)
 	local file_row = rendered.file_rows[file_index]
 	local file = file_row and rendered.rows[file_row]
 	return file and file.text or ""
+end
+
+--- Group adjacent paths by directory in the overview and by hunk in a file.
+function M.fold()
+	local rendered = rendered_buffers[vim.api.nvim_get_current_buf()]
+	local row = rendered and rendered.rows[vim.v.lnum]
+	if not row then
+		return "0"
+	end
+	if row.kind == "hunk" then
+		return ">1"
+	end
+	if row.kind == "context" or row.kind == "delete" or row.kind == "add" then
+		return "1"
+	end
+	return row.fold or "0"
+end
+
+--- Collapsed directories show their path and size, folded hunks keep their heading.
+function M.fold_text()
+	local row = rendered_buffers[vim.api.nvim_get_current_buf()].rows[vim.v.foldstart]
+	if row and row.kind == "file" then
+		return "▸ "
+			.. display_text(row.path:match("^(.*)/") or row.path)
+			.. "/  ·  "
+			.. (vim.v.foldend - vim.v.foldstart + 1)
+			.. " files"
+	end
+	return vim.fn.getline(vim.v.foldstart)
 end
 
 --- Formats the current review file for the dedicated window bar.

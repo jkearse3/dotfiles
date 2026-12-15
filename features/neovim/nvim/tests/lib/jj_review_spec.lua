@@ -42,7 +42,7 @@ describe("lazy JJ review", function()
 		error("Missing row: " .. label .. "\n" .. contents())
 	end
 	local function select_file(path)
-		vim.api.nvim_win_set_cursor(0, { row("M " .. path .. "  ("), 0 })
+		vim.api.nvim_win_set_cursor(0, { row("M " .. path), 0 })
 	end
 	local function finish(number, output, err)
 		local request = requests[number]
@@ -180,8 +180,8 @@ describe("lazy JJ review", function()
 		local ok, err = pcall(vim.fn.maparg("g?", "n", false, true).callback)
 		vim.lsp.util.open_floating_preview = open_floating_preview
 		assert(ok, err)
-		assert.matches("<CR>   Expand/collapse file or description", shown, 1, true)
-		assert.matches("]f     Next file header", shown, 1, true)
+		assert.matches("<CR>   Open file, return or toggle description", shown, 1, true)
+		assert.matches("]f     Next file", shown, 1, true)
 	end)
 
 	it("shows a patch within the page limit whole, without a page footer", function()
@@ -191,7 +191,7 @@ describe("lazy JJ review", function()
 		finish(2, patch(page.max_lines - 5))
 		assert.matches("\nline " .. (page.max_lines - 5) .. "\n", contents(), 1, true)
 		assert.is_nil(contents():find("Page 1", 1, true))
-		assert.matches("[-] M a.lua  (cached)", contents(), 1, true)
+		assert.matches("[-] M a.lua", contents(), 1, true)
 	end)
 
 	it("expands explicitly, pages a 100k-line file, and reopens from cache", function()
@@ -202,7 +202,7 @@ describe("lazy JJ review", function()
 		assert.is_true(vim.tbl_contains(requests[2].args, "--git"))
 		finish(2, patch(100005))
 		assert.matches("line 1", contents(), 1, true)
-		assert.matches("large patch, cached page 1", contents(), 1, true)
+		assert.matches("Page 1", contents(), 1, true)
 		assert.is_true(vim.api.nvim_buf_line_count(buffer) < page.max_lines + 20)
 		review.turn_page(buffer, 1)
 		assert.matches("Page 2", contents(), 1, true)
@@ -257,7 +257,7 @@ describe("lazy JJ review", function()
 		finish(5, files({ "b.lua" }))
 		assert.matches("Updated", contents(), 1, true)
 		assert.is_nil(contents():find("M a.lua", 1, true))
-		assert.matches("not loaded", contents(), 1, true)
+		assert.matches("changed files", contents(), 1, true)
 		assert.are.equal(5, #requests)
 	end)
 
@@ -335,48 +335,113 @@ describe("lazy JJ review", function()
 		assert.are.equal(unrelated, vim.fn.getqflist({ id = unrelated }).id)
 	end)
 
-	it("treats paging as recent use when choosing which expanded file to collapse", function()
-		-- Multi-page patches at the full page size exceed the expanded-row budget on their own.
-		local max_lines = page.max_lines
-		page.max_lines = 100
+	it("focuses one file at a time and restores its position and overview entry", function()
+		finish(1, files({ "a.lua", "b.lua" }))
+		review.toggle(buffer)
+		finish(2, patch(20))
+		assert.is_nil(contents():find("b.lua", 1, true))
+		vim.api.nvim_win_set_cursor(0, { row("line 18"), 3 })
+		vim.fn.maparg("]f", "n", false, true).callback()
+		finish(3, patch(2))
+		assert.is_nil(contents():find("M a.lua", 1, true))
+		vim.fn.maparg("[f", "n", false, true).callback()
+		assert.are.same({ row("line 18"), 3 }, vim.api.nvim_win_get_cursor(0))
+		vim.fn.maparg("-", "n", false, true).callback()
+		assert.matches("M a.lua", vim.api.nvim_get_current_line(), 1, true)
+		assert.are.equal(3, #requests)
+	end)
+
+	it("crosses file and page boundaries at the nearest directional hunk", function()
+		local max, read = page.max_lines, page.read
+		local reads = 0
+		page.read = function(...)
+			reads = reads + 1
+			return read(...)
+		end
+		page.max_lines = 4
 		local ok, err = pcall(function()
-			local paths = {}
-			for index = 1, 9 do
-				paths[index] = "file" .. index .. ".lua"
+			local function key(lhs)
+				vim.fn.maparg(lhs, "n", false, true).callback()
 			end
-			finish(1, files(paths))
-			for index = 1, 8 do
-				select_file(paths[index])
-				review.toggle(buffer)
-				finish(#requests, patch(page.max_lines + 50))
-			end
-			select_file(paths[1])
-			review.turn_page(buffer, 1)
-			select_file(paths[9])
+			finish(1, files({ "a.lua", "b.lua" }))
 			review.toggle(buffer)
-			finish(#requests, patch(2))
-			assert.matches("[-] M file1.lua", contents(), 1, true)
-			assert.matches("[+] M file2.lua", contents(), 1, true)
+			local hunks = "@@ -0,0 +1 @@\n+a\n@@ -0,0 +4 @@\n+b\n@@ -0,0 +7 @@\n+c\n"
+			finish(2, hunks)
+			key("]c")
+			key("]c")
+			assert.matches("+7 @@", vim.api.nvim_get_current_line(), 1, true)
+			key("[c")
+			assert.matches("+4 @@", vim.api.nvim_get_current_line(), 1, true)
+			key("]f")
+			finish(3, hunks)
+			reads = 0
+			key("[c")
+			assert.are.equal(1, reads)
+			assert.matches("+7 @@", vim.api.nvim_get_current_line(), 1, true)
+			key("]c")
+			assert.matches("+1 @@", vim.api.nvim_get_current_line(), 1, true)
 		end)
-		page.max_lines = max_lines
+		page.max_lines, page.read = max, read
 		assert(ok, err)
 	end)
 
-	it("collapses older expanded files when loaded rows exceed the redraw budget", function()
-		finish(1, files({ "a.lua", "b.lua", "c.lua" }))
-		for index, path in ipairs({ "a.lua", "b.lua", "c.lua" }) do
-			select_file(path)
-			review.toggle(buffer)
-			finish(index + 1, patch(4000))
+	it("restores the combined overview from either a file or the description", function()
+		local history = require("lib.jj_history")
+		local list, select = history.list, vim.ui.select
+		history.list = function()
+			return { revision }
 		end
-		assert.matches("[+] M a.lua", contents(), 1, true)
-		assert.matches("[-] M b.lua", contents(), 1, true)
-		assert.matches("[-] M c.lua", contents(), 1, true)
-		select_file("a.lua")
-		review.toggle(buffer)
-		assert.are.equal(4, #requests)
-		assert.matches("[-] M a.lua", contents(), 1, true)
-		assert.matches("[+] M b.lua", contents(), 1, true)
+		vim.ui.select = function(items, _, cb)
+			cb(items[2])
+		end
+		local ok, err = pcall(function()
+			buffer = review.open_comparison(directory, {
+				revision = vim.tbl_extend("force", revision, { description = "Subject\nBody" }),
+				from = string.rep("b", 40),
+				title = "Stack",
+				source = { kind = "bookmark", name = "example" },
+			})
+			finish(2, files({ "a.lua", "b.lua" }))
+			vim.api.nvim_win_set_cursor(0, { row("[+] Subject"), 0 })
+			review.toggle(buffer)
+			for _, label in ipairs({ "M a.lua", "Body" }) do
+				vim.api.nvim_win_set_cursor(0, { row(label), 0 })
+				vim.fn.maparg("gr", "n", false, true).callback()
+				finish(#requests, files({ "b.lua" }))
+				vim.fn.maparg("gR", "n", false, true).callback()
+				finish(#requests, files({ "a.lua", "b.lua" }))
+				assert.matches("Body", contents(), 1, true)
+				assert.matches(label, vim.api.nvim_get_current_line(), 1, true)
+			end
+		end)
+		history.list, vim.ui.select = list, select
+		assert(ok, err)
+	end)
+
+	it("yields while finding an unknown last page and cancels on file switch", function()
+		local max = page.max_lines
+		page.max_lines = 2
+		local ok, err = pcall(function()
+			local function key(lhs)
+				vim.fn.maparg(lhs, "n", false, true).callback()
+			end
+			finish(1, files({ "a.lua", "b.lua" }))
+			select_file("b.lua")
+			key("<CR>")
+			finish(2, "@@ -0,0 +1 @@\n+a\n")
+			key("[c")
+			finish(3, "@@ -0,0 +1 @@\n+a\n@@ -0,0 +4 @@\n+b\n@@ -0,0 +7 @@\n+c\n")
+			assert.matches("loading", contents(), 1, true)
+			key("]f")
+			vim.wait(10)
+			assert.matches("M b.lua", contents(), 1, true)
+			key("[c")
+			assert.is_true(vim.wait(500, function()
+				return vim.api.nvim_get_current_line():find("+7 @@", 1, true) ~= nil
+			end))
+		end)
+		page.max_lines = max
+		assert(ok, err)
 	end)
 
 	it("bounds expanded pages and evicts the least recently used disk cache", function()
@@ -386,14 +451,17 @@ describe("lazy JJ review", function()
 		end
 		finish(1, files(paths))
 		for _, path in ipairs(paths) do
+			if path ~= paths[1] then
+				review.toggle(buffer)
+			end
 			select_file(path)
 			review.toggle(buffer)
 			finish(#requests, patch(2))
 		end
 		local _, expanded = contents():gsub("%[%-%]", "")
-		assert.are.equal(8, expanded)
+		assert.are.equal(1, expanded)
 		assert.is_nil(vim.uv.fs_stat(requests[2].job.path))
-		select_file(paths[17])
+		assert.matches("M file17.lua", contents(), 1, true)
 		review.cancel(buffer)
 		assert.matches("Requests cancelled", contents(), 1, true)
 	end)

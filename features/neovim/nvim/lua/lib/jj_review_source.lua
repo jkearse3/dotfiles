@@ -3,7 +3,7 @@ local process = require("lib.jj_review_process")
 local diff = require("lib.jj_diff")
 
 ---@class lib.jj_review.Source
----@field kind "revision"|"fixed"|"bookmark"|"line"|"bookmarks"|"file-history"
+---@field kind "working"|"revision"|"fixed"|"bookmark"|"line"|"bookmarks"|"file-history"
 ---@field name? string Full change ID, exact commit ID, or local bookmark name.
 ---@field path? string Root-relative path for line attribution or file history.
 ---@field line? integer One-based recorded working-file line.
@@ -192,6 +192,17 @@ local function resolve(repo, source, run)
 			focus = location,
 		}
 	end
+	if source.kind == "working" then
+		local target, err = revision(run, "@")
+		if not target then
+			return nil, err
+		end
+		return {
+			revision = target,
+			title = "Recorded @ against parents",
+			source = { kind = "revision", name = target.change_id },
+		}
+	end
 	local revset = source.name
 	if source.kind == "revision" then
 		if not revset or not revset:match("^[a-z]+$") then
@@ -339,6 +350,16 @@ end
 ---@param callback fun(result: lib.jj_file_history.Result)
 function M.inspect_file_history(repo, path, callback)
 	inspect(repo, { kind = "file-history", path = path }, callback)
+end
+
+--- Open recorded @. Subsequent refreshes follow this change even if @ moves.
+function M.open_working()
+	local repo = root()
+	if repo then
+		inspect(repo, { kind = "working" }, function(comparison)
+			require("lib.jj_review").open_comparison(repo, comparison)
+		end)
+	end
 end
 
 --- Selects a local bookmark, then opens its first-parent bookmark or trunk range in the shared

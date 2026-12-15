@@ -115,9 +115,15 @@ require("lib.config").run({
 
 -- JJ inspection: every complete comparison uses the same retained, lazy overview.
 local jj_history = require("lib.jj_history")
+local jj_sources = require("lib.jj_review_source")
+vim.keymap.set(
+	"n",
+	"<leader>jd",
+	jj_sources.open_working,
+	{ desc = "JJ: Review recorded working change" }
+)
 vim.keymap.set("n", "<leader>jl", jj_history.pick_stack, { desc = "JJ: Change stack" })
 vim.keymap.set("n", "<leader>jf", jj_history.pick_file, { desc = "JJ: File history" })
-local jj_sources = require("lib.jj_review_source")
 local jj_review = require("lib.jj_review")
 vim.keymap.set("n", "<leader>jb", jj_sources.pick_bookmark, { desc = "JJ: Bookmark range" })
 vim.keymap.set("n", "<leader>ja", jj_sources.open_line, { desc = "JJ: Inspect line origin" })
