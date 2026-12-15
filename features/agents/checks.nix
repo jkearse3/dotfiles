@@ -62,6 +62,7 @@ in
     assert codexProgram.enable && codexProgram.mutableSettings && codexProgram.package == null;
     assert !codexProgram.settings.features.omit_skill_descriptions;
     assert !codexProgram.settings.allow_login_shell;
+    assert codexProgram.settings.approvals_reviewer == "auto_review";
     pkgs.runCommandLocal "check-codex-mcp" { } ''
       export HOME="$TMPDIR/home"
       export CODEX_HOME="$HOME/.codex"
