@@ -47,7 +47,9 @@ in
     settings = mcpConfigs.codex // {
       features.omit_skill_descriptions = false;
       allow_login_shell = false;
+      approval_policy = "on-request";
       approvals_reviewer = "auto_review";
+      sandbox_mode = "workspace-write";
     };
 
     # Codex discovers the shared ~/.agents/skills tree directly.

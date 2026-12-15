@@ -2,12 +2,12 @@
 # The generated entrypoint supplies mode and codex. Select the policy here,
 # after nono has started, rather than trusting the outer launcher's name.
 : "${mode:?}" "${codex:?}"
-permissions=(--approve-for-me)
+permissions=()
 if [[ $mode == nono && -z ${NONO_WRAPPER_DISABLE:-} && -f ${NONO_CAP_FILE:-} && -r ${NONO_CAP_FILE:-} ]]; then
 	permissions=(--dangerously-bypass-approvals-and-sandbox)
 fi
 
-# An explicit permission choice replaces the entire preset.
+# An explicit permission choice disables the nono bypass.
 check_config() {
 	local key=${1%%=*}
 	case "${key//[[:space:]]/}" in

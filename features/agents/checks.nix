@@ -44,13 +44,14 @@ in
     launch() {
       mode="$1" ${pkgs.bash}/bin/bash ${./codex/launch.sh} "''${@:2}"
     }
-    [[ "$(launch nono)" == *--approve-for-me* ]]
+    [[ "$(launch nono)" == "--no-daemon" ]]
     touch "$NONO_CAP_FILE"
-    [[ "$(launch direct)" == "--no-daemon --approve-for-me" ]]
+    [[ "$(launch direct)" == "--no-daemon" ]]
     [[ "$(launch nono resume --last)" == *--dangerously-bypass-approvals-and-sandbox* ]]
-    [[ "$(NONO_WRAPPER_DISABLE=1 launch nono)" == *--approve-for-me* ]]
+    [[ "$(NONO_WRAPPER_DISABLE=1 launch nono)" == "--no-daemon" ]]
+    [[ "$(launch nono --approve-for-me)" == "--no-daemon --approve-for-me" ]]
     [[ "$(launch nono -s read-only)" != *--dangerously-bypass* ]]
-    [[ "$(launch direct -a never)" != *--approve-for-me* ]]
+    [[ "$(launch direct -a never)" == "--no-daemon -a never" ]]
     [[ "$(launch nono -c sandbox_mode=read-only)" != *--dangerously-bypass* ]]
     [[ "$(launch nono --config='approval_policy = "on-request"')" != *--dangerously-bypass* ]]
     [[ "$(launch nono --remote unix://)" == "--remote unix://" ]]
@@ -62,7 +63,9 @@ in
     assert codexProgram.enable && codexProgram.mutableSettings && codexProgram.package == null;
     assert !codexProgram.settings.features.omit_skill_descriptions;
     assert !codexProgram.settings.allow_login_shell;
+    assert codexProgram.settings.approval_policy == "on-request";
     assert codexProgram.settings.approvals_reviewer == "auto_review";
+    assert codexProgram.settings.sandbox_mode == "workspace-write";
     pkgs.runCommandLocal "check-codex-mcp" { } ''
       export HOME="$TMPDIR/home"
       export CODEX_HOME="$HOME/.codex"
