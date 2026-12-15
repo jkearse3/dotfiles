@@ -2,7 +2,7 @@
 ---@class lib.jj_diff_render
 local M = {}
 
----@alias lib.jj_diff_render.LineKind "file"|"metadata"|"hunk"|"context"|"add"|"delete"|"separator"
+---@alias lib.jj_diff_render.LineKind "file"|"revision"|"metadata"|"hunk"|"context"|"add"|"delete"|"separator"
 
 ---@class lib.jj_diff_render.SourceLine
 ---@field kind "context"|"add"|"delete"
@@ -368,6 +368,8 @@ local function apply_line_highlights(buffer, rendered)
 	for row, line in pairs(rendered.rows) do
 		if line.kind == "file" then
 			add_highlight(buffer, row, 0, #line.text, "JjDiffFileHeader", 30, true)
+		elseif line.kind == "revision" then
+			add_highlight(buffer, row, 6, 14, "Identifier", 30, false)
 		elseif line.kind == "hunk" then
 			add_highlight(buffer, row, 0, #line.text, "JjDiffHunkHeader", 30, true)
 		elseif line.kind == "metadata" then

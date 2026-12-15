@@ -119,8 +119,15 @@ stale buffers are refused.
   compared file versions or modes changed.
 - **Enter** opens the selected file. **-** returns to its overview entry. Use
   native folds for directories and hunks. The overview starts unfolded.
-- **gr** picks a revision in a bookmark range. **gR** returns to the pinned
-  combined range and restores the reading position.
+- The combined bookmark overview lists revision subjects in ancestry order,
+  oldest first. Use **za** on Revisions to toggle the list (collapsed above 12
+  revisions) or on a subject to read the description. **Enter** opens the
+  revision against its parents. **gr** picks from the same pinned list anywhere
+  in the range. **gR** returns to the combined view at the previous position.
+  Selecting a revision from a checkpoint returns you to the full overview on
+  **gR**. **R** on the combined view reloads the list. If the range metadata
+  exceeds 2 MiB and the tip still fits, the file overview opens without the
+  revision list.
 - **`]f` / `[f`**, **`f`:** move between files in the current view.
 - **`]c` / `[c`:** navigate hunks, continuing onto the next page or file.
 - **`]p` / `[p`:** next/previous bounded patch page for the current file.

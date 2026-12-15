@@ -254,7 +254,7 @@ describe("lazy JJ review", function()
 		local ok, err = pcall(vim.fn.maparg("g?", "n", false, true).callback)
 		vim.lsp.util.open_floating_preview = open_floating_preview
 		assert(ok, err)
-		assert.matches("<CR>   Open file, return or toggle description", shown, 1, true)
+		assert.matches("<CR>   Open file or revision, return or toggle description", shown, 1, true)
 		assert.matches("]f     Next file", shown, 1, true)
 	end)
 
@@ -491,24 +491,45 @@ describe("lazy JJ review", function()
 	end)
 
 	it("restores the combined overview from either a file or the description", function()
-		local history = require("lib.jj_history")
-		local list, select = history.list, vim.ui.select
-		history.list = function()
-			return { revision }
-		end
+		local select = vim.ui.select
+		local older = vim.tbl_extend("force", revision, {
+			change_id = string.rep("z", 32),
+			commit_id = string.rep("c", 40),
+			description = "Earlier\nBody",
+		})
 		vim.ui.select = function(items, _, cb)
+			assert.are.equal(3, #items)
+			assert.are.equal(older.commit_id, items[2].revision.commit_id)
 			cb(items[2])
 		end
 		local ok, err = pcall(function()
 			buffer = review.open_comparison(directory, {
-				revision = vim.tbl_extend("force", revision, { description = "Subject\nBody" }),
+				revision = revision,
+				revisions = { revision, older },
 				from = string.rep("b", 40),
 				title = "Stack",
 				source = { kind = "bookmark", name = "example" },
 			})
 			finish(2, files({ "a.lua", "b.lua" }))
-			vim.api.nvim_win_set_cursor(0, { row("[+] Subject"), 0 })
-			review.toggle(buffer)
+			assert.are.equal(1, vim.fn.maparg("gr", "n", false, true).nowait)
+			assert.is_true(row("Earlier") < row("Review revision"))
+			assert.is_nil(contents():find("Body", 1, true))
+			vim.api.nvim_win_set_cursor(0, { row("Revisions (2)"), 0 })
+			local function key(lhs)
+				vim.fn.maparg(lhs, "n", false, true).callback()
+			end
+			key("za")
+			assert.is_nil(contents():find("Earlier", 1, true))
+			key("za")
+			vim.api.nvim_win_set_cursor(0, { row("Earlier"), 0 })
+			key("za")
+			assert.matches("Body", contents(), 1, true)
+			key("<CR>")
+			assert.are.equal(older.commit_id, requests[#requests].args[3])
+			finish(#requests, files({ "b.lua" }))
+			key("gR")
+			finish(#requests, files({ "a.lua", "b.lua" }))
+			assert.matches("Earlier", vim.api.nvim_get_current_line(), 1, true)
 			for _, label in ipairs({ "M a.lua", "Body" }) do
 				vim.api.nvim_win_set_cursor(0, { row(label), 0 })
 				vim.fn.maparg("gr", "n", false, true).callback()
@@ -518,8 +539,19 @@ describe("lazy JJ review", function()
 				assert.matches("Body", contents(), 1, true)
 				assert.matches(label, vim.api.nvim_get_current_line(), 1, true)
 			end
+			key("gS")
+			key("gu")
+			finish(#requests, files({ "checkpoint.lua" }))
+			assert.matches("Since checkpoint", contents(), 1, true)
+			key("gr")
+			assert.are.equal(older.commit_id, requests[#requests].args[3])
+			finish(#requests, files({ "b.lua" }))
+			key("gR")
+			assert.are.equal(string.rep("b", 40), requests[#requests].args[3])
+			finish(#requests, files({ "a.lua", "b.lua" }))
+			assert.matches("Revisions (2)", contents(), 1, true)
 		end)
-		history.list, vim.ui.select = list, select
+		vim.ui.select = select
 		assert(ok, err)
 	end)
 

@@ -14,6 +14,9 @@ local diff = require("lib.jj_diff")
 
 ---@class lib.jj_review.Comparison
 ---@field revision lib.jj_history.Revision Immutable target snapshot.
+---@field revisions? lib.jj_history.Revision[] Pinned bookmark range, newest first.
+---@field range_title? string Compact bookmark range without the base policy.
+---@field range_error? string Why the revision list is unavailable.
 ---@field from? string Immutable base snapshot; absent means target's parents.
 ---@field title string Human-readable comparison, including the base policy.
 ---@field source lib.jj_review.Source Identity resolved on explicit refresh.
@@ -123,13 +126,21 @@ local function resolve(repo, source, run)
 		if not range then
 			return nil, err
 		end
-		local target
-		target, err = revision(run, range.target)
-		if not target then
-			return nil, err
+		local revisions, range_error =
+			require("lib.jj_history").range_revisions(run, range.from, range.target)
+		local target = revisions and revisions[1]
+		-- Keep the combined view usable for empty ranges or oversized logs.
+		if not target or target.commit_id ~= range.target then
+			target, err = revision(run, range.target)
+			if not target then
+				return nil, err
+			end
 		end
 		return {
 			revision = target,
+			revisions = revisions,
+			range_error = range_error,
+			range_title = range.title,
 			from = range.from,
 			title = range.title .. " (nearest first-parent bookmark or trunk fork point)",
 			source = source,
@@ -403,12 +414,11 @@ function M.pick_bookmark()
 						require("lib.jj_review").open_comparison(repo, comparison)
 					end),
 					["ctrl-l"] = selected_range(function(comparison)
+						if comparison.range_error then
+							return vim.notify(comparison.range_error, vim.log.levels.WARN)
+						end
 						require("lib.jj_history").pick(repo, nil, nil, nil, {
-							revset = string.format(
-								"commit_id(%s)..commit_id(%s)",
-								comparison.from,
-								comparison.revision.commit_id
-							),
+							revisions = comparison.revisions,
 							name = comparison.source.name,
 							title = comparison.title,
 						})

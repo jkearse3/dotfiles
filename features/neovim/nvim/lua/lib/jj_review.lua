@@ -314,6 +314,66 @@ local function comparison_title(session)
 	return text(session.comparison.title)
 end
 
+local function revision_label(revision)
+	local subject = text(revision.description:match("[^\n]*"))
+	return jj_id.short(revision.change_id)
+		.. "  "
+		.. (subject ~= "" and subject or "(no description set)")
+end
+
+-- Keep disclosure state with the combined view so gR can restore the exact row.
+local function append_revisions(session, append)
+	local comparison = session.comparison
+	if session.since then
+		return
+	end
+	if comparison.range_error then
+		append({
+			kind = "metadata",
+			text = "Revisions unavailable · " .. text(comparison.range_error),
+		})
+		return
+	end
+	local revisions = comparison.revisions or {}
+	if session.collapsed == nil then
+		session.collapsed = #revisions > 12
+	end
+	append({
+		kind = "metadata",
+		section = true,
+		text = (session.collapsed and "[+] " or "[-] ")
+			.. "Revisions ("
+			.. #revisions
+			.. ") · oldest first",
+	})
+	if session.collapsed then
+		return
+	end
+	for i = #revisions, 1, -1 do
+		local revision = revisions[i]
+		local body = vim.trim(revision.description:match("\n(.*)") or "")
+		local expanded = session.expanded[revision.commit_id]
+		local marker = body == "" and "    " or (expanded and "[-] " or "[+] ")
+		local header = append({
+			kind = "revision",
+			revision = revision,
+			has_body = body ~= "",
+			text = "  " .. marker .. revision_label(revision),
+		})
+		if expanded and body ~= "" then
+			for _, line in ipairs(vim.split(body, "\n", { plain = true })) do
+				append({
+					kind = "metadata",
+					revision = revision,
+					header = header,
+					has_body = true,
+					text = "      " .. text(line),
+				})
+			end
+		end
+	end
+end
+
 local function redraw(session)
 	if not session.active or not vim.api.nvim_buf_is_valid(session.buffer) then
 		return
@@ -337,20 +397,31 @@ local function redraw(session)
 	end
 	local notice_row = 1
 	if not session.focused then
-		append({
-			kind = "metadata",
-			text = "JJ "
-				.. jj_id.short(session.revision.change_id)
-				.. " / "
-				.. jj_id.short(session.revision.commit_id)
-				.. " vs "
-				.. (session.since and jj_id.short(session.since) or session.comparison.from and jj_id.short(
+		if session.comparison.from and not session.since then
+			append({
+				kind = "metadata",
+				text = "Combined · " .. text(
+					session.comparison.range_title or session.comparison.title
+				) .. " · " .. jj_id.short(session.revision.commit_id) .. " vs " .. jj_id.short(
 					session.comparison.from
-				) or "parents")
-				.. " · "
-				.. comparison_title(session)
-				.. (session.comparison.source.kind == "fixed" and " · pinned" or " · latest"),
-		})
+				),
+			})
+		else
+			append({
+				kind = "metadata",
+				text = "JJ "
+					.. jj_id.short(session.revision.change_id)
+					.. " / "
+					.. jj_id.short(session.revision.commit_id)
+					.. " vs "
+					.. (session.since and jj_id.short(session.since) or session.comparison.from and jj_id.short(
+						session.comparison.from
+					) or "parents")
+					.. " · "
+					.. comparison_title(session)
+					.. (session.comparison.source.kind == "fixed" and " · pinned" or " · latest"),
+			})
+		end
 		if session.comparison.focus and session.comparison.focus.line then
 			append({
 				kind = "metadata",
@@ -361,24 +432,28 @@ local function redraw(session)
 					.. " — expand/page to inspect; header selected",
 			})
 		end
-		local description =
-			vim.split(vim.trim(session.revision.description), "\n", { plain = true })
-		local has_body = #description > 1
-		append({
-			kind = "metadata",
-			description_toggle = has_body,
-			text = (has_body and (session.description_expanded and "[-] " or "[+] ") or "")
-				.. (description[1] ~= "" and text(description[1]) or "(no description set)"),
-		})
-		if has_body and session.description_expanded then
-			for index = 2, #description do
-				append({ kind = "metadata", text = text(description[index]) })
+		if session.comparison.from then
+			append_revisions(session, append)
+		else
+			local description =
+				vim.split(vim.trim(session.revision.description), "\n", { plain = true })
+			local has_body = #description > 1
+			append({
+				kind = "metadata",
+				description_toggle = has_body,
+				text = (has_body and (session.description_expanded and "[-] " or "[+] ") or "")
+					.. (description[1] ~= "" and text(description[1]) or "(no description set)"),
+			})
+			if has_body and session.description_expanded then
+				for index = 2, #description do
+					append({ kind = "metadata", text = text(description[index]) })
+				end
 			end
 		end
 		notice_row = append({
 			kind = "metadata",
 			text = session.notice
-				.. (session.comparison.from and " · gr: revisions" or "")
+				.. (session.comparison.from and not session.since and " · gr: revisions · za: expand" or "")
 				.. " · g?: keys",
 		})
 	elseif
@@ -859,6 +934,23 @@ open_file = function(session, index, context)
 	redraw(session)
 end
 
+local open_revision
+
+local function toggle_revision(session, row)
+	if row.section then
+		session.collapsed = not session.collapsed
+	elseif row.revision and row.has_body then
+		local id = row.revision.commit_id
+		session.expanded[id] = not session.expanded[id]
+		if row.header then
+			vim.api.nvim_win_set_cursor(0, { row.header, 0 })
+		end
+	else
+		return
+	end
+	redraw(session)
+end
+
 --- Open a single file at full width or return to its overview entry.
 function M.toggle(buffer)
 	local session = sessions[buffer]
@@ -873,6 +965,12 @@ function M.toggle(buffer)
 		return
 	end
 	local row = session.rendered.rows[vim.fn.line(".")]
+	if row and row.revision then
+		return open_revision(session, row.revision)
+	end
+	if row and row.section then
+		return toggle_revision(session, row)
+	end
 	if row and row.description_toggle then
 		session.description_expanded = not session.description_expanded
 		redraw(session)
@@ -1048,6 +1146,10 @@ function M.refresh(buffer)
 		end
 		local change_id = session.revision.change_id
 		session.comparison, session.revision = comparison, comparison.revision
+		if not session.navigation then
+			session.expanded = {}
+			session.collapsed = nil
+		end
 		session.focused = nil
 		session.copied = nil
 		session.restore = nil
@@ -1714,29 +1816,51 @@ function M.open(repo, revision, path, fixed)
 end
 
 -- Keep the combined snapshot pinned while examining its constituent revisions.
-local function pick_revision(session)
-	if session.since then
-		return vim.notify("Return to the full diff with gu to inspect revisions")
+open_revision = function(session, revision)
+	local combined = session.navigation and session.navigation.combined or session.comparison
+	local file = session.files[current_file(session)]
+	local home = session.navigation and session.navigation.home
+	-- A checkpoint has different rows and patch pages from the combined range.
+	if not session.navigation and not session.since then
+		home = {
+			path = file and file.path,
+			open = file and file.expanded,
+			view = vim.fn.winsaveview(),
+			collapsed = session.collapsed,
+			expanded = session.expanded,
+			page = file and file.page,
+			context = file and file.context,
+		}
 	end
+	M.open_comparison(session.repo, {
+		revision = revision,
+		source = { kind = "fixed", name = revision.commit_id },
+		title = "Revision · " .. revision_label(revision),
+	}, {
+		combined = combined,
+		home = home,
+		restore = file and { path = file.path, open = file.expanded },
+	})
+end
+
+local function pick_revision(session)
 	local combined = session.navigation and session.navigation.combined or session.comparison
 	if not combined.from then
 		vim.notify("Open a bookmark range with <leader>jb to browse its revisions")
 		return
 	end
-	local revisions, err = require("lib.jj_history").list(
-		session.repo,
-		nil,
-		nil,
-		("commit_id(%s)..commit_id(%s)"):format(combined.from, combined.revision.commit_id)
-	)
+	local revisions = combined.revisions
 	if not revisions then
-		return vim.notify(err, vim.log.levels.WARN)
+		return vim.notify(
+			combined.range_error or "No range revisions available",
+			vim.log.levels.WARN
+		)
 	end
 	local items = { { label = "Combined · " .. text(combined.title) } }
 	for i = #revisions, 1, -1 do
 		local rev = revisions[i]
 		table.insert(items, {
-			label = jj_id.short(rev.change_id) .. "  " .. text(rev.description:match("[^\n]*")),
+			label = revision_label(rev),
 			revision = rev,
 		})
 	end
@@ -1746,34 +1870,23 @@ local function pick_revision(session)
 			return item.label
 		end,
 	}, function(item)
-		if not item or not session.active or vim.api.nvim_get_current_buf() ~= session.buffer then
+		if
+			not item
+			or not session.active
+			or (session.navigation and session.navigation.combined or session.comparison) ~= combined
+			or vim.api.nvim_get_current_buf() ~= session.buffer
+		then
 			return
 		end
 		if not item.revision then
 			if session.navigation then
 				M.open_comparison(session.repo, combined, { restore = session.navigation.home })
+			elseif session.since then
+				toggle_checkpoint(session)
 			end
 			return
 		end
-		local file = session.files[current_file(session)]
-		local home = session.navigation and session.navigation.home
-			or {
-				path = file and file.path,
-				open = file and file.expanded,
-				view = vim.fn.winsaveview(),
-				description_expanded = session.description_expanded,
-				page = file and file.page,
-				context = file and file.context,
-			}
-		M.open_comparison(session.repo, {
-			revision = item.revision,
-			source = { kind = "fixed", name = item.revision.commit_id },
-			title = "Revision · " .. item.label,
-		}, {
-			combined = combined,
-			home = home,
-			restore = file and { path = file.path, open = file.expanded },
-		})
+		open_revision(session, item.revision)
 	end)
 end
 
@@ -1798,9 +1911,8 @@ function M.open_comparison(repo, comparison, navigation)
 		revision = vim.deepcopy(comparison.revision),
 		navigation = navigation and navigation.combined and navigation,
 		restore = navigation and navigation.restore,
-		description_expanded = navigation
-			and navigation.restore
-			and navigation.restore.description_expanded,
+		collapsed = navigation and navigation.restore and navigation.restore.collapsed,
+		expanded = navigation and navigation.restore and navigation.restore.expanded or {},
 		comparison = vim.deepcopy(comparison),
 		files = {},
 		jobs = {},
@@ -1821,14 +1933,19 @@ function M.open_comparison(repo, comparison, navigation)
 	render.prepare_window(vim.api.nvim_get_current_win(), buffer)
 	vim.api.nvim_win_set_buf(0, buffer)
 	local function map(key, action, description)
-		vim.keymap.set("n", key, action, { buffer = buffer, desc = "JJ review: " .. description })
+		vim.keymap.set(
+			"n",
+			key,
+			action,
+			{ buffer = buffer, nowait = key == "gr", desc = "JJ review: " .. description }
+		)
 	end
 	map("-", function()
 		overview(session)
 	end, "Back to overview")
 	map("<CR>", function()
 		M.toggle(buffer)
-	end, "Open file, return or toggle description")
+	end, "Open file or revision, return or toggle description")
 	map("gm", function()
 		mark_reviewed(session, false)
 	end, "Toggle file reviewed")
@@ -1904,6 +2021,14 @@ function M.open_comparison(repo, comparison, navigation)
 	map("gf", function()
 		working_line(session)
 	end, "Open working-copy line")
+	map("za", function()
+		local row = session.rendered.rows[vim.fn.line(".")]
+		if row and (row.section or row.revision) then
+			toggle_revision(session, row)
+		else
+			vim.cmd("normal! za")
+		end
+	end, "Toggle revision details or fold")
 	map("gr", function()
 		pick_revision(session)
 	end, "Choose a revision in this bookmark")

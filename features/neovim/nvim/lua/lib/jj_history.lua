@@ -11,7 +11,7 @@ local jj_id = require("lib.jj_id")
 ---@field has_predecessors? boolean Present on evolution entries; false identifies an initial draft.
 
 ---@class lib.jj_history.Range
----@field revset string Exact revset whose revisions the picker lists instead of the default log.
+---@field revisions lib.jj_history.Revision[] Pinned range in JJ log order.
 ---@field name string Bookmark name shown in the prompt.
 ---@field title string Human-readable comparison the range was resolved from.
 
@@ -51,39 +51,7 @@ end
 local revision_template =
 	'"[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name())) ++ "]\\n"'
 
---- Lists JJ's configured default log selection, capped at 200 revisions in topology order.
----@param repo string
----@return lib.jj_history.Revision[]? revisions
----@return string? error
----@param evolution? string Commit/revset whose evolutionary predecessors to list instead.
----@param path? string Exact root-relative path; limits history to workspace ancestry, without rename following.
----@param revset? string Revisions to list instead of JJ's configured default log selection.
-function M.list(repo, evolution, path, revset)
-	local args = { "log", "--no-graph", "--limit", "200", "--template", revision_template }
-	if revset then
-		vim.list_extend(args, { "-r", revset })
-	end
-	if evolution then
-		local template = '"[" ++ json(commit) ++ "," ++ json(commit.local_bookmarks().map(|b| b.name()))'
-			.. ' ++ "," ++ json(predecessors.len() > 0) ++ "]\\n"'
-		args = {
-			"evolog",
-			"--no-graph",
-			"--limit",
-			"200",
-			"--revisions",
-			evolution,
-			"--template",
-			template,
-		}
-	end
-	if path then
-		vim.list_extend(args, { "-r", "::@", "--", literal_fileset(path) })
-	end
-	local output, err = M.run(args, repo)
-	if not output then
-		return nil, err
-	end
+local function decode_revisions(output, evolution)
 	local revisions = {}
 	for line in output:gmatch("[^\r\n]+") do
 		local ok, row = pcall(vim.json.decode, line)
@@ -112,6 +80,48 @@ function M.list(repo, evolution, path, revset)
 		revisions[#revisions + 1] = row[1]
 	end
 	return revisions
+end
+
+--- Fetch the complete range under the source resolver's pinned operation and byte limit.
+function M.range_revisions(run, base, target)
+	local revset = ("commit_id(%s)..commit_id(%s)"):format(base, target)
+	local output, err = run({ "log", "--no-graph", "-r", revset, "--template", revision_template })
+	if not output then
+		return nil, err
+	end
+	return decode_revisions(output)
+end
+
+--- Lists JJ's configured default log selection, capped at 200 revisions in topology order.
+---@param repo string
+---@return lib.jj_history.Revision[]? revisions
+---@return string? error
+---@param evolution? string Commit/revset whose evolutionary predecessors to list instead.
+---@param path? string Exact root-relative path; limits history to workspace ancestry, without rename following.
+function M.list(repo, evolution, path)
+	local args = { "log", "--no-graph", "--limit", "200", "--template", revision_template }
+	if evolution then
+		local template = '"[" ++ json(commit) ++ "," ++ json(commit.local_bookmarks().map(|b| b.name()))'
+			.. ' ++ "," ++ json(predecessors.len() > 0) ++ "]\\n"'
+		args = {
+			"evolog",
+			"--no-graph",
+			"--limit",
+			"200",
+			"--revisions",
+			evolution,
+			"--template",
+			template,
+		}
+	end
+	if path then
+		vim.list_extend(args, { "-r", "::@", "--", literal_fileset(path) })
+	end
+	local output, err = M.run(args, repo)
+	if not output then
+		return nil, err
+	end
+	return decode_revisions(output, evolution)
 end
 
 -- Ask evolog for the actual predecessors, not the adjacent row in the flattened picker.
@@ -214,10 +224,12 @@ function M.pick(repo, evolution, path, file_history, range)
 		return
 	end
 	local revisions, err
-	if file_history then
+	if range then
+		revisions = range.revisions
+	elseif file_history then
 		revisions = file_history.revisions
 	else
-		revisions, err = M.list(repo, evolution, path, range and range.revset)
+		revisions, err = M.list(repo, evolution, path)
 	end
 	if not revisions then
 		notify(err)
