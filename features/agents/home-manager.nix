@@ -40,6 +40,8 @@ in
   };
 
   config = {
+    agents.extraSkills.worktrees = "${pkgs.repo.worktrees}/share/skills/worktrees";
+
     assertions = [
       {
         assertion = builtins.match "0|[0-9]+[smhd]" config.agents.scratchSweep.exitIdleFor != null;

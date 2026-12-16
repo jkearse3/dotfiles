@@ -39,6 +39,7 @@ pkgs.python3Packages.buildPythonApplication {
     argparse-completions --out completions
     installShellCompletion --cmd worktrees \
       --fish completions/worktrees.fish --zsh completions/_worktrees
+    install -Dm444 ${./skills/worktrees/SKILL.md} "$out/share/skills/worktrees/SKILL.md"
   '';
 
   # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.

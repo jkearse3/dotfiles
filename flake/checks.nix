@@ -210,6 +210,13 @@ in
         # Exercise the packages and files Home Manager installs for this
         # blueprint on its target system.
         // lib.optionalAttrs (system == defaultBlueprint.system) {
+          worktrees-skill = pkgs.runCommandLocal "check-worktrees-skill" { } ''
+            skill=${defaultHomeConfig.home.file.".agents/skills".source}/worktrees/SKILL.md
+            test "$skill" -ef ${pkgs.repo.worktrees}/share/skills/worktrees/SKILL.md
+            ${lib.getExe pkgs.yq-go} --front-matter=extract -e \
+              '.name == "worktrees" and (.description | length > 0)' "$skill" >/dev/null
+            touch "$out"
+          '';
           codex-sandbox = pkgs.callPackage ./codex-sandbox-check.nix {
             inherit (defaultHomeConfig) home;
           };
