@@ -175,10 +175,12 @@ class LandTests(RepositoryFixture):
         """A failed cleanup moves the bookmark back to its original commit."""
         self.add_stack_commit("one")
         original_target = cli._resolve("main", cwd=self.repository)
+        tip = cli._resolve("one", cwd=self.repository)
         run_command = cli._run
 
         def fail_cleanup(command: Sequence[str], *, cwd: Path | None = None) -> bytes:
             if command[:3] == ["jj", "bookmark", "delete"]:
+                self.assertEqual(cli._resolve("main", cwd=self.repository), tip)
                 raise cli.LandError("injected cleanup failure")
             return run_command(command, cwd=cwd)
 
@@ -418,27 +420,6 @@ class LandTests(RepositoryFixture):
 @mock.patch.object(cli, "_has_revisions", side_effect=[True, False, False])
 @mock.patch.object(cli, "_lines", return_value=['"topic"'])
 class AtomicLandTests(unittest.TestCase):
-    def test_cleanup_failure_restores_bookmark(
-        self,
-        _lines: mock.Mock,
-        _has_revisions: mock.Mock,
-        _resolve: mock.Mock,
-        _resolve_bookmark: mock.Mock,
-    ) -> None:
-        with (
-            mock.patch.object(cli, "_run", side_effect=cli.LandError("cleanup failed")),
-            mock.patch.object(cli, "_move_bookmark") as move,
-            self.assertRaisesRegex(cli.LandError, "restored its original target"),
-        ):
-            _ = cli.land("topic", "main")
-        self.assertEqual(
-            [
-                mock.call("main", "tip", cwd=None),
-                mock.call("main", "base", allow_backwards=True, cwd=None),
-            ],
-            move.call_args_list,
-        )
-
     def test_cleanup_and_rollback_failure_reports_both_errors(
         self,
         _lines: mock.Mock,

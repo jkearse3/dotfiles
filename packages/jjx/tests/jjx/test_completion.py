@@ -65,11 +65,16 @@ class CompletionTests(unittest.TestCase):
         """Return what SHELL offers for COMMANDLINE, without descriptions."""
         return set(self.described(shell, commandline))
 
-    def test_root_completes_groups_described_as_help_lists_them(self) -> None:
+    def test_command_completions_match_cli_descriptions(self) -> None:
+        parents = {command.path[:-1] for command in COMMANDS}
         for shell in SHELLS:
             with self.subTest(shell=shell):
+                completions = {
+                    parent: self.described(shell, " ".join(("jjx", *parent)) + " ")
+                    for parent in sorted(parents)
+                }
                 self.assertEqual(
-                    self.described(shell, "jjx "),
+                    completions[()],
                     {
                         "bookmark": "Commands for bookmarks",
                         "change": "Commands for changes",
@@ -80,23 +85,8 @@ class CompletionTests(unittest.TestCase):
                         "worktree": "Commands for worktrees",
                     },
                 )
-
-    def test_every_command_has_its_cli_description(self) -> None:
-        for shell in SHELLS:
-            for command in COMMANDS:
-                parent = " ".join(command.path[:-1])
-                commandline = f"jjx {parent} " if parent != "" else "jjx "
-                with self.subTest(shell=shell, command=command.prog):
-                    self.assertEqual(
-                        self.described(shell, commandline)[command.path[-1]],
-                        command.description,
-                    )
-
-    def test_bookmark_completes_its_leaf_commands(self) -> None:
-        for shell in SHELLS:
-            with self.subTest(shell=shell):
                 self.assertEqual(
-                    self.candidates(shell, "jjx bookmark "),
+                    set(completions[("bookmark",)]),
                     {
                         "backup",
                         "current",
@@ -110,6 +100,13 @@ class CompletionTests(unittest.TestCase):
                         "stacked",
                     },
                 )
+
+                for command in COMMANDS:
+                    with self.subTest(command=command.prog):
+                        self.assertEqual(
+                            completions[command.path[:-1]][command.path[-1]],
+                            command.description,
+                        )
 
     def test_every_leaf_offers_its_described_options(self) -> None:
         expected_options = {

@@ -408,16 +408,17 @@ class DefaultDestinationTests(unittest.TestCase):
                     result.stdout, os.fsencode(self.home / ".worktrees" / "app") + b"\n"
                 )
 
-    def test_path_outside_home_uses_absolute_path(self) -> None:
+    def test_path_and_add_use_absolute_path_outside_home(self) -> None:
         primary = self.repository(self.root / "srv" / "app")
-
-        result = self.workspace_path("feature", cwd=primary)
-
         relative = primary.relative_to(primary.anchor)
-        self.assertEqual(
-            result.stdout,
-            os.fsencode(self.home / ".worktrees" / "_" / relative / "feature") + b"\n",
-        )
+        expected = self.home / ".worktrees" / "_" / relative / "feature"
+
+        path = self.workspace_path("feature", cwd=primary)
+        self.assertEqual(path.returncode, 0, path.stderr)
+        self.assertEqual(path.stdout, os.fsencode(expected) + b"\n")
+
+        added = self.workspace_add("--name", "feature", cwd=primary)
+        self.assert_created(added, expected)
 
     def test_path_rejects_a_name_that_is_not_one_folder(self) -> None:
         primary = self.repository(self.home / "app")
@@ -434,14 +435,6 @@ class DefaultDestinationTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, b"")
-
-    def test_repository_outside_home_uses_absolute_path(self) -> None:
-        primary = self.repository(self.root / "srv" / "app")
-        result = self.workspace_add("--name", "feature", cwd=primary)
-        relative = primary.relative_to(primary.anchor)
-        self.assert_created(
-            result, self.home / ".worktrees" / "_" / relative / "feature"
-        )
 
     def test_given_destination_is_used_as_is(self) -> None:
         primary = self.repository(self.home / "app")
