@@ -3,8 +3,9 @@
 A worktree is any jj workspace of a repository other than its main checkout,
 wherever its folder is. Its label is ``REPO/NAME``: REPO is the name its
 repository is registered under (see ``worktrees.registry``), and NAME is the
-jj workspace name. Both follow the NAME rule: one path component that does
-not start with ``-``.
+jj workspace name. Registered repository names and names this tool creates
+are single path components. Existing jj workspace names can include slashes,
+so only the first slash separates REPO from NAME.
 
 Folders keep jjx's path-based layout: ``new`` creates a worktree with ``jjx
 workspace add --name NAME``, which puts it at ``~/.worktrees/<path>/NAME``,
@@ -53,12 +54,12 @@ class Worktree:
     @property
     def name(self) -> str:
         """NAME, the jj workspace name."""
-        return self.label.rsplit("/", 1)[1]
+        return self.label.split("/", 1)[1]
 
     @property
     def repository_name(self) -> str:
         """REPO, the name the worktree's repository is registered under."""
-        return self.label.rsplit("/", 1)[0]
+        return self.label.split("/", 1)[0]
 
 
 def worktrees_root() -> Path:

@@ -10,14 +10,21 @@ from worktrees.processes import Process
 from worktrees.worktree import TRUNK, Revision, Worktree, WorktreeError
 
 
-def refusal(command: str, worktree: Worktree, blockers: Sequence[str]) -> WorktreeError:
+def refusal(
+    command: str,
+    worktree: Worktree,
+    blockers: Sequence[str],
+    *,
+    retry_options: Sequence[str] = (),
+) -> WorktreeError:
     """The error for COMMAND refusing WORKTREE for BLOCKERS.
 
     Each blocker is a reason with how to clear it.
     """
+    retry = shlex.join(["worktrees", command, worktree.label, *retry_options])
     reasons = "\n".join(f"- {blocker}" for blocker in blockers)
     return WorktreeError(
-        f"refusing to {command} {worktree.label}:\n{reasons}\nthen run again: worktrees {command} {worktree.label}"
+        f"refusing to {command} {worktree.label}:\n{reasons}\nthen run again: {retry}"
     )
 
 

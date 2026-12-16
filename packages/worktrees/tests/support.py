@@ -53,6 +53,12 @@ match arguments:
         state["sessions"].append({"session_id": session_id, "label": label})
         reply({"session_id": session_id, "initial_windows": []})
     case ["kill", session_id]:
+        if detached := os.environ.get("REX_STUB_REQUIRE_DETACHED"):
+            if os.getsid(0) == int(detached) or os.getcwd() != "/":
+                sys.exit("cleanup is still in the original session or directory")
+        if edited := os.environ.get("REX_STUB_ON_CLOSE_EDIT"):
+            with open(edited, "w") as file:
+                file.write("late edit")
         state["sessions"] = [s for s in state["sessions"] if s["session_id"] != session_id]
     case ["session", "rename", session_id, label]:
         if os.environ.get("REX_STUB_FAIL_RENAME"):
@@ -69,7 +75,18 @@ match arguments:
     case ["api", "call", "session.view", request]:
         session_id = json.loads(request)["session_id"]
         blocks = [{"block_id": f"{session_id}/1"}, {"block_id": f"{session_id}/2"}]
-        reply({"windows": [{"label": "Window 1", "layers": [{"blocks": blocks}]}]})
+        for block in blocks:
+            block.update(creator_name="com.superlogical.terminal",
+                         owner=os.environ.get("REX_STUB_OWNER", "client:local"))
+        reply({"active_window_id": "w", "windows": [
+            {"window_id": "w", "focused_block_id": blocks[1]["block_id"],
+             "label": "Window 1", "layers": [{"blocks": blocks}]}]})
+    case ["block", "inspect", _, "--json"]:
+        reply({"block": {"owner": os.environ.get("REX_STUB_OWNER", "client:local")}})
+    case ["block", "call", "-s", _, "-b", block_id, "process", "{}"]:
+        if os.environ.get("REX_STUB_PROCESS_FAIL"):
+            sys.exit(1)
+        reply({"foreground": {"cwd": os.environ.get("REX_STUB_CWD", "/")}})
     case _:
         print(f"fake rex: unexpected {arguments}", file=sys.stderr)
         sys.exit(2)
@@ -239,11 +256,12 @@ class WorktreesTestCase(unittest.TestCase):
         ]
 
     def run_cli(
-        self, *arguments: str, cwd: Path | None = None, **env: str
+        self, *arguments: str, cwd: Path | None = None, stdin: str = "", **env: str
     ) -> subprocess.CompletedProcess[str]:
         _ = self.log.write_text("")
         return subprocess.run(
             [CLI, *arguments],
+            input=stdin,
             cwd=cwd if cwd is not None else self.repo,
             env={**self.env, **env},
             text=True,
@@ -253,9 +271,9 @@ class WorktreesTestCase(unittest.TestCase):
         )
 
     def run_ok(
-        self, *arguments: str, cwd: Path | None = None, **env: str
+        self, *arguments: str, cwd: Path | None = None, stdin: str = "", **env: str
     ) -> subprocess.CompletedProcess[str]:
-        result = self.run_cli(*arguments, cwd=cwd, **env)
+        result = self.run_cli(*arguments, cwd=cwd, stdin=stdin, **env)
         self.assertEqual(result.returncode, 0, result.stderr)
         return result
 

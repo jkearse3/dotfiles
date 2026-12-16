@@ -196,6 +196,8 @@ class CompletionTests(unittest.TestCase):
     def test_completes_each_subcommands_options(self) -> None:
         for shell in SHELLS:
             with self.subTest(shell=shell):
+                self.assertIn("--open", self.candidates(shell, "worktrees new --"))
+                self.assertIn("--close", self.candidates(shell, "worktrees remove --"))
                 self.assertIn("--base", self.candidates(shell, "worktrees new --"))
                 self.assertNotIn("--app", self.candidates(shell, "worktrees new --"))
                 for command in ("open", "close"):
@@ -333,7 +335,10 @@ class CompletionTests(unittest.TestCase):
                     self.described_candidates(shell, "worktrees rename proj/a")[
                         "proj/a1"
                     ],
-                    worktree_help,
+                    worktree_help.replace(
+                        "omit to pick with fzf",
+                        "omit for the current worktree or pick with fzf outside one",
+                    ),
                 )
                 self.assertEqual(
                     self.described_candidates(shell, "worktrees repo rename pr")[

@@ -57,3 +57,37 @@ class CloseTests(WorktreesTestCase):
 
         kills = [call[1] for call in self.rex_calls() if call[0] == "kill"]
         self.assertEqual(kills, ["session:dup", "session:new1"])
+
+    def test_return_to_main_only_from_the_session_being_closed(self) -> None:
+        self.new_worktree()
+        _ = self.run_ok(
+            "close",
+            cwd=self.worktree,
+            REX_BLOCK="session:new1/2",
+            REX_STUB_CWD=str(self.repo),
+        )
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:mine"})
+        self.assertEqual(self.sessions(), [UNRELATED_SESSION])
+        _ = self.run_ok("open", "a1")
+        _ = self.run_ok("close", "a1", REX_STUB_CWD=str(self.repo))
+        self.assertEqual(self.performed(), [])
+
+    def test_multiple_destinations_or_unknown_owner_leave_focus_to_rex(self) -> None:
+        self.new_worktree()
+        for owner, failure in (("", ""), ("client:local", "1"), ("client:local", "")):
+            with self.subTest(owner=owner, failure=failure):
+                extra = {"session_id": "session:other", "label": "other"}
+                _ = self.run_ok("open", "a1")
+                self.set_rex(
+                    sessions=[*self.sessions()[:2], extra], clients=[LOCAL_APP]
+                )
+                _ = self.run_ok(
+                    "close",
+                    "a1",
+                    REX_BLOCK="session:new1/2",
+                    REX_STUB_CWD=str(self.repo),
+                    REX_STUB_OWNER=owner,
+                    REX_STUB_PROCESS_FAIL=failure,
+                )
+                self.assertEqual(self.performed(), [])
+                self.set_rex(sessions=[UNRELATED_SESSION], clients=[LOCAL_APP])

@@ -27,10 +27,9 @@ class PickerTests(WorktreesTestCase):
         inside_a2.mkdir()
 
         # An empty pick takes fzf's first line, where its cursor starts.
-        result = self.run_ok("close", "--dry-run", cwd=inside_a2, FAKE_FZF_PICK="")
+        result = self.run_ok("open", cwd=inside_a2, FAKE_FZF_PICK="")
 
-        self.assertIn(f"Close Rex session {self.repo_name}/a2", result.stdout)
-        self.assertNotIn(self.label, result.stdout)
+        self.assertEqual(result.stdout.strip(), str(inside_a2.parent))
 
     def test_reset_close_and_remove_picker_closed_without_a_pick_does_nothing(
         self,
@@ -58,3 +57,23 @@ class PickerTests(WorktreesTestCase):
                 self.assertIn(f"usage: worktrees {command}", result.stderr)
         self.assertEqual(len(self.sessions()), 2)
         self.assertTrue(self.worktree.exists())
+
+    def test_implicit_commands_use_current_workspace_but_open_still_picks(self) -> None:
+        self.new_worktree()
+        self.new_worktree("a2")
+        inside = self.worktree / "sub"
+        inside.mkdir()
+        _ = self.run_ok("open", cwd=inside, FAKE_FZF_PICK="repo/a2")
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new2"})
+        for command in ("reset", "close", "remove"):
+            with self.subTest(command=command):
+                result = self.run_cli(
+                    command, "--dry-run", cwd=inside, FAKE_FZF_PICK="repo/a2"
+                )
+                self.assertIn(self.label, result.stdout + result.stderr)
+                self.assertNotIn("repo/a2", result.stdout + result.stderr)
+
+        _ = self.run_ok("close", "a2", cwd=inside)
+        self.assertEqual(self.sessions()[-1]["label"], self.label)
+        _ = self.run_ok("rename", "renamed", cwd=inside)
+        self.assertEqual(self.sessions()[-1]["label"], "repo/renamed")

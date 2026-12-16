@@ -22,6 +22,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol, override
 
 from worktrees.messages import PROGRAM, counted_noun
@@ -124,6 +125,10 @@ class SurfaceDriver(Protocol):
 
         If so, closing SURFACE ends it.
         """
+        ...
+
+    def return_to_checkout(self, caller: Surface, checkout: Path) -> None:
+        """Show an unambiguous existing session for CHECKOUT in the caller's app."""
         ...
 
     def close(self, surface: Surface) -> None:

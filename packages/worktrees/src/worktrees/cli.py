@@ -13,7 +13,7 @@ worktrees' sessions, ``repo remove`` unregisters one, and ``repo
 list`` lists them. While only the old plain registry exists, every command
 but ``repo migrate`` refuses; ``repo migrate`` converts it and relabels the
 sessions still under path-based labels. ``new`` creates a
-worktree under ``~/.worktrees`` without touching any app; ``open`` shows it
+worktree under ``~/.worktrees`` and opens it with --open; ``open`` shows it
 in the app it runs in, or the apps ``--app`` names, creating a surface where
 it has none; and ``list`` lists every worktree with its state and where it is
 open. ``rename`` renames a worktree's jj workspace and every surface it is
@@ -21,14 +21,17 @@ open in; the folder stays where it is. ``reset`` moves a worktree whose work
 is safe onto a new change on trunk() and ``close`` closes every surface it is
 open in; each leaves the other alone. ``remove`` deletes a worktree's folder
 once it is open nowhere, no program runs in it, and its work is safe.
-Refusals name the commands that clear them. Given no worktree, open, rename,
-reset, close, and remove pick one in fzf. Surfaces, such as Rex
-sessions, are reached through ``worktrees.surfaces``.
+Refusals name the commands that clear them. With --close, remove confirms
+and closes sessions first.
+Given no worktree, rename, reset, close, and remove use the current managed
+workspace, falling back to the picker. Open always picks when given no name.
+Surfaces, such as Rex sessions, are reached through ``worktrees.surfaces``.
 """
 
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -77,11 +80,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         registered = [] if is_migrate else registered_repositories()
         match arguments.command:
             case "new":
-                print(
-                    new_worktree(
-                        arguments.name, arguments.base, cwd, drivers, registered
-                    ).path
+                worktree = new_worktree(
+                    arguments.name, arguments.base, cwd, drivers, registered
                 )
+                print(worktree.path)
+                if arguments.open:
+                    try:
+                        open_in_apps(worktree, drivers)
+                    except (SurfaceError, WorktreeError) as error:
+                        command = [PROGRAM, "open", worktree.label]
+                        for driver in drivers:
+                            command.extend(["--app", driver.app_id])
+                        retry = shlex.join(command)
+                        raise WorktreeError(
+                            f"{error}; created {worktree.label}, retry with: {retry}"
+                        ) from error
             case "open":
                 if (
                     worktree := _given_or_picked_worktree(
@@ -131,7 +144,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                 ) is not None:
                     remove_worktree(
-                        worktree, drivers, cwd=cwd, dry_run=arguments.dry_run
+                        worktree,
+                        drivers,
+                        cwd=cwd,
+                        dry_run=arguments.dry_run,
+                        close=arguments.close,
+                        implicit=arguments.worktree is None,
                     )
             case "repo":
                 match arguments.repo_command:
@@ -163,7 +181,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{PROGRAM}: {error}; give a WORKTREE instead\n", file=sys.stderr)
         print(command_parsers[arguments.command].format_help(), end="", file=sys.stderr)
         return USAGE_ERROR
-    except (WorktreeError, SurfaceError) as error:
+    except (WorktreeError, SurfaceError, OSError) as error:
         print(f"{PROGRAM}: {error}", file=sys.stderr)
         return 1
     return 0
@@ -175,15 +193,23 @@ def _given_or_picked_worktree(
     drivers: Sequence[SurfaceDriver],
     registered: Sequence[Repository],
 ) -> Worktree | None:
-    """Return the worktree the command's WORKTREE argument names, or one picked in fzf.
+    """Return the worktree the command's WORKTREE argument names, or the default target.
 
     WORKTREE names a worktree of a REGISTERED repository; without it, the
-    worktree is picked in fzf. None means the picker closed without a pick, and
-    the command does nothing.
+    current managed workspace is used except for open, otherwise fzf picks.
+    None means the picker closed without a pick and the command does nothing.
     """
     inventory = registered_inventory(registered)
     if arguments.worktree is not None:
         return resolve_worktree(arguments.worktree, cwd, inventory, registered)
+    if arguments.command != "open":
+        # Stop at a nested checkout even if it isn't registered.
+        for root in (cwd, *cwd.parents):
+            if (root / ".jj").exists() or (root / ".git").exists():
+                for worktree in inventory.worktrees:
+                    if worktree.path.resolve() == root:
+                        return worktree
+                break
     return pick_worktree(drivers, cwd, inventory, registered, command=arguments.command)
 
 
@@ -256,11 +282,16 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     commands = parser.add_subparsers(dest="command", required=True)
     app_ids = [driver.app_id for driver in drivers]
     app_choices = ", ".join(app_ids)
-    worktree_help = "NAME in the current repository, or REPO/NAME as worktrees list shows it; omit to pick with fzf"
+    reference = (
+        "NAME in the current repository, or REPO/NAME as worktrees list shows it"
+    )
+    worktree_help = (
+        f"{reference}; omit for the current worktree or pick with fzf outside one"
+    )
 
     new = commands.add_parser(
         "new",
-        help="create a worktree in the current repository, registering the repository if it is not",
+        help="create a worktree in the current repository, optionally open it with -o",
     )
     _ = new.add_argument(
         "name", metavar="NAME", help="the worktree's name, one path component"
@@ -272,12 +303,19 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         help=f"revision to start on (default: {TRUNK})",
     )
 
+    _ = new.add_argument(
+        "-o", "--open", action="store_true", help=f"open the new worktree in {apps}"
+    )
+
     open_ = commands.add_parser(
         "open",
         help=f"show a worktree in {apps}, creating its {joined(app_surfaces, 'or')} there if needed",
     )
     _ = open_.add_argument(
-        "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
+        "worktree",
+        nargs="?",
+        metavar="WORKTREE",
+        help=f"{reference}; omit to pick with fzf",
     )
     _ = open_.add_argument(
         "--app",
@@ -355,15 +393,23 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
 
     remove = commands.add_parser(
         "remove",
-        help=f"delete a worktree's folder; refuses while it is open in {apps}, programs run in it, or it has unsaved work",
+        description="Delete the checkout, including ignored files. Revisions stay in the repository. "
+        "Removing the current worktree by default or using --close asks for confirmation.",
+        help=f"delete a worktree's folder (use -c to close sessions first); refuses while it is open in {apps}, programs run in it, or it has unsaved work",
     )
     _ = remove.add_argument(
         "worktree", nargs="?", metavar="WORKTREE", help=worktree_help
     )
     _ = remove.add_argument(
+        "-c",
+        "--close",
+        action="store_true",
+        help=f"confirm and close all its {plural_app_surfaces} before removal; remaining programs or unsaved work still block deletion",
+    )
+    _ = remove.add_argument(
         "--dry-run",
         action="store_true",
-        help="check that remove would succeed and say what it would delete",
+        help="show the plan and check for blockers without closing or deleting anything",
     )
 
     repo = commands.add_parser(

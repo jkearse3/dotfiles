@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 from typing import final
 
-from .support import LOCAL_APP, WorktreesTestCase
+from .support import CLI, LOCAL_APP, WorktreesTestCase
 
 
 @final
@@ -202,3 +203,130 @@ class RemoveTests(WorktreesTestCase):
 
         self.assertFalse(self.worktree.exists())
         self.assertIn("cd elsewhere", result.stderr)
+
+    def test_close_and_remove_from_its_own_session(self) -> None:
+        self.new_worktree()
+        result = self.run_ok(
+            "remove",
+            "-c",
+            cwd=self.worktree,
+            stdin="yes\n",
+            REX_BLOCK="session:new1/2",
+            REX_STUB_REQUIRE_DETACHED=str(os.getsid(0)),
+            REX_STUB_CWD=str(self.repo),
+        )
+        self.assertIn(f"Close Rex session {self.label}", result.stdout)
+        self.assertIn(str(self.worktree), result.stdout)
+        self.assertIn("Proceed?", result.stderr)
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:mine"})
+        self.assertEqual(self.workspace_names(), ["default"])
+        self.assertFalse(self.worktree.exists())
+
+    def test_close_dry_run_decline_and_eof_keep_everything(self) -> None:
+        self.new_worktree()
+        before = self.sessions()
+        plan = self.run_ok("remove", "a1", "--close", "--dry-run")
+        self.assertIn("Close Rex session", plan.stdout)
+        self.assertIn("Remove repo/a1", plan.stdout)
+        self.assertNotIn("Proceed?", plan.stderr)
+        for reply in ("no\n", "", "\n"):
+            result = self.run_cli("remove", "a1", "-c", stdin=reply)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("cancelled", result.stderr)
+        self.assertEqual(self.sessions(), before)
+        self.assertTrue(self.worktree.exists())
+
+    def test_implicit_plain_removal_inside_requires_confirmation(self) -> None:
+        _ = self.run_ok("new", "a1")
+        result = self.run_cli("remove", cwd=self.worktree)
+        self.assertIn("cancelled", result.stderr)
+        self.assertTrue(self.worktree.exists())
+
+    def test_close_refuses_before_ending_sessions_if_work_is_unsafe(self) -> None:
+        self.new_worktree()
+        before = self.sessions()
+        _ = (self.worktree / "edited").write_text("change\n")
+        result = self.run_cli("remove", "--close", "a1", stdin="y\n")
+        self.assertIn("not under a bookmark", result.stderr)
+        self.assertIn(
+            f"then run again: worktrees remove {self.label} --close", result.stderr
+        )
+        self.assertNotIn("Proceed?", result.stderr)
+        self.assertEqual(self.sessions(), before)
+        self.assertTrue(self.worktree.exists())
+
+    def test_close_rechecks_for_late_edits(self) -> None:
+        self.new_worktree()
+        edited = self.worktree / "edited"
+        result = self.run_cli(
+            "remove", "a1", "-c", stdin="y\n", REX_STUB_ON_CLOSE_EDIT=str(edited)
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not under a bookmark", result.stderr)
+        self.assertEqual(edited.read_text(), "late edit")
+        self.assertEqual(len(self.sessions()), 1)
+
+    def test_close_never_kills_surviving_processes_or_deletes_their_checkout(
+        self,
+    ) -> None:
+        self.new_worktree()
+        result = self.run_cli(
+            "remove",
+            "a1",
+            "-c",
+            stdin="y\n",
+            FAKE_LSOF_OUTPUT=f"p777\nR1\ncnode\nn{self.worktree}\n",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("777  node", result.stderr)
+        self.assertTrue(self.worktree.exists())
+
+    def test_unknown_caller_also_closes_independently(self) -> None:
+        self.new_worktree()
+        result = self.run_ok(
+            "remove",
+            "-c",
+            cwd=self.worktree,
+            stdin="y\n",
+            REX_BLOCK="",
+            REX_STUB_REQUIRE_DETACHED=str(os.getsid(0)),
+        )
+        self.assertIn("cd elsewhere", result.stderr)
+        self.assertFalse(self.worktree.exists())
+        self.assertEqual(self.performed(), [])
+
+    def test_rename_while_confirming_cancels_removal(self) -> None:
+        _ = self.run_ok("new", "a1")
+        with subprocess.Popen(
+            [CLI, "remove", "-c", "a1"],
+            cwd=self.repo,
+            env=self.env,
+            text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ) as pending:
+            assert pending.stdout is not None
+            self.assertIn(f"Remove {self.label}", pending.stdout.readline())
+            _ = self.run_ok("rename", "a1", "renamed")
+            _ = self.run_ok("open", "renamed")
+            _, error = pending.communicate("y\n", timeout=30)
+            self.assertEqual(pending.returncode, 1)
+            self.assertIn(f"{self.label} changed", error)
+        self.assertTrue(self.worktree.is_dir())
+        self.assertIn("renamed", self.workspace_names())
+        self.assertEqual(self.sessions()[-1]["label"], "repo/renamed")
+
+    def test_combined_removal_keeps_the_full_jj_workspace_name(self) -> None:
+        _ = self.run_ok("repo", "add")
+        side = self.root / "side"
+        _ = self.jj(self.repo, "workspace", "add", "--name", "feature/test", str(side))
+        label = "repo/feature/test"
+        _ = self.run_ok("open", label)
+        plan = self.run_ok("remove", label, "--close", "--dry-run")
+        self.assertIn(f"Remove {label}", plan.stdout)
+        self.assertTrue(side.is_dir())
+        _ = self.run_ok("remove", "-c", cwd=side, stdin="y\n")
+        self.assertFalse(side.exists())
+        self.assertEqual(self.workspace_names(), ["default"])
+        self.assertEqual(len(self.sessions()), 1)

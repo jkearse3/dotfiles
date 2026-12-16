@@ -14,6 +14,7 @@ import os
 import shlex
 import subprocess
 from collections.abc import Sequence
+from pathlib import Path
 from typing import cast, override
 
 from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError
@@ -80,13 +81,7 @@ class RexDriver(SurfaceDriver):
         if client_id is None:
             return False
 
-        request = {
-            "client_id": client_id,
-            "action": "session.select",
-            "args": {"session_id": surface.id},
-            "origin": "cli",
-        }
-        _ = _rex_json("api", "call", "client.perform", json.dumps(request))
+        _select_session(client_id, surface.id)
         return True
 
     @override
@@ -121,6 +116,52 @@ class RexDriver(SurfaceDriver):
         )
 
     @override
+    def return_to_checkout(self, caller: Surface, checkout: Path) -> None:
+        """Only navigate the local owner of the caller's focused pane.
+
+        A session represents the main checkout when its active terminal's
+        foreground process is at that root. Labels alone are not evidence.
+        Leave navigation to Rex if the owner or destination is ambiguous.
+        """
+        pane = _focused_block(_session_view(caller))
+        if _string(pane.get("block_id")) != os.environ.get("REX_BLOCK"):
+            return
+        owner = _string(pane.get("owner"))
+        if owner == "" or not any(
+            client.get("client_id") == owner for client in _local_apps()
+        ):
+            return
+
+        target = None
+        for session in _list_of(_rex_json("ls", "--json").get("sessions")):
+            candidate = Surface(
+                id=_string(session.get("session_id")),
+                label=_string(session.get("label")),
+            )
+            if candidate.id == caller.id or candidate.label == caller.label:
+                continue
+            block = _focused_block(_session_view(candidate))
+            if block.get("creator_name") != "com.superlogical.terminal":
+                continue
+            process = _rex_json(
+                "block",
+                "call",
+                "-s",
+                candidate.id,
+                "-b",
+                _string(block.get("block_id")),
+                "process",
+                "{}",
+            )
+            cwd = _string(_object(process.get("foreground")).get("cwd"))
+            if cwd != "" and Path(cwd).resolve() == checkout:
+                if target is not None:
+                    return
+                target = candidate.id
+        if target is not None:
+            _select_session(owner, target)
+
+    @override
     def close(self, surface: Surface) -> None:
         _ = _rex("kill", surface.id)
 
@@ -148,24 +189,58 @@ def _session_view(surface: Surface) -> dict[str, object]:
     )
 
 
+def _focused_block(view: dict[str, object]) -> dict[str, object]:
+    """Return the active window's focused pane, or an empty mapping."""
+    for window in _list_of(view.get("windows")):
+        if window.get("window_id") == view.get("active_window_id"):
+            for layer in _list_of(window.get("layers")):
+                for block in _list_of(layer.get("blocks")):
+                    if block.get("block_id") == window.get("focused_block_id"):
+                        return block
+    return {}
+
+
+def _select_session(client_id: str, session_id: str) -> None:
+    request = {
+        "client_id": client_id,
+        "action": "session.select",
+        "args": {"session_id": session_id},
+        "origin": "cli",
+    }
+    _ = _rex_json("api", "call", "client.perform", json.dumps(request))
+
+
 def _local_app_client() -> str | None:
     """Return the Rex Mac app connected to the server over its local socket.
 
-    When several are, the newest is returned. An app connected over Tailscale
-    runs on another machine, where showing the session would not reach the user
-    at this one.
+    With multiple clients, prefer the calling pane's owner. For an explicit
+    open outside Rex, retain the newest local app as the default.
     """
-    clients = _list_of(_rex_json("api", "call", "client.list", "{}").get("clients"))
-    local_apps = [
-        client
-        for client in clients
-        if _string(_object(client.get("info")).get("kind")) == "app"
-        and _string(_object(client.get("principal")).get("transport")) == "unix"
-    ]
+    local_apps = _local_apps()
     if len(local_apps) == 0:
         return None
+    block = os.environ.get("REX_BLOCK", "")
+    if len(local_apps) > 1 and block != "":
+        inspected = _rex_json("block", "inspect", block, "--json")
+        owner = _string(_object(inspected.get("block")).get("owner"))
+        if owner != "" and any(
+            client.get("client_id") == owner for client in local_apps
+        ):
+            return owner
+        raise SurfaceError("cannot identify the Rex app that owns the calling pane")
     newest = max(local_apps, key=lambda client: _string(client.get("connected_at")))
     return _string(newest.get("client_id"))
+
+
+def _local_apps() -> list[dict[str, object]]:
+    clients = _list_of(_rex_json("api", "call", "client.list", "{}").get("clients"))
+    return [
+        client
+        for client in clients
+        if client.get("connection_state") != "lost"
+        and _string(_object(client.get("info")).get("kind")) == "app"
+        and _string(_object(client.get("principal")).get("transport")) == "unix"
+    ]
 
 
 def _rex_json(*arguments: str) -> dict[str, object]:
