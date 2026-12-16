@@ -38,9 +38,13 @@ Each run selects exactly one action:
 - **Repair a relocated linked workspace** — see
   [Relocation repair](#relocation-repair).
 
-After any of these, Git's resolved commit identity for the checkout is mirrored
-into jj's repository-local configuration. After a **fresh initialization only**,
-the default branch's remote-tracking bookmark is also tracked — see
+Except in shared workspaces, ensure compares Git’s resolved identity with
+repository-local jj settings and writes only missing or changed values. Matching
+user defaults do not replace repository settings. When the checkout and settings
+are current, ensure needs no write access and `--dry-run` reports no changes.
+
+After a **fresh initialization only**, the default branch's remote-tracking
+bookmark is also tracked — see
 [Tracking the default remote bookmark](#tracking-the-default-remote-bookmark).
 
 ## Linked worktrees

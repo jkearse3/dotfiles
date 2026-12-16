@@ -70,6 +70,7 @@ the ensure, leaving the validated workspace usable.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import stat
@@ -122,7 +123,7 @@ class GitIdentity:
 class Action(Enum):
     """A mutation that execution would perform, or an established no-op."""
 
-    NONE = "no changes: compatible jj workspace at {root}"
+    NONE = "compatible jj workspace at {root}"
     INITIALIZE_PRIMARY = "would initialize colocated jj workspace at {root}"
     INITIALIZE_LINKED = "would initialize linked jj workspace at {root} using {git_dir}"
     ENROLL = "would create linked-worktree identity marker {identity}"
@@ -165,6 +166,8 @@ class Plan:
             identity=_identity_file(self.checkout),
             stale=self.stale,
         )
+        if self.action is Action.NONE and self.git_identity is None:
+            return f"no changes: {text}"
         if self.git_identity is not None:
             signing = (
                 "enabled" if self.git_identity.signing_key is not None else "disabled"
@@ -730,15 +733,34 @@ def _jj_config_set(checkout: GitCheckout, key: str, value: str) -> None:
     )
 
 
-def _apply_identity(checkout: GitCheckout, identity: GitIdentity) -> None:
-    """Write Git's resolved identity into the workspace's repository-local jj config.
+def _identity_changes(
+    checkout: GitCheckout, identity: GitIdentity
+) -> list[tuple[str, str]]:
+    """Compare Git's desired settings with repo pins, even under overrides."""
+    output = _run(
+        [
+            "jj",
+            "--no-pager",
+            "--color=never",
+            "--ignore-working-copy",
+            "-R",
+            os.fspath(checkout.root),
+            "config",
+            "list",
+            "--repo",
+            "--include-overridden",
+            "-T",
+            r'name ++ "\t" ++ json(value) ++ "\n"',
+        ]
+    )
+    current: dict[str, object] = {}
+    for line in output.splitlines():
+        try:
+            key, value = line.split(b"\t", 1)
+            current[key.decode()] = cast(object, json.loads(value))
+        except ValueError as error:
+            raise EnsureError("jj returned invalid repository settings") from error
 
-    ``config set`` records values without creating a jj operation, so this is
-    safe to repeat on an already-compatible workspace. Signing reproduces the
-    jj settings the identity policy would render: an SSH backend with the key
-    and push-time signing of own unsigned commits when Git signs, or an inert
-    backend that signs nothing on push otherwise.
-    """
     settings: list[tuple[str, str]] = [
         ("user.name", identity.name),
         ("user.email", identity.email),
@@ -754,8 +776,7 @@ def _apply_identity(checkout: GitCheckout, identity: GitIdentity) -> None:
             ("signing.backend", "none"),
             ("revsets.git-sign-on-push", "none()"),
         ]
-    for key, value in settings:
-        _jj_config_set(checkout, key, value)
+    return [(key, value) for key, value in settings if current.get(key) != value]
 
 
 def _align_working_copy_author(checkout: GitCheckout, identity: GitIdentity) -> None:
@@ -808,7 +829,8 @@ def _stamp_identity(checkout: GitCheckout, *, fresh_init: bool) -> None:
     identity = _git_identity(checkout)
     if identity is None:
         return
-    _apply_identity(checkout, identity)
+    for key, value in _identity_changes(checkout, identity):
+        _jj_config_set(checkout, key, value)
     if fresh_init:
         _align_working_copy_author(checkout, identity)
 
@@ -1039,6 +1061,12 @@ def plan(start: Path | None = None) -> Plan:
         if inspection.action is Action.SHARED_WORKSPACE
         else _git_identity(checkout)
     )
+    if (
+        git_identity is not None
+        and inspection.action in (Action.NONE, Action.ENROLL)
+        and len(_identity_changes(checkout, git_identity)) == 0
+    ):
+        git_identity = None
     return Plan(
         checkout,
         inspection.action,

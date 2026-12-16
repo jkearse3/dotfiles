@@ -39,6 +39,7 @@ class RepositoryFixture(unittest.TestCase):
             os.environ,
             {
                 "HOME": str(home),
+                "JJ_CONFIG": str(self.root / "config.toml"),
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_CACHE_HOME": str(home / ".cache"),
                 "XDG_STATE_HOME": str(home / ".state"),
@@ -430,6 +431,63 @@ class EnsureBehaviorTests(RepositoryFixture):
         self.assertEqual(
             self.jj_config(linked, "revsets.git-sign-on-push"), "~signed() & mine()"
         )
+
+        _ = run("git", "-C", str(linked), "config", "user.signingKey", "rotated")
+        with patch.object(cli, "_jj_config_set", wraps=cli._jj_config_set) as setter:
+            _ = cli.ensure(linked)
+            setter.assert_called_once_with(
+                cli.discover(linked), "signing.key", "rotated"
+            )
+        _ = run("git", "-C", str(linked), "config", "commit.gpgSign", "false")
+        _ = cli.ensure(linked)
+        self.assertEqual(self.jj_config(linked, "signing.backend"), "none")
+        self.assertEqual(self.jj_config(linked, "revsets.git-sign-on-push"), "none()")
+        self.assertNotIn("would mirror", self.dry_run(linked))
+
+    def test_incomplete_git_identity_skips_mirroring(self) -> None:
+        _ = run("git", "-C", str(self.primary), "config", "user.email", "")
+        with patch.object(cli, "_jj_config_set", side_effect=AssertionError):
+            _ = cli.ensure(self.primary)
+        self.assertNotIn("would mirror", self.dry_run(self.primary))
+
+    def test_configured_checkouts_need_no_writes(self) -> None:
+        for path in (self.primary, self.linked("linked")):
+            _ = cli.ensure(path)
+            with patch.object(cli, "_jj_config_set", side_effect=AssertionError):
+                self.assertEqual(cli.ensure(path), path)
+            self.assertNotIn("would mirror", self.dry_run(path))
+
+    def test_mirrors_only_changed_repo_settings(self) -> None:
+        _ = cli.ensure(self.primary)
+        _ = run(
+            "jj",
+            "-R",
+            str(self.primary),
+            "config",
+            "set",
+            "--user",
+            "user.email",
+            "test@example.com",
+        )
+        _ = run(
+            "jj", "-R", str(self.primary), "config", "unset", "--repo", "user.email"
+        )
+        self.assertEqual(self.jj_config(self.primary, "user.email"), "test@example.com")
+        for key, value in (
+            ("user.email", "test@example.com"),
+            ("user.email", "changed@example.com"),
+            ("user.name", 'A "quoted" name'),
+        ):
+            _ = run("git", "-C", str(self.primary), "config", key, value)
+            preview = self.dry_run(self.primary)
+            self.assertIn("would mirror", preview)
+            self.assertNotIn("no changes", preview)
+            with patch.object(
+                cli, "_jj_config_set", wraps=cli._jj_config_set
+            ) as setter:
+                _ = cli.ensure(self.primary)
+                setter.assert_called_once_with(cli.discover(self.primary), key, value)
+            self.assertNotIn("would mirror", self.dry_run(self.primary))
 
     def test_reconfigures_existing_workspace_without_rewriting_author(self) -> None:
         linked = self.linked("linked")
