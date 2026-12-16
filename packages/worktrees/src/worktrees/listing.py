@@ -21,6 +21,7 @@ from worktrees.surfaces import (
 from worktrees.worktree import (
     Inventory,
     Repository,
+    Revision,
     UnreadableRepository,
     UnregisteredRepositoryError,
     Worktree,
@@ -106,24 +107,30 @@ class WorktreeRow:
     task: str
     error: str | None
     surfaces: tuple[OpenSurface, ...]
+    unsaved: tuple[Revision, ...] | None
 
 
 def collect_rows(
-    drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
+    drivers: Sequence[SurfaceDriver],
+    worktrees: Sequence[Worktree],
+    *,
+    app_errors: dict[str, str] | None = None,
 ) -> list[WorktreeRow]:
     """Return each of WORKTREES' rows, in order.
 
     An app that fails leaves its surfaces out, with a warning, rather than
     failing the listing.
     """
-    surfaces = surfaces_by_label(drivers, worktrees)
+    surfaces = surfaces_by_label(drivers, worktrees, errors=app_errors)
     rows: list[WorktreeRow] = []
     for worktree in worktrees:
         try:
             status = read_status(worktree)
         except WorktreeError as error:
+            unsaved = None
             state, task, message = "error", "", str(error)
         else:
+            unsaved = status.unsaved
             state, task, message = (
                 ("free" if status.is_free else "busy"),
                 status.task,
@@ -136,6 +143,7 @@ def collect_rows(
                 task=task,
                 error=message,
                 surfaces=tuple(surfaces.get(worktree.label, [])),
+                unsaved=unsaved,
             )
         )
     return rows

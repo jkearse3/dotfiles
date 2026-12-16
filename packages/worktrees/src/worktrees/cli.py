@@ -31,13 +31,18 @@ Surfaces, such as Rex sessions, are reached through ``worktrees.surfaces``.
 from __future__ import annotations
 
 import argparse
+import json
 import shlex
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from worktrees.commands.close import close_worktree
-from worktrees.commands.list import list_worktree_references, list_worktrees
+from worktrees.commands.list import (
+    current_repository,
+    list_worktree_references,
+    list_worktrees,
+)
 from worktrees.commands.new import new_worktree
 from worktrees.commands.open import open_in_apps
 from worktrees.commands.remove import remove_worktree
@@ -78,6 +83,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Loaded first, so a registry in the old format or breaking its rules
         # fails every other command alike.
         registered = [] if is_migrate else registered_repositories()
+        if arguments.command == "list" and arguments.current:
+            registered = [current_repository(cwd, registered)]
         match arguments.command:
             case "new":
                 worktree = new_worktree(
@@ -119,7 +126,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             case "list" if arguments.names:
                 list_worktree_references(cwd, registered)
             case "list":
-                list_worktrees(drivers, cwd, registered, as_json=arguments.json)
+                list_worktrees(
+                    drivers,
+                    cwd,
+                    registered,
+                    as_json=arguments.json,
+                    current=arguments.current,
+                )
             case "reset":
                 if (
                     worktree := _given_or_picked_worktree(
@@ -182,6 +195,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(command_parsers[arguments.command].format_help(), end="", file=sys.stderr)
         return USAGE_ERROR
     except (WorktreeError, SurfaceError, OSError) as error:
+        if arguments.command == "list" and arguments.json and arguments.current:
+            print(json.dumps({"error": "inventory_failed", "message": str(error)}))
         print(f"{PROGRAM}: {error}", file=sys.stderr)
         return 1
     return 0
@@ -346,12 +361,17 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         "list",
         help="list every registered repository's worktrees with their state, where they are open, and their task",
     )
+    _ = list_.add_argument(
+        "--current",
+        action="store_true",
+        help="only the registered repository containing the current directory",
+    )
     list_format = list_.add_mutually_exclusive_group()
     _ = list_format.add_argument(
         "--json",
         action="store_true",
         help='print a JSON array instead of a table; each worktree\'s "open" lists an {"app", "id"} object per '
-        + f"{joined(app_surfaces, 'or')} it is open in, [] when none",
+        + f"{joined(app_surfaces, 'or')} it is open in. Check open_errors and process_error before inferring inactivity",
     )
     _ = list_format.add_argument(
         "--names",

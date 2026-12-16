@@ -231,7 +231,10 @@ def open_surfaces(
 
 
 def surfaces_by_label(
-    drivers: Sequence[SurfaceDriver], worktrees: Sequence[Worktree]
+    drivers: Sequence[SurfaceDriver],
+    worktrees: Sequence[Worktree],
+    *,
+    errors: dict[str, str] | None = None,
 ) -> dict[str, list[OpenSurface]]:
     """Return the surfaces each of WORKTREES is open in, by label.
 
@@ -244,6 +247,8 @@ def surfaces_by_label(
         try:
             found = driver.surfaces_of(worktrees)
         except SurfaceError as error:
+            if errors is not None:
+                errors[driver.app_id] = str(error)
             print(
                 f"{PROGRAM}: warning: {driver.app_name} {driver.surface_noun}s unknown: {error}",
                 file=sys.stderr,

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,15 +34,29 @@ def processes_working_in(folder: Path) -> list[Process]:
     from inside FOLDER does not count itself. Raises WorktreeError when lsof,
     $WORKTREES_LSOF_PATH else lsof on PATH, cannot list the processes.
     """
+    return processes_by_folder([folder])[folder]
+
+
+def processes_by_folder(folders: Sequence[Path]) -> dict[Path, list[Process]]:
+    """Group a single lsof snapshot by enclosing worktree, excluding the caller."""
+    found: dict[Path, list[Process]] = {folder: [] for folder in folders}
+    if len(found) == 0:
+        return found
+    roots = {folder.resolve(): folder for folder in folders}
     processes, parents = _list_processes()
     callers = _ancestors(os.getpid(), parents)
-    resolved = folder.resolve()
-    found = [
-        process
-        for process in processes
-        if process.pid not in callers and process.cwd.is_relative_to(resolved)
-    ]
-    return sorted(found, key=lambda process: process.pid)
+    for process in sorted(processes, key=lambda entry: entry.pid):
+        if process.pid in callers:
+            continue
+        for directory in (process.cwd, *process.cwd.parents):
+            if directory in roots:
+                found[roots[directory]].append(process)
+    return found
+
+
+def process_record(process: Process) -> dict[str, object]:
+    """Describe the process without exposing command-line arguments."""
+    return {"pid": process.pid, "command": process.command, "cwd": str(process.cwd)}
 
 
 def _list_processes() -> tuple[list[Process], dict[int, int]]:

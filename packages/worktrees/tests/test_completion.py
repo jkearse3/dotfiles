@@ -209,7 +209,8 @@ class CompletionTests(unittest.TestCase):
                         {"rex"},
                     )
                 self.assertTrue(
-                    {"--json", "--names"} <= self.candidates(shell, "worktrees list --")
+                    {"--json", "--names", "--current"}
+                    <= self.candidates(shell, "worktrees list --")
                 )
                 self.assertIn("--dry-run", self.candidates(shell, "worktrees reset --"))
                 self.assertIn("--dry-run", self.candidates(shell, "worktrees close --"))
