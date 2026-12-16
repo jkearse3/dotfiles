@@ -137,3 +137,52 @@ class OpenTests(WorktreesTestCase):
 
         self.assertEqual(result.stdout, "")
         self.assertEqual(self.performed(), [])
+
+    def test_new_sessions_go_below_main_and_reopening_preserves_order(self) -> None:
+        main = {"session_id": "session:main", "label": "shell", "cwd": str(self.repo)}
+        other = {"session_id": "session:other", "label": "shell"}
+        self.set_rex(sessions=[other, main, UNRELATED_SESSION], clients=[LOCAL_APP])
+
+        _ = self.run_ok("new", "a1", "-o")
+        _ = self.run_ok("new", "a2")
+        _ = self.run_ok("open", "a2")
+        expected = [
+            "session:other",
+            "session:main",
+            "session:new4",
+            "session:new3",
+            "session:mine",
+        ]
+        self.assertEqual([s["session_id"] for s in self.sessions()], expected)
+
+        _ = self.run_ok("open", "a1")
+        self.assertEqual([s["session_id"] for s in self.sessions()], expected)
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new3"})
+
+    def test_no_unique_main_keeps_rex_order(self) -> None:
+        _ = self.run_ok("new", "a1", "-o")
+        self.assertFalse(
+            any(call[:2] == ["session", "move"] for call in self.rex_calls())
+        )
+        _ = self.run_ok("new", "a2", "-o", REX_STUB_CWD=str(self.repo))
+        self.assertFalse(
+            any(call[:2] == ["session", "move"] for call in self.rex_calls())
+        )
+        self.assertEqual(self.performed()[0]["args"], {"session_id": "session:new2"})
+
+    def test_placement_failure_still_shows_the_new_session(self) -> None:
+        for name, lookup, move in (("lookup", "1", ""), ("move", "", "1")):
+            with self.subTest(lookup=lookup, move=move):
+                self.set_rex(sessions=[UNRELATED_SESSION], clients=[LOCAL_APP])
+                result = self.run_ok(
+                    "new",
+                    name,
+                    "-o",
+                    REX_STUB_CWD=str(self.repo),
+                    REX_STUB_PROCESS_FAIL=lookup,
+                    REX_STUB_MOVE_FAIL=move,
+                )
+                self.assertIn("Could not place", result.stderr)
+                self.assertEqual(
+                    self.performed()[0]["args"], {"session_id": "session:new1"}
+                )

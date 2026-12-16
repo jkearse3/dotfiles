@@ -60,6 +60,14 @@ match arguments:
             with open(edited, "w") as file:
                 file.write("late edit")
         state["sessions"] = [s for s in state["sessions"] if s["session_id"] != session_id]
+    case ["session", "move", session_id, "--after", anchor]:
+        if os.environ.get("REX_STUB_MOVE_FAIL"):
+            sys.exit("session order is unavailable")
+        sessions = state["sessions"]
+        moved = next(s for s in sessions if s["session_id"] == session_id)
+        sessions.remove(moved)
+        index = next(i for i, s in enumerate(sessions) if s["session_id"] == anchor)
+        sessions.insert(index + 1, moved)
     case ["session", "rename", session_id, label]:
         if os.environ.get("REX_STUB_FAIL_RENAME"):
             print("error: the session is busy", file=sys.stderr)
@@ -83,10 +91,11 @@ match arguments:
              "label": "Window 1", "layers": [{"blocks": blocks}]}]})
     case ["block", "inspect", _, "--json"]:
         reply({"block": {"owner": os.environ.get("REX_STUB_OWNER", "client:local")}})
-    case ["block", "call", "-s", _, "-b", block_id, "process", "{}"]:
+    case ["block", "call", "-s", session_id, "-b", block_id, "process", "{}"]:
         if os.environ.get("REX_STUB_PROCESS_FAIL"):
             sys.exit(1)
-        reply({"foreground": {"cwd": os.environ.get("REX_STUB_CWD", "/")}})
+        session = next(s for s in state["sessions"] if s["session_id"] == session_id)
+        reply({"foreground": {"cwd": session.get("cwd", os.environ.get("REX_STUB_CWD", "/"))}})
     case _:
         print(f"fake rex: unexpected {arguments}", file=sys.stderr)
         sys.exit(2)

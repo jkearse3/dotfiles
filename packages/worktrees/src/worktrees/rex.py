@@ -13,12 +13,13 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import cast, override
 
 from worktrees.surfaces import Surface, SurfaceDriver, SurfaceError
-from worktrees.worktree import Worktree
+from worktrees.worktree import Worktree, WorktreeError, main_checkout
 
 
 class RexDriver(SurfaceDriver):
@@ -67,13 +68,24 @@ class RexDriver(SurfaceDriver):
 
     @override
     def create(self, worktree: Worktree) -> Surface:
+        """Create the session, then try to place it just below the main checkout."""
         created = _rex_json(
             "new", worktree.label, "--cwd", str(worktree.path), "--json"
         )
         session_id = _string(created.get("session_id"))
         if session_id == "":
             raise SurfaceError(f"rex new reported no session ID: {created}")
-        return Surface(id=session_id, label=worktree.label)
+        surface = Surface(id=session_id, label=worktree.label)
+        try:
+            target = _main_checkout_session(main_checkout(worktree.path), surface)
+            if target is not None:
+                _ = _rex("session", "move", surface.id, "--after", target)
+        except (SurfaceError, WorktreeError, OSError) as error:
+            print(
+                f"Could not place {surface.label} below the main checkout: {error}",
+                file=sys.stderr,
+            )
+        return surface
 
     @override
     def focus(self, surface: Surface) -> bool:
@@ -132,32 +144,7 @@ class RexDriver(SurfaceDriver):
         ):
             return
 
-        target = None
-        for session in _list_of(_rex_json("ls", "--json").get("sessions")):
-            candidate = Surface(
-                id=_string(session.get("session_id")),
-                label=_string(session.get("label")),
-            )
-            if candidate.id == caller.id or candidate.label == caller.label:
-                continue
-            block = _focused_block(_session_view(candidate))
-            if block.get("creator_name") != "com.superlogical.terminal":
-                continue
-            process = _rex_json(
-                "block",
-                "call",
-                "-s",
-                candidate.id,
-                "-b",
-                _string(block.get("block_id")),
-                "process",
-                "{}",
-            )
-            cwd = _string(_object(process.get("foreground")).get("cwd"))
-            if cwd != "" and Path(cwd).resolve() == checkout:
-                if target is not None:
-                    return
-                target = candidate.id
+        target = _main_checkout_session(checkout, caller)
         if target is not None:
             _select_session(owner, target)
 
@@ -172,6 +159,41 @@ class RexDriver(SurfaceDriver):
     @override
     def rename_command(self, surface: Surface, label: str) -> str:
         return shlex.join(["rex", *_rename_arguments(surface, label)])
+
+
+def _main_checkout_session(checkout: Path, exclude: Surface) -> str | None:
+    """Find a unique session whose focused foreground process is at CHECKOUT.
+
+    Ignore the worktree's own sessions. Rex labels need not be unique and a
+    label alone cannot identify a main checkout.
+    """
+    target = None
+    for session in _list_of(_rex_json("ls", "--json").get("sessions")):
+        candidate = Surface(
+            id=_string(session.get("session_id")),
+            label=_string(session.get("label")),
+        )
+        if candidate.id == exclude.id or candidate.label == exclude.label:
+            continue
+        block = _focused_block(_session_view(candidate))
+        if block.get("creator_name") != "com.superlogical.terminal":
+            continue
+        process = _rex_json(
+            "block",
+            "call",
+            "-s",
+            candidate.id,
+            "-b",
+            _string(block.get("block_id")),
+            "process",
+            "{}",
+        )
+        cwd = _string(_object(process.get("foreground")).get("cwd"))
+        if cwd != "" and Path(cwd).resolve() == checkout:
+            if target is not None:
+                return None
+            target = candidate.id
+    return target
 
 
 def _rename_arguments(surface: Surface, label: str) -> list[str]:
