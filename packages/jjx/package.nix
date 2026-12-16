@@ -59,7 +59,9 @@ pkgs.python3Packages.buildPythonApplication {
     runHook preInstallCheck
     export PATH="$out/bin:$PATH"
 
-    python3 -B -m unittest discover -s tests -t . -p 'test_*.py'
+    # The tests use isolated fixtures, so the worktrees runner can spread
+    # them across NIX_BUILD_CORES.
+    PYTHONDONTWRITEBYTECODE=1 python3 ${../worktrees/tests/run_parallel.py}
     "$out/bin/jjx" --help >/dev/null
     for group in bookmark change description workspace worktree; do
       "$out/bin/jjx" "$group" --help >/dev/null
