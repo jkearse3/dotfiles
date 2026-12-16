@@ -55,12 +55,12 @@ in
         "thread-name"
         "weekly-limit"
         "model-with-reasoning"
-        "context-window-size"
         "context-used"
         "used-tokens"
         "total-input-tokens"
         "total-output-tokens"
       ];
+      tui.status_line_use_colors = true;
     };
 
     # Codex discovers the shared ~/.agents/skills tree directly.
