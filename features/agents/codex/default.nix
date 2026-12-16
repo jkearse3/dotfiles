@@ -50,6 +50,17 @@ in
       approval_policy = "on-request";
       approvals_reviewer = "auto_review";
       sandbox_mode = "workspace-write";
+      tui.status_line = [
+        "current-dir"
+        "thread-name"
+        "weekly-limit"
+        "model-with-reasoning"
+        "context-window-size"
+        "context-used"
+        "used-tokens"
+        "total-input-tokens"
+        "total-output-tokens"
+      ];
     };
 
     # Codex discovers the shared ~/.agents/skills tree directly.
