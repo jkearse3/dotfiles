@@ -76,7 +76,8 @@ class SyncTests(unittest.TestCase):
         original = self.config.read_bytes()
         for action in ("status", "sync"):
             self.assertIn(
-                str(self.linked / SKILL), self.command("codex-worktree", action)
+                f"Codex config: ignore skill {self.linked / SKILL}",
+                self.command("codex-worktree", action),
             )
             self.assertEqual(self.config.read_bytes(), original)
         self.assertFalse(Path(self.env["XDG_STATE_HOME"]).exists())
@@ -89,14 +90,25 @@ class SyncTests(unittest.TestCase):
         _ = self.config.write_text(
             self.config.read_text().replace("enabled = false", "enabled = true", 1)
         )
-        _ = self.command("codex-worktree", "sync", "--apply")
+        output = self.command("codex-worktree", "sync", "--apply")
+        self.assertIn(f"Codex config: enable skill {self.linked / SKILL}", output)
         self.assertEqual(self.entries()[1]["enabled"], True)
         _ = self.config.write_text(
             "[[skills.config]]"
             + self.config.read_text().split("[[skills.config]]", 2)[2]
         )
-        _ = self.command("codex-worktree", "sync", "--apply")
+        output = self.command("codex-worktree", "sync", "--apply")
+        self.assertIn(
+            f"Codex config: remove skill override {self.linked / SKILL}", output
+        )
         self.assertEqual(self.entries(), [{"name": "other", "enabled": True}])
+
+    def test_sync_reports_missing_source_instead_of_ignoring_skill(self) -> None:
+        (self.main / SKILL).unlink()
+        self.assertEqual(
+            self.command("codex-worktree", "sync", "--apply"),
+            f"Codex config: skip missing source skill {self.main / SKILL}\n",
+        )
 
     def test_automatic_sync_only_targets_new_checkout(self) -> None:
         other = self.main.parent / "other"
@@ -110,7 +122,18 @@ class SyncTests(unittest.TestCase):
         _ = self.command("git", "worktree", "add", "--detach", str(other))
         self.assertEqual(self.entries()[1]["path"], str(other / SKILL))
         self.assertEqual(len(self.entries()), 3)
-        _ = self.command("codex-worktree", "prepare", str(self.linked))
+        result = subprocess.run(
+            ["codex-worktree", "prepare", str(self.linked)],
+            cwd=self.main,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(
+            result.stderr, f"Codex config: ignore skill {self.linked / SKILL}\n"
+        )
         self.assertEqual(len(self.entries()), 4)
 
     def test_prune_keeps_edited_copies(self) -> None:

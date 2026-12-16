@@ -101,7 +101,9 @@ def sync(
             existing = by_root[root].get(relative, [])
             # A new workspace can start empty and check out the skill later.
             if bool(source) and not (main / relative).is_file():
-                plan.messages.append(f"skip missing source {main / relative}")
+                plan.messages.append(
+                    f"Codex config: skip missing source skill {main / relative}"
+                )
                 continue
             if (
                 bool(source)
@@ -114,7 +116,9 @@ def sync(
                 continue
             plan.remove.update(rule.index for rule in existing)
             if not bool(source):
-                plan.messages.append(f"remove override {destination}")
+                plan.messages.append(
+                    f"Codex config: remove skill override {destination}"
+                )
                 _ = history.get(str(root), {}).pop(str(relative), None)
                 continue
             winner = source[-1]
@@ -122,8 +126,8 @@ def sync(
                 (destination, winner.enabled)
             )
             history.setdefault(str(root), {})[str(relative)] = winner.enabled
-            action = "enable" if winner.enabled else "disable"
-            plan.messages.append(f"{action} {destination}")
+            action = "enable" if winner.enabled else "ignore"
+            plan.messages.append(f"Codex config: {action} skill {destination}")
     return plan
 
 
