@@ -1,0 +1,58 @@
+# worktrees
+
+Run these examples from the main jj checkout. A bare name selects a workspace in
+the current repository. Use `REPO/NAME` to address one from elsewhere.
+
+| Task                                              | Interactive command           |
+| ------------------------------------------------- | ----------------------------- |
+| Stage a checkout without opening Rex              | `worktrees new login`         |
+| Create and open in one step                       | `worktrees new login -o`      |
+| Open or resume                                    | `worktrees open login`        |
+| Rename, keeping the same folder                   | `worktrees rename login auth` |
+| Move to a fresh change on trunk, keeping sessions | `worktrees reset auth`        |
+| Close sessions and keep the checkout              | `worktrees close auth`        |
+| Delete a closed checkout                          | `worktrees remove auth`       |
+| Confirm, close sessions and delete                | `worktrees remove auth -c`    |
+
+Interactive `open` defaults to the calling app. Outside Rex, use
+`worktrees open login --app rex`. With no target, `open` offers a picker. The
+other commands on existing worktrees use the current worktree and fall back to
+the picker.
+
+## Scripting
+
+`worktrees list --current --json` returns an array for the registered repository
+containing the caller. Omit `--current` to list all registered repositories.
+Reading status can snapshot edits. A `free` jj state says nothing about
+ownership. Check `unsaved` and `error`, `open` and `open_errors`, and
+`processes` and `process_error` separately. Process inspection looks at working
+directories and excludes the caller and its ancestors.
+
+Add `--json` to any command in the table and give explicit names. Each parsed
+request writes one object to stdout. Check the exit status and `ok`. On failure,
+inspect `error`, `message`, `blockers` and `partial`. Check `effects` before
+retrying. For example, if `new -o` creates a checkout and Rex fails, use the
+returned `worktree` and `path` to resume. JSON `open` defaults to Rex even
+outside it while Rex is the only supported app. Opening reports session IDs and
+whether each was created and focused. If focus fails with an error, `focused` is
+null.
+
+For `close`, `reset` and `remove`, preview the exact operation first.
+
+```sh
+worktrees remove login --close --dry-run --json
+```
+
+Inspect the path, sessions to close and any running programs. Removal deletes
+ignored files too. Only a successful preview has `can_proceed: true` and a
+`confirmation` token. After approval, supply that token to the same command.
+
+```sh
+worktrees remove login --close --confirm "$token" --json
+```
+
+A token identifies a plan. It cannot grant permission or reserve a checkout. A
+changed checkout, different sessions to close or changed reset revisions require
+a fresh preview. Removal rechecks safety after closing sessions. Surviving
+processes or new edits can leave the checkout in place with `partial: true`. Run
+from a separate session so the caller can receive the result.

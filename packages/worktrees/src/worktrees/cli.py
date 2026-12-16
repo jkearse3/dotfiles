@@ -23,8 +23,10 @@ open in; each leaves the other alone. ``remove`` deletes a worktree's folder
 once it is open nowhere, no program runs in it, and its work is safe.
 Refusals name the commands that clear them. With --close, remove confirms
 and closes sessions first.
-Given no worktree, rename, reset, close, and remove use the current managed
-workspace, falling back to the picker. Open always picks when given no name.
+Interactive rename, reset, close and remove default to the current managed
+workspace, falling back to the picker. Interactive open picks when given no
+name. JSON calls require names and open defaults to the sole supported app.
+Confirm JSON close, reset and remove with a token from --dry-run --json.
 Surfaces, such as Rex sessions, are reached through ``worktrees.surfaces``.
 """
 
@@ -35,6 +37,7 @@ import json
 import shlex
 import sys
 from collections.abc import Callable, Sequence
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from worktrees.commands.close import close_worktree
@@ -57,6 +60,7 @@ from worktrees.commands.repo import (
 from worktrees.commands.reset import reset_worktree
 from worktrees.listing import registered_inventory
 from worktrees.messages import PROGRAM, joined
+from worktrees.operation import Operation, RequestError
 from worktrees.picker import PickerUnavailableError, pick_worktree
 from worktrees.registry import registered_repositories
 from worktrees.surfaces import SurfaceDriver, SurfaceError, all_drivers
@@ -65,6 +69,7 @@ from worktrees.worktree import (
     Repository,
     Worktree,
     WorktreeError,
+    WorktreeNotFoundError,
     check_worktree_name,
     resolve_worktree,
 )
@@ -74,132 +79,160 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the worktrees command line; return its exit status."""
     parser, command_parsers = _parser()
     arguments = parser.parse_args(argv)
-    drivers = all_drivers()
-    cwd = Path.cwd()
+    operation = Operation(
+        command=arguments.command,
+        as_json=arguments.command != "list" and getattr(arguments, "json", False),
+        dry_run=getattr(arguments, "dry_run", False),
+        confirm=getattr(arguments, "confirm", None),
+    )
     try:
-        is_migrate: bool = (
-            arguments.command == "repo" and arguments.repo_command == "migrate"
-        )
-        # Loaded first, so a registry in the old format or breaking its rules
-        # fails every other command alike.
-        registered = [] if is_migrate else registered_repositories()
-        if arguments.command == "list" and arguments.current:
-            registered = [current_repository(cwd, registered)]
-        match arguments.command:
-            case "new":
-                worktree = new_worktree(
-                    arguments.name, arguments.base, cwd, drivers, registered
-                )
-                print(worktree.path)
-                if arguments.open:
-                    try:
-                        open_in_apps(worktree, drivers)
-                    except (SurfaceError, WorktreeError) as error:
-                        command = [PROGRAM, "open", worktree.label]
-                        for driver in drivers:
-                            command.extend(["--app", driver.app_id])
-                        retry = shlex.join(command)
-                        raise WorktreeError(
-                            f"{error}; created {worktree.label}, retry with: {retry}"
-                        ) from error
-            case "open":
-                if (
-                    worktree := _given_or_picked_worktree(
-                        arguments, cwd, drivers, registered
-                    )
-                ) is not None:
-                    apps = _chosen_apps(
-                        arguments.apps, drivers, default=lambda: [_caller_app(drivers)]
-                    )
-                    open_in_apps(worktree, apps)
-                    print(worktree.path)
-            case "rename":
-                # NEW is checked before the picker opens, so a bad NEW never
-                # asks for a worktree.
-                check_worktree_name(arguments.new_name)
-                if (
-                    worktree := _given_or_picked_worktree(
-                        arguments, cwd, drivers, registered
-                    )
-                ) is not None:
-                    rename_worktree(worktree, arguments.new_name, drivers)
-            case "list" if arguments.names:
-                list_worktree_references(cwd, registered)
-            case "list":
-                list_worktrees(
-                    drivers,
-                    cwd,
-                    registered,
-                    as_json=arguments.json,
-                    current=arguments.current,
-                )
-            case "reset":
-                if (
-                    worktree := _given_or_picked_worktree(
-                        arguments, cwd, drivers, registered
-                    )
-                ) is not None:
-                    reset_worktree(worktree, dry_run=arguments.dry_run)
-            case "close":
-                if (
-                    worktree := _given_or_picked_worktree(
-                        arguments, cwd, drivers, registered
-                    )
-                ) is not None:
-                    apps = _chosen_apps(
-                        arguments.apps, drivers, default=lambda: drivers
-                    )
-                    close_worktree(worktree, apps, dry_run=arguments.dry_run)
-            case "remove":
-                if (
-                    worktree := _given_or_picked_worktree(
-                        arguments, cwd, drivers, registered
-                    )
-                ) is not None:
-                    remove_worktree(
-                        worktree,
-                        drivers,
-                        cwd=cwd,
-                        dry_run=arguments.dry_run,
-                        close=arguments.close,
-                        implicit=arguments.worktree is None,
-                    )
-            case "repo":
-                match arguments.repo_command:
-                    case "add":
-                        add_repository(arguments.path, arguments.name, cwd, drivers)
-                    case "rename":
-                        rename_repository(
-                            arguments.repository,
-                            arguments.new_name,
-                            drivers,
-                            registered,
-                        )
-                    case "remove":
-                        remove_repository(
-                            arguments.repository, cwd, drivers, registered
-                        )
-                    case "list":
-                        list_repositories(registered, names_only=arguments.names)
-                    case "migrate":
-                        migrate_registry(drivers, dry_run=arguments.dry_run)
-                    case _:
-                        raise AssertionError(
-                            f"unhandled repo command {arguments.repo_command}"
-                        )
-            case _:
-                raise AssertionError(f"unhandled command {arguments.command}")
+        # Keep progress and diagnostics off the result stream.
+        if operation.as_json:
+            with redirect_stdout(sys.stderr):
+                _dispatch(arguments, operation)
+            print(json.dumps(operation.result()))
+        else:
+            _dispatch(arguments, operation)
     except PickerUnavailableError as error:
         # Without fzf the command still works given a WORKTREE, so show how.
         print(f"{PROGRAM}: {error}; give a WORKTREE instead\n", file=sys.stderr)
         print(command_parsers[arguments.command].format_help(), end="", file=sys.stderr)
         return USAGE_ERROR
     except (WorktreeError, SurfaceError, OSError) as error:
-        if arguments.command == "list" and arguments.json and arguments.current:
+        if operation.as_json:
+            print(json.dumps(operation.result(error)))
+        elif arguments.command == "list" and arguments.json and arguments.current:
             print(json.dumps({"error": "inventory_failed", "message": str(error)}))
         print(f"{PROGRAM}: {error}", file=sys.stderr)
         return 1
     return 0
+
+
+def _dispatch(arguments: argparse.Namespace, operation: Operation) -> None:
+    drivers = all_drivers()
+    cwd = Path.cwd()
+    is_migrate: bool = (
+        arguments.command == "repo" and arguments.repo_command == "migrate"
+    )
+    registered = [] if is_migrate else registered_repositories()
+    if arguments.command == "list" and arguments.current:
+        registered = [current_repository(cwd, registered)]
+    match arguments.command:
+        case "new":
+            worktree = new_worktree(
+                arguments.name, arguments.base, cwd, drivers, registered, operation
+            )
+            operation.target(worktree)
+            operation.effects["created"] = True
+            print(worktree.path)
+            if arguments.open:
+                try:
+                    open_in_apps(worktree, drivers, operation)
+                except (SurfaceError, WorktreeError) as error:
+                    if operation.as_json:
+                        raise
+                    command = [PROGRAM, "open", worktree.label]
+                    for driver in drivers:
+                        command.extend(["--app", driver.app_id])
+                    retry = shlex.join(command)
+                    raise WorktreeError(
+                        f"{error}; created {worktree.label}, retry with: {retry}"
+                    ) from error
+        case "open" | "rename" | "reset" | "close" | "remove":
+            if operation.noninteractive and arguments.worktree is None:
+                raise RequestError("target_required", "give an explicit worktree name")
+            if operation.dry_run and operation.confirm is not None:
+                raise RequestError("invalid_request", "choose --dry-run or --confirm")
+            if arguments.command == "rename":
+                check_worktree_name(arguments.new_name)
+            try:
+                worktree = _given_or_picked_worktree(
+                    arguments, cwd, drivers, registered
+                )
+            except WorktreeNotFoundError as error:
+                if operation.confirm is not None:
+                    raise RequestError(
+                        "stale_confirmation",
+                        "confirmed worktree is no longer available",
+                    ) from error
+                raise
+            if worktree is None:
+                return
+            operation.target(worktree)
+            if (
+                arguments.command in ("close", "reset", "remove")
+                and operation.as_json
+                and not operation.dry_run
+                and operation.confirm is None
+            ):
+                raise RequestError(
+                    "confirmation_required",
+                    "preview with --dry-run --json first, then supply --confirm TOKEN",
+                )
+            match arguments.command:
+                case "open":
+                    apps = _chosen_apps(
+                        arguments.apps,
+                        drivers,
+                        default=lambda: (
+                            drivers
+                            if operation.as_json and len(drivers) == 1
+                            else [_caller_app(drivers)]
+                        ),
+                    )
+                    open_in_apps(worktree, apps, operation)
+                    print(worktree.path)
+                case "rename":
+                    rename_worktree(worktree, arguments.new_name, drivers, operation)
+                case "reset":
+                    reset_worktree(worktree, operation)
+                case "close":
+                    apps = _chosen_apps(
+                        arguments.apps, drivers, default=lambda: drivers
+                    )
+                    close_worktree(worktree, apps, operation)
+                case "remove":
+                    remove_worktree(
+                        worktree,
+                        drivers,
+                        operation,
+                        cwd=cwd,
+                        close=arguments.close,
+                        implicit=arguments.worktree is None,
+                    )
+        case "list" if arguments.names:
+            list_worktree_references(cwd, registered)
+        case "list":
+            list_worktrees(
+                drivers,
+                cwd,
+                registered,
+                as_json=arguments.json,
+                current=arguments.current,
+            )
+        case "repo":
+            match arguments.repo_command:
+                case "add":
+                    add_repository(arguments.path, arguments.name, cwd, drivers)
+                case "rename":
+                    rename_repository(
+                        arguments.repository,
+                        arguments.new_name,
+                        drivers,
+                        registered,
+                    )
+                case "remove":
+                    remove_repository(arguments.repository, cwd, drivers, registered)
+                case "list":
+                    list_repositories(registered, names_only=arguments.names)
+                case "migrate":
+                    migrate_registry(drivers, dry_run=arguments.dry_run)
+                case _:
+                    raise AssertionError(
+                        f"unhandled repo command {arguments.repo_command}"
+                    )
+        case _:
+            raise AssertionError(f"unhandled command {arguments.command}")
 
 
 def _given_or_picked_worktree(
@@ -338,7 +371,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         dest="apps",
         choices=app_ids,
         metavar="APP",
-        help=f"show it in APP; repeat for several (default: the app this runs in; {app_choices})",
+        help=f"show it in APP; repeat for several (default: the calling app, or the sole app with --json; {app_choices})",
     )
 
     rename_help = (
@@ -431,6 +464,19 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         action="store_true",
         help="show the plan and check for blockers without closing or deleting anything",
     )
+
+    for lifecycle in (new, open_, rename, reset, close, remove):
+        _ = lifecycle.add_argument(
+            "--json",
+            action="store_true",
+            help="require explicit names and print one JSON result without prompting",
+        )
+    for disruptive in (reset, close, remove):
+        _ = disruptive.add_argument(
+            "--confirm",
+            metavar="TOKEN",
+            help="apply a named --dry-run --json preview if its targets still match (required to execute with --json)",
+        )
 
     repo = commands.add_parser(
         "repo",

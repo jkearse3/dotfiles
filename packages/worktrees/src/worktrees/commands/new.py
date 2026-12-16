@@ -9,8 +9,10 @@ from pathlib import Path
 
 from worktrees.commands.repo import register_repository
 from worktrees.labels import check_label_fits
+from worktrees.operation import Operation
 from worktrees.surfaces import SurfaceDriver
 from worktrees.worktree import (
+    CreationError,
     Repository,
     RepositoryNotFoundError,
     Worktree,
@@ -28,6 +30,7 @@ def new_worktree(
     cwd: Path,
     drivers: Sequence[SurfaceDriver],
     registered: Sequence[Repository],
+    operation: Operation,
 ) -> Worktree:
     """Create worktree NAME of the repository CWD is in, on BASE.
 
@@ -55,10 +58,19 @@ def new_worktree(
         def suggested_add(repository_name: str) -> str:
             return f"worktrees repo add --name {repository_name}; then run: worktrees new {shlex.quote(name)}"
 
-        repository, report = register_repository(
+        registration = register_repository(
             checkout, None, drivers, suggested_add=suggested_add, new_worktree_name=name
         )
-        print(report, file=sys.stderr)
+        repository = registration.repository
+        if registration.changed:
+            operation.effects["registered"] = repository.name
+        print(registration.report, file=sys.stderr)
     else:
         check_label_fits(repository.name, name, drivers)
-    return create_worktree(name, base, cwd, repository)
+    try:
+        return create_worktree(name, base, cwd, repository)
+    except CreationError as error:
+        if error.observed is not None:
+            operation.target(error.observed)
+            operation.details["workspace_present"] = True
+        raise

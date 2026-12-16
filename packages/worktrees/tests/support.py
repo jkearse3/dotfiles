@@ -79,6 +79,8 @@ match arguments:
     case ["api", "call", "client.list", _]:
         reply({"clients": state["clients"]})
     case ["api", "call", "client.perform", request]:
+        if os.environ.get("REX_STUB_FAIL_FOCUS"):
+            sys.exit("local client disconnected")
         reply({"performed_by": json.loads(request)["client_id"]})
     case ["api", "call", "session.view", request]:
         session_id = json.loads(request)["session_id"]

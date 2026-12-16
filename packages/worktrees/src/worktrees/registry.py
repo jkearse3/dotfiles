@@ -305,7 +305,7 @@ def _load() -> _Loaded:
         if old_registry_path().exists():
             raise OldRegistryError() from None
         return _Loaded(document={}, repositories=[])
-    except OSError as error:
+    except (OSError, UnicodeError) as error:
         raise RegistryError(f"could not read the registry {path}: {error}") from error
 
     try:
@@ -351,8 +351,13 @@ def _parse(text: str) -> _Loaded:
                 f'repository {name!r} must be an object with a string "path"'
             )
 
-        checkout = Path(path).expanduser()
-        folder = os.path.realpath(checkout)
+        try:
+            checkout = Path(path).expanduser()
+            folder = os.path.realpath(checkout)
+        except (RuntimeError, ValueError) as error:
+            raise _RuleError(
+                f"invalid path for repository {name!r}: {error}"
+            ) from error
         if folder in folders:
             raise _RuleError(
                 f"repositories {folders[folder]!r} and {name!r} name the same folder, {folder}"

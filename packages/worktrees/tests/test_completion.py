@@ -196,6 +196,12 @@ class CompletionTests(unittest.TestCase):
     def test_completes_each_subcommands_options(self) -> None:
         for shell in SHELLS:
             with self.subTest(shell=shell):
+                for command in ("new", "open", "rename", "reset", "close", "remove"):
+                    flags = self.candidates(shell, f"worktrees {command} --")
+                    self.assertIn("--json", flags)
+                    self.assertEqual(
+                        "--confirm" in flags, command in ("reset", "close", "remove")
+                    )
                 self.assertIn("--open", self.candidates(shell, "worktrees new --"))
                 self.assertIn("--close", self.candidates(shell, "worktrees remove --"))
                 self.assertIn("--base", self.candidates(shell, "worktrees new --"))

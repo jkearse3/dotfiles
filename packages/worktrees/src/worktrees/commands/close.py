@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Sequence
 
+from worktrees.operation import Operation, checkout_identity
 from worktrees.surfaces import (
     OpenSurface,
     SurfaceDriver,
@@ -15,10 +16,17 @@ from worktrees.worktree import Worktree, WorktreeError, main_checkout
 
 
 def close_worktree(
-    worktree: Worktree, drivers: Sequence[SurfaceDriver], *, dry_run: bool
+    worktree: Worktree, drivers: Sequence[SurfaceDriver], operation: Operation
 ) -> None:
     """Show the sessions first, then close them unless this is a dry run."""
     surfaces = open_surfaces(worktree, drivers)
+    if operation.noninteractive:
+        operation.check_plan(
+            worktree,
+            checkout_identity(worktree),
+            surfaces,
+            apps=sorted(driver.app_id for driver in drivers),
+        )
     if len(surfaces) == 0:
         apps = " or ".join(driver.app_name for driver in drivers)
         print(
@@ -26,11 +34,12 @@ def close_worktree(
         )
         return
 
-    describe_closures(surfaces)
-    if dry_run:
+    if not operation.as_json:
+        describe_closures(surfaces)
+    if operation.dry_run:
         print("Dry run; nothing changed.")
         return
-    close_surfaces(worktree, surfaces)
+    close_surfaces(worktree, surfaces, operation)
 
 
 def describe_closures(surfaces: Sequence[OpenSurface]) -> None:
@@ -40,14 +49,23 @@ def describe_closures(surfaces: Sequence[OpenSurface]) -> None:
     _ = sys.stdout.flush()
 
 
-def close_surfaces(worktree: Worktree, surfaces: Sequence[OpenSurface]) -> None:
+def close_surfaces(
+    worktree: Worktree, surfaces: Sequence[OpenSurface], operation: Operation
+) -> None:
     """Close the caller last, attempting to show the main checkout before it exits."""
     caller = next(
         (entry for entry in surfaces if entry.driver.holds_caller(entry.surface)), None
     )
+    closed: list[str] = []
+
+    def close(entry: OpenSurface) -> None:
+        entry.driver.close(entry.surface)
+        closed.append(entry.surface.id)
+        operation.effects["closed"] = closed
+
     for entry in surfaces:
         if entry is not caller:
-            entry.driver.close(entry.surface)
+            close(entry)
     if caller is not None:
         try:
             caller.driver.return_to_checkout(
@@ -55,4 +73,4 @@ def close_surfaces(worktree: Worktree, surfaces: Sequence[OpenSurface]) -> None:
             )
         except (SurfaceError, WorktreeError, OSError) as error:
             print(f"Could not show the main checkout: {error}", file=sys.stderr)
-        caller.driver.close(caller.surface)
+        close(caller)

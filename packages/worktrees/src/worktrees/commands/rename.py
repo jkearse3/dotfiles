@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from worktrees.labels import check_label_fits
 from worktrees.messages import joined
+from worktrees.operation import Operation
 from worktrees.relabel import (
     Relabel,
     check_surface_ids,
@@ -26,7 +27,10 @@ from worktrees.worktree import (
 
 
 def rename_worktree(
-    worktree: Worktree, name: str, drivers: Sequence[SurfaceDriver]
+    worktree: Worktree,
+    name: str,
+    drivers: Sequence[SurfaceDriver],
+    operation: Operation,
 ) -> None:
     """Rename WORKTREE to ``REPO/NAME``: its jj workspace, then its surfaces.
 
@@ -74,10 +78,17 @@ def rename_worktree(
         )
 
     renamed = rename_workspace(worktree, name)
+    operation.target(renamed)
+    operation.effects["renamed_from"] = worktree.label
     done, failures = relabel_surfaces(
         [Relabel(entry=entry, label=renamed.label) for entry in to_rename]
     )
 
+    operation.effects["relabeled"] = [item.entry.surface.id for item in done]
+    operation.details["failed_sessions"] = [
+        item.entry.surface.id for item, _ in failures
+    ]
+    operation.details["adopted"] = [entry.surface.id for entry in adopted]
     print(
         _rename_summary(worktree, renamed, [relabel.entry for relabel in done], adopted)
     )

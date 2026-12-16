@@ -5,6 +5,7 @@ from __future__ import annotations
 import shlex
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from worktrees.labels import check_label_fits, label_limit_message
@@ -80,10 +81,19 @@ def add_repository(
         command = f"worktrees repo add --name {repository_name}"
         return command if path is None else f"{command} {shlex.quote(str(checkout))}"
 
-    _, report = register_repository(
+    registration = register_repository(
         checkout, name, drivers, suggested_add=suggested_add
     )
-    print(report)
+    print(registration.report)
+
+
+@dataclass(frozen=True)
+class Registration:
+    """The result observed under the lock, including who changed the registry."""
+
+    repository: Repository
+    report: str
+    changed: bool
 
 
 def register_repository(
@@ -93,11 +103,11 @@ def register_repository(
     *,
     suggested_add: Callable[[str], str],
     new_worktree_name: str | None = None,
-) -> tuple[Repository, str]:
+) -> Registration:
     """Register the main checkout CHECKOUT under REQUESTED_NAME.
 
     Without REQUESTED_NAME, it is registered under its folder name. Returns the
-    registered repository and a line saying what happened. Under the registry's
+    registration result, including whether this call wrote it. Under the registry's
     lock, NEW_WORKTREE_NAME, the name of a worktree new is about to create, is
     checked first when given: a label ``<name>/NEW_WORKTREE_NAME`` longer than
     one of DRIVERS' apps accepts is refused with check_label_fits's message,
@@ -125,9 +135,10 @@ def register_repository(
             if new_worktree_name is not None:
                 check_label_fits(existing.name, new_worktree_name, drivers)
             if requested_name is None or requested_name == existing.name:
-                return (
+                return Registration(
                     existing,
                     f"{display_path(checkout)} is already registered as {existing.name}",
+                    changed=False,
                 )
             raise WorktreeError(
                 f"{display_path(checkout)} is already registered as {existing.name}; "
@@ -162,14 +173,16 @@ def register_repository(
 
         if taken is not None:
             moved = registry.move(name, checkout)
-            return (
+            return Registration(
                 moved,
                 f"Moved {name} from {display_path(taken.checkout)} to {display_path(checkout)}",
+                changed=True,
             )
         added = registry.add(name, checkout)
-        return (
+        return Registration(
             added,
             f"Registered {display_path(checkout)} as {name}, so its worktrees are managed",
+            changed=True,
         )
 
 

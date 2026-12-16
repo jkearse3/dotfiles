@@ -291,6 +291,10 @@ class UnregisteredRepositoryError(WorktreeError):
         )
 
 
+class WorktreeNotFoundError(WorktreeError):
+    """The requested label no longer resolves in the inventory."""
+
+
 def resolve_worktree(
     reference: str, cwd: Path, inventory: Inventory, registered: Sequence[Repository]
 ) -> Worktree:
@@ -322,7 +326,9 @@ def resolve_worktree(
     for worktree in inventory.worktrees:
         if worktree.label == label:
             return worktree
-    raise WorktreeError(f"no worktree {label}; create it with: worktrees new NAME")
+    raise WorktreeNotFoundError(
+        f"no worktree {label}; create it with: worktrees new NAME"
+    )
 
 
 def check_worktree_name(name: str) -> None:
@@ -334,6 +340,14 @@ def check_worktree_name(name: str) -> None:
         raise WorktreeError(
             "the name must be one path component that does not start with -"
         )
+
+
+class CreationError(WorktreeError):
+    """jjx failed after it may have added a workspace."""
+
+    def __init__(self, message: str, observed: Worktree | None) -> None:
+        super().__init__(message)
+        self.observed = observed
 
 
 def create_worktree(
@@ -357,11 +371,20 @@ def create_worktree(
     # runs in CWD so a BASE such as @ means the caller's workspace's revision.
     command = ["jjx", "workspace", "add", "--name", name, f"--revision={base}"]
     result = _run(command, cwd=cwd, stderr=None)
-    if result.returncode != 0:
-        raise WorktreeError("jjx workspace add failed; see its output above")
     root = result.stdout.removesuffix("\n")
-    if root == "":
-        raise WorktreeError("jjx workspace add did not report the worktree's folder")
+    if result.returncode != 0 or root == "":
+        message = (
+            "jjx workspace add failed; see its output above"
+            if result.returncode != 0
+            else "jjx workspace add did not report the worktree's folder"
+        )
+        try:
+            observed = next(
+                (w for w in repository_worktrees(repository) if w.name == name), None
+            )
+        except (OSError, WorktreeError):
+            observed = None
+        raise CreationError(message, observed)
     return Worktree(label=f"{repository.name}/{name}", path=Path(root))
 
 
@@ -530,13 +553,23 @@ def read_status(worktree: Worktree) -> WorktreeStatus:
     return WorktreeStatus(revisions=tuple(revisions))
 
 
-def start_on_trunk(worktree: Worktree) -> None:
+def revision_id(worktree: Worktree, revset: str) -> str:
+    """Resolve exactly one commit for a reset preview or confirmation."""
+    commits = _jj(
+        worktree, "log", "--no-graph", "-r", revset, "-T", 'commit_id ++ "\\n"'
+    ).splitlines()
+    if len(commits) != 1:
+        raise WorktreeError(f"{revset} must resolve to one revision")
+    return commits[0]
+
+
+def start_on_trunk(worktree: Worktree, destination: str = TRUNK) -> None:
     """Move WORKTREE's working copy to a new empty change on trunk().
 
     jj abandons the old working copy when it was empty and undescribed; other
     revisions stay in the repository. Raises WorktreeError when jj fails.
     """
-    _ = _jj(worktree, "new", TRUNK)
+    _ = _jj(worktree, "new", destination)
 
 
 def delete_checkout(worktree: Worktree, *, dry_run: bool) -> None:

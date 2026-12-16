@@ -99,7 +99,10 @@ class HelpTests(WorktreesTestCase):
             "close only APP's sessions; repeat for several (default: every app; rex)",
             help_of("close"),
         )
-        self.assertIn("(default: the app this runs in; rex)", help_of("open"))
+        self.assertIn(
+            "(default: the calling app, or the sole app with --json; rex)",
+            help_of("open"),
+        )
         self.assertIn(
             'lists an {"app", "id"} object per Rex session it is open in',
             help_of("list"),
