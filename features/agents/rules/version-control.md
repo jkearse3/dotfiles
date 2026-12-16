@@ -1,7 +1,7 @@
 # Version Control
 
-- In a Git repo, run `jjx ensure` before anything else; if it fails, change
-  nothing.
+- Before the first jj command in each Git checkout, run `jjx ensure` there. If
+  it fails, report the error and stop.
 - Use jj, not Git, unless the user asks for Git.
 - Work on top of `@` unless told otherwise.
 - Create a bookmark for the task's work.
