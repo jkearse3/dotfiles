@@ -44,14 +44,17 @@ scope in full, reading the rest of the repository as context.
      changes production, shared, or other non-disposable state.
    - `landing` and `text`: a listed claim that what it describes does not bear
      out; check each one, since text goes stale a sentence at a time and a
-     sample misses most of it. Every description must state nothing false, but
-     only one whose revision's author email is the repository's configured user
-     email (`jj config get user.email`, or `git config user.email` without jj)
-     must also account for its diff and follow the format rules: run
-     `printf '%s\n' "$desc" | commit-message validate --require-body --conventional`
-     on each such description, dropping `--conventional` when repository docs
-     define their own format, and judge the rules it cannot check by reading.
-     Name neither email in the result.
+     sample misses most of it. Check every description for false claims.
+     - Compare each revision's author email with the repository's configured
+       user email (`jj config get user.email`, or `git config user.email`
+       without jj). Name neither email in the result.
+     - Only for matching revisions, check that the description accounts for the
+       diff and follows the format rules. Run
+       `printf '%s\n' "$desc" | commit-message validate --require-body --conventional`,
+       dropping `--conventional` when repository docs define their own format,
+       and judge the rules it cannot check by reading.
+     - When reviewing per revision, also check each matching revision against
+       Sequencing in `finalize-changes` for separable concerns.
 4. **Load `dependencies.md`** beside this file when the target changes a
    dependency version, lockfile, or package source.
 

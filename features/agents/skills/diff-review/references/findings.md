@@ -18,10 +18,15 @@ The diff need not be perfect.
 - `landing`: a build, test, or lint check fails, or `commit-message validate`
   fails on a description by the configured user; a declared criterion is missed
   or only partly met; the target makes visible something a declared complete
-  list of what it may make visible does not call for; when reviewed per
-  revision, a revision relies on a later one to build, pass its checks, or keep
-  working, unless a decision accepts a breaking change the revision declares;
-  when reviewed as a whole, a material mismatch with the stated intent.
+  list of what it may make visible does not call for.
+  - Per revision, flag any revision that relies on a later one to build, pass
+    its checks, or keep working, unless a decision accepts a breaking change the
+    revision declares.
+  - Only in per-revision reviews, flag a revision by the configured user that
+    combines concerns that can land separately under Sequencing in
+    `finalize-changes`. Name the concerns and show an order that leaves each
+    revision valid.
+  - When reviewing as a whole, flag a material mismatch with the stated intent.
 - `behavior`: a wrong result, lost or corrupted data, a crash or hang, a failure
   hidden or reported as success, or something that worked before breaking, such
   as a caller, configuration key, or stored data.

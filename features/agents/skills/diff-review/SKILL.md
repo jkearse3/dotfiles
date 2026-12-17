@@ -3,8 +3,9 @@ name: diff-review
 description: >-
   Reviews finalized revisions, ranges, or branches in a local jj or Git
   repository, read-only, for defects that should block merging and for declared
-  criteria, through a fresh reviewer. Use when the user asks to review a local
-  revision, commit, stack, bookmark, or branch. Not for working changes
+  criteria through a fresh reviewer, including atomicity of the configured
+  user's revisions in per-revision reviews. Use when the user asks to review a
+  local revision, commit, stack, bookmark, or branch. Not for working changes
   (finalize them with finalize-changes first), pull requests not yet fetched
   (use pr-review), or fixing findings (use diff-fix).
 ---
