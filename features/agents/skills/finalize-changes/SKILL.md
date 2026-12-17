@@ -2,25 +2,23 @@
 name: finalize-changes
 description: >-
   Shapes verified working changes or authorized mutable history in a jj
-  repository into the fewest coherent, fully described revisions: creating,
-  splitting, squashing, reordering, and rewording them, and leaving a clean
-  state. Use when working changes are verified and ready to commit or when
-  existing history in the task's stack needs shaping. Not for producing or
+  repository into independently valid revisions, one reviewable concern each,
+  leaving a clean working copy. Use when verified changes are ready to commit or
+  when existing history in the task's stack needs shaping. Not for producing or
   repairing repository content, verification, review, publication, or releases.
 ---
 
 # Finalize Changes
 
-Turn verified changes into the fewest coherent, described, independently valid
-revisions, keeping the final tree unchanged.
+Split, squash, order, and describe verified changes by concern, keeping the
+final tree unchanged.
 
 ## Input
 
 - Target: `@`, or an explicit revset, revision, or task-owned bookmark range
   within the task's stack. Never infer a rewrite boundary from unrelated
   ancestry.
-- Default to the fewest coherent revisions. "Single revision", "describe only",
-  and "do not split" mean one revision.
+- "Single revision", "describe only", and "do not split" mean one revision.
 - Stop if the changes are unverified or still in progress, the target is empty
   or has descendants outside the task's stack, or its base or boundary is
   ambiguous.
@@ -30,8 +28,8 @@ revisions, keeping the final tree unchanged.
 1. Record the target tip's commit ID as `old_tip`.
 2. Propose revisions that satisfy Sequencing; existing boundaries and order are
    not constraints.
-   - If a requested single revision is incoherent, ask to narrow it or allow
-     more.
+   - If a requested single revision combines separable concerns, ask to narrow
+     it or allow more.
    - If no arrangement makes every revision valid, stop without mutating; never
      change content to make one valid.
 3. Before composing each description, reread
@@ -41,7 +39,8 @@ revisions, keeping the final tree unchanged.
 4. Shape the revisions, structure first, then descriptions:
    - `jj split -r <rev> -m "$desc" <paths>`; the remainder needs its own
      description.
-   - A file needed in two revisions cannot be split by path; combine them.
+   - For shared files, use a noninteractive diff tool with `jj split --tool` to
+     select just the changes for the first revision.
    - `jj squash --from <src> --into <dst> -m "$desc"`.
    - Reorder with `jj rebase -r <rev> --insert-after|--insert-before <rev>`;
      never `--source`, and never across a merge or outside the target.
@@ -57,9 +56,9 @@ revisions, keeping the final tree unchanged.
 
 ## Sequencing
 
-The caller sets the granularity; these rules set boundaries and order within it.
-
-- Coherent: one description explains it as one reviewable concern.
+- Give each independently reviewable concern its own revision. If one concern
+  can land first and leave a valid revision, separate it from the next even when
+  they touch the same files.
 - Independently valid: if history stopped there, it builds, passes checks, and
   is safe to deploy.
   - Interfaces stay usable by consumers it cannot update, and persisted state
@@ -80,5 +79,6 @@ The caller sets the granularity; these rules set boundaries and order within it.
 
 ## Boundaries
 
-- Always pass `-m`; never open an editor or interactive selector.
+- Always pass `-m` for descriptions. Never open an interactive editor or
+  selector.
 - Stop rather than absorb, discard, or move unrelated working changes.
