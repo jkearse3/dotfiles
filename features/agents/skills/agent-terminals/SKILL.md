@@ -3,9 +3,9 @@ name: agent-terminals
 description: >-
   Runs jobs, servers, and helper agent programs in Rex terminals the user can
   watch: launching them interactively, learning when they finish, collecting an
-  agent's report from a file, and cleaning up. Use before starting any job,
-  server, or agent program in a Rex terminal. Not for the harness's built-in
-  subagents.
+  agent's report from a file, and closing panes as work finishes. Use before
+  starting any job, server, or agent program in a Rex terminal. Not for the
+  harness's built-in subagents.
 ---
 
 # Agent Terminals
@@ -34,8 +34,21 @@ that override it.
   check for an agent's report file, since an agent stays open after its task; if
   your harness cannot run one, check on it at the start of each of your turns.
   Say you are watching only when something is.
-- End an agent by closing its terminal, and clean up everything you started once
-  you have what you need from it.
+
+## Cleanup
+
+- As soon as a job finishes, collect its exit status and any output you need,
+  even on failure.
+- Collect an agent's report as soon as it's complete.
+- Close the pane immediately after collecting the result unless the user asked
+  you to keep it open. Closing an agent's pane ends the agent.
+- Clean up anything else you started, including servers, as soon as it's no
+  longer needed.
+- Before opening another terminal, catch up on any finished work in panes you
+  opened. Collect results and close panes as above.
+- Before ending your turn, check every pane you opened. Leave open only those
+  still needed for ongoing work or that the user asked you to keep. Say what
+  remains open and why.
 
 ## Facts
 
