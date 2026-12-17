@@ -1,13 +1,13 @@
 ---
 name: implement
 description: >-
-  Implements an agreed change in a jj repository by planning, verifying, and
-  landing one revision at a time, then reviews and fixes what it built with
-  diff-fix unless the user defers review for a draft. Use when the user asks to
-  implement, build, or carry out a change from a request, issue, plan, note, or
-  spec, to draft or iterate on a change without review yet, or says a draft is
-  ready for review. Not for fixing findings on other finalized work (use
-  diff-fix), read-only investigation or review, Git-only checkouts, or
+  Splits an agreed change in a jj repository into reviewable concerns before
+  editing, verifies and lands each in turn, then reviews and fixes the result
+  with diff-fix unless the user defers review for a draft. Use when the user
+  asks to implement, build, or carry out a change from a request, issue, plan,
+  note, or spec, to draft or iterate on a change without review yet, or says a
+  draft is ready for review. Not for fixing findings on other finalized work
+  (use diff-fix), read-only investigation or review, Git-only checkouts, or
   publication.
 ---
 
@@ -106,11 +106,12 @@ The record holds:
 - `Spec`: the path of the agreed spec and the date the user agreed it or handed
   it over; otherwise, the visible changes the input settles, with evidence from
   `Input`, or an explanation that the work makes none;
-- `Revisions`: one list of revisions the run landed or changed, with their
-  change and commit IDs, criteria served, check commands and results, each
-  noticeable choice the agreement did not settle with the option it rejected,
-  and unsettled suspected defects. If interrupted, record any unfinished attempt
-  and where to find it separately from landed results;
+- `Revisions`: the remaining concerns in order and, separately, the revisions
+  the run landed or changed, with their change and commit IDs, criteria served,
+  check commands and results, each noticeable choice the agreement did not
+  settle with the option it rejected, and unsettled suspected defects. If
+  interrupted, record any unfinished attempt and where to find it separately
+  from landed results;
 - `Outcome`, written at the end, with `diff-fix`'s outcome appended when a
   review runs.
 
@@ -120,9 +121,14 @@ The record holds:
    - If the input leaves the behavior or a decision expensive to change later
      unsettled, use `spec` and get agreement before building. Record the
      agreement in `Spec`; it bounds the work.
-   - Keep the order and boundaries of any agreed milestones instead of making a
-     second roadmap.
+   - Before editing, read Sequencing in `finalize-changes`. Record each
+     independently landable concern in dependency order under `Revisions`,
+     preserving agreed milestone boundaries and order.
+   - For distinct behaviors that must land together, record what would break if
+     either landed first.
 2. **Build and verify the next revision.**
+   - Edit only the next concern. If you discover another, update the remaining
+     order before working on it.
    - Establish the authorized parent or fold target before editing, and put a
      fresh working copy where the change belongs.
    - The same agent plans, edits, and runs the applicable checks, noting any
@@ -152,8 +158,8 @@ The record holds:
    - Do not continue with unresolved conflicts or known failures.
    - Before advancing an agreed milestone, confirm its checks pass at its tip;
      reuse results on the same tree.
-   - Record the landed revision, its verification, and its noticeable choices,
-     and update any affected entries after a fold.
+   - Move the concern from planned to landed, record its verification and
+     choices, and update any affected entries after a fold.
    - Take the next revision from what is now landed.
    - When no work remains, confirm the agreed criteria. When review is deferred,
      then review the whole draft once for defects as the Trace section of
