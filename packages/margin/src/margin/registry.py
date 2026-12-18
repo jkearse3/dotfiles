@@ -43,7 +43,7 @@ class Registration:
             pass
         return self.path.name
 
-    def url(self, origin: str) -> str:
+    def url(self, origin: str = "") -> str:
         """Keep relative paths intact for links and attachments."""
         relative = self.path.relative_to(self.root).as_posix()
         return f"{origin}/{self.token}/{quote(relative)}"
@@ -96,6 +96,13 @@ class Registry:
                 return False
             del self._tokens[entry.token]
             return True
+
+    def dismiss(self, token: str) -> None:
+        """Ignore stale browser rows, including ones for a re-registered path."""
+        with self._lock:
+            entry = self._tokens.pop(token, None)
+            if entry is not None:
+                del self._paths[entry.path]
 
     def __len__(self) -> int:
         with self._lock:

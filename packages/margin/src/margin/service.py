@@ -18,7 +18,7 @@ from typing import Literal
 
 from margin.server import DocumentServer
 
-Action = Literal["serve", "list", "close", "status", "stop", "force-stop"]
+Action = Literal["serve", "index", "list", "close", "status", "stop", "force-stop"]
 _SOCKET = Path("server.sock")
 _TIMEOUT = 5
 _VERSION = 1
@@ -29,7 +29,7 @@ class ServiceError(Exception):
 
 
 def request(action: Action, path: Path | None = None) -> str:
-    """Send one request from the CLI. Only serving starts a missing owner.
+    """Send one request from the CLI. Only serve and open start a missing owner.
 
     Use a relative socket address for short Unix socket path limits. The CLI
     resolves file arguments before entering the private runtime directory.
@@ -82,7 +82,7 @@ def _exchange(action: Action, path: Path | None) -> str:
                         return ""
                     if action == "close":
                         raise ServiceError(f"not registered: {path}")
-                    if action != "serve":
+                    if action not in ("serve", "index"):
                         return "stopped"
                     _start(lock.fileno())
 
@@ -185,6 +185,8 @@ def _dispatch(server: DocumentServer, payload: bytes) -> tuple[str, bool]:
             if not path.is_absolute() or not path.is_file():
                 raise ServiceError(f"{path} is not a file")
             return server.registry.register(path).url(server.origin), False
+        case [1, "index", ""]:
+            return server.origin + server.index_path, False
         case [1, "list", ""]:
             return "\n\n".join(
                 f"{_display(entry.title())}\n  {_display(str(entry.path))}\n  {entry.url(server.origin)}"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import secrets
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -18,6 +19,7 @@ from margin.comments import (
     parse_comment_draft,
     parse_comment_status,
 )
+from margin.index import render_index
 from margin.prompt import compose_prompt
 from margin.registry import Registration, Registry
 from margin.render import MERMAID_SCRIPT_PATH, render_page
@@ -48,6 +50,9 @@ class DocumentServer(ThreadingHTTPServer):
         super().__init__((_BIND_ADDRESS, 0), _DocumentRequestHandler)
         self.origin = f"http://{_URL_HOST}:{self.server_address[1]}"
         self.registry = Registry()
+        # The private index grants management access. Its URL never appears
+        # on report pages, whose tokens grant only their own root.
+        self.index_path = f"/-/documents/{secrets.token_urlsafe(24)}"
         self.mermaid_script = mermaid_script
 
 
@@ -59,6 +64,11 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         server = cast(DocumentServer, self.server)
         url = urlsplit(self.path)
+
+        if url.path == server.index_path:
+            page = render_index(server.registry.entries(), server.index_path)
+            self._send(page.encode(), "text/html; charset=utf-8", is_index=True)
+            return
 
         if unquote(url.path) == MERMAID_SCRIPT_PATH:
             self._send(
@@ -101,6 +111,15 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         server = cast(DocumentServer, self.server)
+        path = urlsplit(self.path).path
+        dismiss = f"{server.index_path}/dismiss/"
+        if path.startswith(dismiss):
+            server.registry.dismiss(path.removeprefix(dismiss))
+            self.send_response(HTTPStatus.SEE_OTHER)
+            self.send_header("Location", server.index_path)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         match = self._target(server)
         if match is None:
             self.send_error(HTTPStatus.NOT_FOUND)
@@ -167,6 +186,7 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
         status: HTTPStatus = HTTPStatus.OK,
         *,
         is_margin_script: bool = False,
+        is_index: bool = False,
     ) -> None:
         # IS_MARGIN_SCRIPT marks margin's own page and Mermaid bundle, the only
         # responses allowed to run script on this origin. Anything else, such
@@ -177,7 +197,13 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         # Reloading must show the file as it is on disk now.
         self.send_header("Cache-Control", "no-store")
-        if not is_margin_script:
+        if is_index:
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
+                "frame-ancestors 'none'; base-uri 'none'",
+            )
+        elif not is_margin_script:
             self.send_header("Content-Security-Policy", "sandbox")
         self.end_headers()
         _ = self.wfile.write(body)

@@ -28,7 +28,7 @@ def create_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
 
     for command, summary in (
-        ("open", "serve a file locally and open it in the browser"),
+        ("open", "open a file or the active document list in the browser"),
         ("serve", "serve a file locally without opening a browser"),
     ):
         server_command = commands.add_parser(
@@ -46,6 +46,7 @@ def create_parser() -> argparse.ArgumentParser:
         _ = server_command.add_argument(
             "document",
             metavar="FILE",
+            nargs="?" if command == "open" else None,
             type=Path,
             help="file to serve, usually Markdown",
         )
@@ -115,12 +116,15 @@ def main() -> int:
         elif command == "stop":
             print(request("force-stop" if cast(bool, namespace.force) else "stop"))
         else:
-            document = cast(Path, namespace.document)
-            if not document.is_file():
-                parser.error(f"{document} is not a file")
-            if command == "prompt":
-                return _prompt(document)
-            url = request("serve", document.resolve())
+            document = cast(Path | None, namespace.document)
+            if document is None:
+                url = request("index")
+            else:
+                if not document.is_file():
+                    parser.error(f"{document} is not a file")
+                if command == "prompt":
+                    return _prompt(document)
+                url = request("serve", document.resolve())
             # Only the URL goes to stdout. Use the calling terminal's opener.
             print(url, flush=True)
             if command == "open" and not _open_in_browser(url):

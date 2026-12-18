@@ -13,4 +13,4 @@ dependencies = ["markdown-it-py", "mdit-py-plugins"]
 margin = "margin.cli:main"
 
 [tool.setuptools.package-data]
-margin = ["anchor.js", "page.css", "page.js"]
+margin = ["anchor.js", "index.css", "page.css", "page.js"]
