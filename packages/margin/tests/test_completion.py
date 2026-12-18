@@ -76,6 +76,10 @@ class CompletionTests(unittest.TestCase):
                     self.assertIn(
                         "--force", candidates(shell, "margin stop --", Path(folder))
                     )
+                    self.assertEqual(
+                        {"--long", "--help"},
+                        candidates(shell, "margin list --", Path(folder)),
+                    )
                     for command in ("open", "serve", "prompt", "close"):
                         self.assertIn(
                             "spec.md",

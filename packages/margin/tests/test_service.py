@@ -74,7 +74,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.margin.run("status").stdout, "stopped\n")
         first = self.margin.run("serve", str(self.document)).stdout.strip()
         second = self.margin.run("serve", str(other)).stdout.strip()
-        listing = self.margin.run("list").stdout
+        listing = self.margin.run("list", "--long").stdout
         self.assertEqual(listing.count("Test"), 2)
         for document, url in ((self.document, first), (other, second)):
             self.assertIn(str(document.resolve()), listing)
@@ -88,17 +88,73 @@ class ServiceTests(unittest.TestCase):
         _ = self.margin.run("close", str(other))
         self.assertEqual(fetch(second)[0], 404)
         self.assertEqual(fetch(first)[0], 200)
-        self.assertNotIn(str(other.resolve()), self.margin.run("list").stdout)
+        self.assertNotIn(str(other.resolve()), self.margin.run("list", "--long").stdout)
         _ = self.margin.run("close", self.document.name, cwd=self.root)
         self.assertIn("0 registered", self.margin.run("status").stdout)
         _ = self.margin.run("stop")
         self.assertEqual(self.margin.run("status").stdout, "stopped\n")
 
+    def test_compact_list_distinguishes_duplicate_paths_at_caller_width(self) -> None:
+        prefix = "2026-12-18-120749-margin-"
+        for topic in ("alpha", "beta"):
+            report = self.root / (prefix + topic) / "docs" / self.document.name
+            report.parent.mkdir(parents=True)
+            _ = report.write_text("# A long verification report with a shared title")
+            _ = self.margin.run("serve", str(report))
+
+        self.margin.env["COLUMNS"] = "120"
+        wide = self.margin.run("list").stdout
+        self.assertIn("…/" + prefix + "alpha/docs/verification.md", wide)
+        self.assertNotIn("http://", wide)
+        self.assertNotIn(str(self.root.resolve()), wide)
+        self.margin.env["COLUMNS"] = "42"
+        lines = self.margin.run("list").stdout.splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0].split(), ["ID", "TITLE", "LOCATION"])
+        for line in lines:
+            self.assertLessEqual(len(line), 42)
+        self.assertTrue(lines[1].startswith("@2  A long"))
+        self.assertIn("beta", lines[1])
+        self.assertIn("alpha", lines[2])
+        self.assertIn(
+            "@2  A long verification report", self.margin.run("list", "--long").stdout
+        )
+
+    def test_clipped_groups_keep_distinct_locations(self) -> None:
+        def register(time_stamp: str, topic: str) -> Path:
+            report = self.root / f"2026-12-18-{time_stamp}-{topic}" / self.document.name
+            report.parent.mkdir()
+            _ = report.write_text(
+                "# Verification of Markdown links in the command-line interface"
+            )
+            _ = self.margin.run("serve", str(report))
+            return report
+
+        def check_locations(columns: int, count: int) -> None:
+            self.margin.env["COLUMNS"] = str(columns)
+            rows = self.margin.run("list").stdout.splitlines()[1:]
+            self.assertEqual(len(rows), count)
+            self.assertLessEqual(max(map(len, rows)), columns)
+            self.assertEqual(len({row.split()[-1] for row in rows}), count)
+            self.assertIn("links", rows[-2])
+            self.assertIn("titles", rows[-1])
+
+        topics = ("fix-markdown-command-line-titles", "fix-markdown-command-line-links")
+        for topic in topics:
+            _ = register("120749", topic)
+        extra = register("120749", "add-item")
+        check_locations(42, 3)
+        _ = self.margin.run("close", str(extra))
+        for topic in topics:
+            _ = register("142017", topic)
+        check_locations(80, 4)
+
     def test_listed_unicode_path_round_trips_without_terminal_escapes(self) -> None:
         report = self.root / "Review\u00a0A\u202f👩\u200d💻.md"
         _ = report.write_text("# Heading\x1b[31m")
         url = self.margin.run("serve", str(report)).stdout
-        listing = self.margin.run("list").stdout
+        self.assertNotIn("\x1b", self.margin.run("list").stdout)
+        listing = self.margin.run("list", "--long").stdout
         self.assertNotIn("\x1b", listing)
         path = listing.splitlines()[1].removeprefix("  ")
         self.assertEqual(path, str(report.resolve()))

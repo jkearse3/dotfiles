@@ -12,10 +12,10 @@ import subprocess
 import sys
 import threading
 import time
-import unicodedata
 from pathlib import Path
 from typing import Literal
 
+from margin.listing import compact, details, display
 from margin.server import DocumentServer
 
 Action = Literal[
@@ -200,13 +200,12 @@ def _dispatch(server: DocumentServer, payload: bytes) -> tuple[str, bool]:
         case [1, "index", ""]:
             return server.origin + server.index_path, False
         case [1, "list", ""]:
-            return "\n\n".join(
-                f"{entry.report_id}  {_display(entry.title())}\n  {_display(str(entry.path))}\n  {entry.url(server.origin)}"
-                for entry in server.registry.entries()
-            ), False
+            return details(server.registry.entries(), server.origin), False
+        case [1, "list", str(columns)]:
+            return compact(server.registry.entries(), int(columns)), False
         case [1, "completions", ""]:
             return "\n".join(
-                f"{entry.report_id}\t{_display(entry.title())}"
+                f"{entry.report_id}\t{display(entry.title())}"
                 for entry in server.registry.entries()
             ), False
         case [1, "open-id" | "prompt-id" | "close-id" as action, str(report_id)]:
@@ -240,14 +239,6 @@ def _dispatch(server: DocumentServer, payload: bytes) -> tuple[str, bool]:
             raise ServiceError(
                 "incompatible request. Stop the running version of Margin first."
             )
-
-
-def _display(value: str) -> str:
-    # Titles and filenames can contain terminal escapes or forged list rows.
-    return "".join(
-        ascii(c)[1:-1] if unicodedata.category(c) in {"Cc", "Cs", "Zl", "Zp"} else c
-        for c in value
-    )
 
 
 if __name__ == "__main__":

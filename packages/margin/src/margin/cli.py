@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import webbrowser
@@ -63,8 +64,11 @@ def create_parser() -> argparse.ArgumentParser:
     listing = commands.add_parser(
         "list",
         allow_abbrev=False,
-        help="list active document IDs, titles, paths and URLs",
+        help="list active documents by ID, title and location",
         description="IDs last for the life of the server. Use margin open @7, margin prompt @7 or margin close @7.",
+    )
+    _ = listing.add_argument(
+        "--long", action="store_true", help="show full paths and browser URLs"
     )
     _ = listing.add_argument(
         "--complete-ids", action="store_true", help=argparse.SUPPRESS
@@ -125,9 +129,12 @@ def main() -> int:
     command = cast(str, namespace.command)
     try:
         if command == "list":
-            listing = request(
-                "completions" if cast(bool, namespace.complete_ids) else "list"
-            )
+            if cast(bool, namespace.complete_ids):
+                listing = request("completions")
+            elif cast(bool, namespace.long):
+                listing = request("list")
+            else:
+                listing = request("list", str(shutil.get_terminal_size().columns))
             if listing != "":
                 print(listing)
         elif command == "close":
