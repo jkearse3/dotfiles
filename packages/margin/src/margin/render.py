@@ -51,6 +51,15 @@ def render_page(markdown_text: str, *, label: str) -> str:
     )
 
 
+def document_heading(markdown_text: str) -> str | None:
+    """Return the first Markdown heading at any level, ignoring code fences."""
+    tokens = _markdown_parser().parse(markdown_text)
+    for index, token in enumerate(tokens[:-1]):
+        if token.type == "heading_open":
+            return tokens[index + 1].content
+    return None
+
+
 def _markdown_parser() -> MarkdownIt:
     # CommonMark plus the GitHub extensions specs and notes use; html stays
     # off so a document cannot inject script into the page.

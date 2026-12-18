@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 from margin.comments import CommentStore
+from margin.render import document_heading
 from margin.repository import repository_root
 
 if TYPE_CHECKING:
@@ -23,6 +24,24 @@ class Registration:
     root: Path
     token: str
     comments: CommentStore
+
+    def title(self) -> str:
+        """Read the current heading, falling back to the filename for missing files."""
+        try:
+            if (
+                self.path.suffix == ".md"
+                and self.path.is_file()
+                and self.path.resolve() == self.path
+            ):
+                heading = document_heading(
+                    self.path.read_text(errors="replace", encoding="utf-8")
+                )
+                if heading is not None and heading.strip() != "":
+                    return heading
+        except OSError:
+            # Unreadable reports must still be listed so they can be dismissed.
+            pass
+        return self.path.name
 
     def url(self, origin: str) -> str:
         """Keep relative paths intact for links and attachments."""
@@ -59,6 +78,24 @@ class Registry:
         """Return only the registration that issued this URL."""
         with self._lock:
             return self._tokens.get(token)
+
+    def entries(self) -> list[Registration]:
+        """Snapshot reports newest first without locking during rendering."""
+        with self._lock:
+            return list(reversed(self._paths.values()))
+
+    def close(self, path: Path) -> bool:
+        """Retire only the specified registration, even if its file is gone."""
+        with self._lock:
+            # A listed path may since have been replaced by a symlink to
+            # another active report. Prefer the original registration.
+            if path not in self._paths:
+                path = path.resolve()
+            entry = self._paths.pop(path, None)
+            if entry is None:
+                return False
+            del self._tokens[entry.token]
+            return True
 
     def __len__(self) -> int:
         with self._lock:

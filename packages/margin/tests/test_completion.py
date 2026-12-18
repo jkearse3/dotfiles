@@ -37,13 +37,13 @@ class CompletionTests(unittest.TestCase):
             for shell in SHELLS:
                 with self.subTest(shell=shell):
                     self.assertLessEqual(
-                        {"open", "serve", "prompt", "status", "stop"},
+                        {"open", "serve", "prompt", "close", "list", "status", "stop"},
                         candidates(shell, "margin ", Path(folder)),
                     )
                     self.assertIn(
                         "--force", candidates(shell, "margin stop --", Path(folder))
                     )
-                    for command in ("open", "serve", "prompt"):
+                    for command in ("open", "serve", "prompt", "close"):
                         self.assertIn(
                             "spec.md",
                             candidates(shell, f"margin {command} ", Path(folder)),

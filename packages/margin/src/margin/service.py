@@ -12,12 +12,13 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Literal
 
 from margin.server import DocumentServer
 
-Action = Literal["serve", "status", "stop", "force-stop"]
+Action = Literal["serve", "list", "close", "status", "stop", "force-stop"]
 _SOCKET = Path("server.sock")
 _TIMEOUT = 5
 _VERSION = 1
@@ -77,6 +78,10 @@ def _exchange(action: Action, path: Path | None) -> str:
                         # Another starter holds the lock but has not bound yet.
                         time.sleep(0.025)
                         continue
+                    if action == "list":
+                        return ""
+                    if action == "close":
+                        raise ServiceError(f"not registered: {path}")
                     if action != "serve":
                         return "stopped"
                     _start(lock.fileno())
@@ -180,6 +185,15 @@ def _dispatch(server: DocumentServer, payload: bytes) -> tuple[str, bool]:
             if not path.is_absolute() or not path.is_file():
                 raise ServiceError(f"{path} is not a file")
             return server.registry.register(path).url(server.origin), False
+        case [1, "list", ""]:
+            return "\n\n".join(
+                f"{_display(entry.title())}\n  {_display(str(entry.path))}\n  {entry.url(server.origin)}"
+                for entry in server.registry.entries()
+            ), False
+        case [1, "close", str(filename)]:
+            if not server.registry.close(Path(filename)):
+                raise ServiceError(f"not registered: {filename}")
+            return "", False
         case [1, "status", ""]:
             return (
                 f"running (PID {os.getpid()}) {server.origin} — {count} registered",
@@ -195,6 +209,14 @@ def _dispatch(server: DocumentServer, payload: bytes) -> tuple[str, bool]:
             raise ServiceError(
                 "incompatible request. Stop the running version of Margin first."
             )
+
+
+def _display(value: str) -> str:
+    # Titles and filenames can contain terminal escapes or forged list rows.
+    return "".join(
+        ascii(c)[1:-1] if unicodedata.category(c) in {"Cc", "Cs", "Zl", "Zp"} else c
+        for c in value
+    )
 
 
 if __name__ == "__main__":

@@ -50,6 +50,13 @@ def create_parser() -> argparse.ArgumentParser:
             help="file to serve, usually Markdown",
         )
 
+    _ = commands.add_parser("list", help="list active titles, full paths and URLs")
+    close = commands.add_parser(
+        "close", help="retire a file's link without deleting it"
+    )
+    _ = close.add_argument(
+        "document", metavar="FILE", type=Path, help="file to dismiss"
+    )
     _ = commands.add_parser("status", help="show server status and the document count")
     stop = commands.add_parser(
         "stop", allow_abbrev=False, help="stop the shared server when empty"
@@ -86,7 +93,7 @@ def completion_parser() -> argparse.ArgumentParser:
     from argparse_completions import Files, argument, complete_with
 
     parser = create_parser()
-    for command in ("open", "serve", "prompt"):
+    for command in ("open", "serve", "prompt", "close"):
         complete_with(argument(parser, command, "document"), Files())
     return parser
 
@@ -97,7 +104,13 @@ def main() -> int:
     namespace = parser.parse_args()
     command = cast(str, namespace.command)
     try:
-        if command == "status":
+        if command == "list":
+            listing = request("list")
+            if listing != "":
+                print(listing)
+        elif command == "close":
+            _ = request("close", cast(Path, namespace.document).absolute())
+        elif command == "status":
             print(request("status"))
         elif command == "stop":
             print(request("force-stop" if cast(bool, namespace.force) else "stop"))

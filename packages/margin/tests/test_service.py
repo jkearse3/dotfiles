@@ -64,6 +64,74 @@ class ServiceTests(unittest.TestCase):
             self.assertEqual(fetch(root + "/proof.svg")[2], topic)
             self.assertEqual(fetch(root + "/../verification.md")[0], 404)
 
+    def test_manage_identical_titles_and_names_by_full_path(self) -> None:
+        other = self.root / "other folder" / self.document.name
+        other.parent.mkdir()
+        _ = other.write_text("# Test\n\nDifferent contents")
+        self.assertEqual(self.margin.run("list").stdout, "")
+        missing = self.margin.run("close", str(other), check=False)
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertEqual(self.margin.run("status").stdout, "stopped\n")
+        first = self.margin.run("serve", str(self.document)).stdout.strip()
+        second = self.margin.run("serve", str(other)).stdout.strip()
+        listing = self.margin.run("list").stdout
+        self.assertEqual(listing.count("Test"), 2)
+        for document, url in ((self.document, first), (other, second)):
+            self.assertIn(str(document.resolve()), listing)
+            self.assertIn(url, listing)
+            result = self.margin.run(
+                "open", str(document.resolve()), cwd=self.root.parent
+            )
+            self.assertEqual(result.stdout.strip(), url)
+
+        other.unlink()
+        _ = self.margin.run("close", str(other))
+        self.assertEqual(fetch(second)[0], 404)
+        self.assertEqual(fetch(first)[0], 200)
+        self.assertNotIn(str(other.resolve()), self.margin.run("list").stdout)
+        _ = self.margin.run("close", self.document.name, cwd=self.root)
+        self.assertIn("0 registered", self.margin.run("status").stdout)
+        _ = self.margin.run("stop")
+        self.assertEqual(self.margin.run("status").stdout, "stopped\n")
+
+    def test_listed_unicode_path_round_trips_without_terminal_escapes(self) -> None:
+        report = self.root / "Review\u00a0A\u202f👩\u200d💻.md"
+        _ = report.write_text("# Heading\x1b[31m")
+        url = self.margin.run("serve", str(report)).stdout
+        listing = self.margin.run("list").stdout
+        self.assertNotIn("\x1b", listing)
+        path = listing.splitlines()[1].removeprefix("  ")
+        self.assertEqual(path, str(report.resolve()))
+        self.assertEqual(self.margin.run("open", path).stdout, url)
+        _ = self.margin.run("close", path)
+        self.assertEqual(self.margin.run("list").stdout, "")
+
+    def test_close_listed_path_replaced_by_a_symlink(self) -> None:
+        other = self.root / "other.md"
+        _ = other.write_text("# Other")
+        listed = str(self.document.resolve())
+        old = self.margin.run("serve", listed).stdout.strip()
+        keep = self.margin.run("serve", str(other)).stdout.strip()
+        self.document.unlink()
+        self.document.symlink_to(other)
+        _ = self.margin.run("close", listed)
+        self.assertEqual(fetch(old)[0], 404)
+        self.assertEqual(fetch(keep)[0], 200)
+
+    def test_stop_cannot_drop_a_concurrent_registration(self) -> None:
+        path = str(self.document)
+        _ = self.margin.run("serve", path)
+        _ = self.margin.run("close", path)
+        with ThreadPoolExecutor(2) as pool:
+            stop = pool.submit(self.margin.run, "stop", check=False)
+            registration = self.margin.run("serve", path, check=False)
+            stopped = stop.result()
+        if registration.returncode == 0:
+            self.assertEqual(fetch(registration.stdout.strip())[0], 200)
+        else:
+            self.assertEqual(registration.stdout, "")
+            self.assertEqual(stopped.returncode, 0)
+
     def test_aliases_reuse_the_live_path(self) -> None:
         alias = self.root / "alias"
         alias.symlink_to(self.document)
