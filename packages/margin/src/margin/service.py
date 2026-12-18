@@ -18,7 +18,19 @@ from typing import Literal
 
 from margin.server import DocumentServer
 
-Action = Literal["serve", "index", "list", "close", "status", "stop", "force-stop"]
+Action = Literal[
+    "serve",
+    "index",
+    "list",
+    "close",
+    "status",
+    "stop",
+    "force-stop",
+    "open-id",
+    "prompt-id",
+    "close-id",
+    "completions",
+]
 _SOCKET = Path("server.sock")
 _TIMEOUT = 5
 _VERSION = 1
@@ -28,8 +40,8 @@ class ServiceError(Exception):
     """An actionable error for the CLI, including refusal to stop."""
 
 
-def request(action: Action, path: Path | None = None) -> str:
-    """Send one request from the CLI. Only serve and open start a missing owner.
+def request(action: Action, argument: str | Path = "") -> str:
+    """Send one request from the CLI. Only serve and index start a missing owner.
 
     Use a relative socket address for short Unix socket path limits. The CLI
     resolves file arguments before entering the private runtime directory.
@@ -49,7 +61,7 @@ def request(action: Action, path: Path | None = None) -> str:
 
     with contextlib.chdir(runtime):
         try:
-            return _exchange(action, path)
+            return _exchange(action, str(argument))
         except TimeoutError as error:
             raise ServiceError(
                 "server timed out. Check margin status before retrying."
@@ -60,7 +72,7 @@ def request(action: Action, path: Path | None = None) -> str:
             ) from error
 
 
-def _exchange(action: Action, path: Path | None) -> str:
+def _exchange(action: Action, argument: str) -> str:
     deadline = time.monotonic() + _TIMEOUT
     with socket.socket(socket.AF_UNIX) as client:
         while True:
@@ -78,15 +90,15 @@ def _exchange(action: Action, path: Path | None) -> str:
                         # Another starter holds the lock but has not bound yet.
                         time.sleep(0.025)
                         continue
-                    if action == "list":
+                    if action in ("list", "completions"):
                         return ""
-                    if action == "close":
-                        raise ServiceError(f"not registered: {path}")
+                    if action in ("close", "open-id", "prompt-id", "close-id"):
+                        raise ServiceError(f"not registered: {argument}")
                     if action not in ("serve", "index"):
                         return "stopped"
                     _start(lock.fileno())
 
-        payload = json.dumps([_VERSION, action, str(path) if path is not None else ""])
+        payload = json.dumps([_VERSION, action, argument])
         client.sendall(payload.encode() + b"\n")
         with client.makefile("rb") as reader:
             reply = reader.readline()
@@ -189,9 +201,26 @@ def _dispatch(server: DocumentServer, payload: bytes) -> tuple[str, bool]:
             return server.origin + server.index_path, False
         case [1, "list", ""]:
             return "\n\n".join(
-                f"{_display(entry.title())}\n  {_display(str(entry.path))}\n  {entry.url(server.origin)}"
+                f"{entry.report_id}  {_display(entry.title())}\n  {_display(str(entry.path))}\n  {entry.url(server.origin)}"
                 for entry in server.registry.entries()
             ), False
+        case [1, "completions", ""]:
+            return "\n".join(
+                f"{entry.report_id}\t{_display(entry.title())}"
+                for entry in server.registry.entries()
+            ), False
+        case [1, "open-id" | "prompt-id" | "close-id" as action, str(report_id)]:
+            entry = server.registry.by_id(report_id)
+            if entry is None:
+                raise ServiceError(f"not registered: {report_id}. Check margin list.")
+            if action == "close-id":
+                server.registry.dismiss(entry.token)
+                return "", False
+            if not entry.path.is_file() or entry.path.resolve() != entry.path:
+                raise ServiceError(f"file unavailable: {entry.path}")
+            if action == "prompt-id":
+                return str(entry.path), False
+            return entry.url(server.origin), False
         case [1, "close", str(filename)]:
             if not server.registry.close(Path(filename)):
                 raise ServiceError(f"not registered: {filename}")

@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import final, override
 from urllib.parse import urlsplit
 
-from .support import Margin, fetch
-from .test_comments import COMMENT
+from .support import Margin, fetch, post_json
+from .test_comments import COMMENT, comments_url
 
 
 @final
@@ -104,6 +104,45 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(path, str(report.resolve()))
         self.assertEqual(self.margin.run("open", path).stdout, url)
         _ = self.margin.run("close", path)
+        self.assertEqual(self.margin.run("list").stdout, "")
+
+    def test_ids_survive_reordering_and_are_never_reassigned(self) -> None:
+        other = self.root / "other" / self.document.name
+        other.parent.mkdir()
+        _ = other.write_text(self.document.read_text())
+        first = self.margin.run("serve", str(self.document)).stdout
+        self.assertEqual(self.margin.run("open", str(self.document)).stdout, first)
+        second = self.margin.run("serve", str(other)).stdout
+        self.assertEqual(self.margin.run("open", "@1").stdout, first)
+        status, _ = post_json(
+            comments_url(second.strip()), {"action": "add", "comment": COMMENT}
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("Say which plan.", self.margin.run("prompt", "@2").stdout)
+        self.assertEqual(self.margin.run("prompt", "@1").stdout, "")
+        _ = self.margin.run("close", "@1")
+        self.assertEqual(fetch(first.strip())[0], 404)
+        fresh = self.margin.run("serve", str(self.document)).stdout
+        self.assertNotEqual(self.margin.run("close", "@1", check=False).returncode, 0)
+        self.assertEqual(self.margin.run("open", "@3").stdout, fresh)
+        self.assertEqual(self.margin.run("open", "@2").stdout, second)
+        listing = self.margin.run("list").stdout
+        self.assertLess(listing.index("@3"), listing.index("@2"))
+        self.assertNotIn("@1", listing)
+        other.unlink()
+        self.assertNotEqual(self.margin.run("open", "@2", check=False).returncode, 0)
+        _ = self.margin.run("close", "@2")
+
+    def test_ids_never_fall_back_to_filenames_or_start_a_server(self) -> None:
+        _ = (self.root / "@1").write_text("literal")
+        for command in ("open", "prompt", "close"):
+            result = self.margin.run(command, "@1", cwd=self.root, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not registered", result.stderr)
+        self.assertEqual(self.margin.run("status").stdout, "stopped\n")
+        url = self.margin.run("open", "./@1", cwd=self.root).stdout
+        self.assertEqual(self.margin.run("open", "@1").stdout, url)
+        _ = self.margin.run("close", "./@1", cwd=self.root)
         self.assertEqual(self.margin.run("list").stdout, "")
 
     def test_close_listed_path_replaced_by_a_symlink(self) -> None:

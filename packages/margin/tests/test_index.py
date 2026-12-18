@@ -81,6 +81,7 @@ class IndexTests(unittest.TestCase):
         self.assertIn(b"Say which plan.", fetch(comments_url(fresh))[2])
         self.dismiss(re.findall(r'<form action="([^"]+)"', self.page())[0])
         self.assertEqual(fetch(fresh)[0], 404)
+        self.assertNotEqual(self.margin.run("open", "@2", check=False).returncode, 0)
         self.assertIn("Say which plan.", self.margin.run("prompt", path).stdout)
 
     def test_report_token_cannot_list_or_dismiss(self) -> None:

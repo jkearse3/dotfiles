@@ -5,6 +5,7 @@ from __future__ import annotations
 import secrets
 import threading
 from dataclasses import dataclass
+from itertools import count
 from typing import TYPE_CHECKING
 from urllib.parse import quote
 
@@ -22,6 +23,7 @@ class Registration:
 
     path: Path
     root: Path
+    report_id: str
     token: str
     comments: CommentStore
 
@@ -55,6 +57,7 @@ class Registry:
     def __init__(self) -> None:
         self._paths: dict[Path, Registration] = {}
         self._tokens: dict[str, Registration] = {}
+        self._numbers = count(1)
         self._lock = threading.Lock()
 
     def register(self, path: Path) -> Registration:
@@ -67,6 +70,7 @@ class Registry:
             entry = Registration(
                 path=path,
                 root=repository if repository is not None else path.parent,
+                report_id=f"@{next(self._numbers)}",
                 token=secrets.token_urlsafe(24),
                 comments=CommentStore(path),
             )
@@ -78,6 +82,18 @@ class Registry:
         """Return only the registration that issued this URL."""
         with self._lock:
             return self._tokens.get(token)
+
+    def by_id(self, report_id: str) -> Registration | None:
+        """Resolve a CLI ID without accepting it as a browser token."""
+        with self._lock:
+            return next(
+                (
+                    entry
+                    for entry in self._paths.values()
+                    if entry.report_id == report_id
+                ),
+                None,
+            )
 
     def entries(self) -> list[Registration]:
         """Snapshot reports newest first without locking during rendering."""

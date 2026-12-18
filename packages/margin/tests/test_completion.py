@@ -6,6 +6,7 @@ installed beside the margin on PATH.
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import unittest
@@ -13,6 +14,8 @@ from pathlib import Path
 from typing import final
 
 from argparse_completions.testing import SHELLS, Shell, complete, installed_script
+
+from .support import Margin
 
 
 def installed_share() -> Path:
@@ -26,11 +29,41 @@ def installed_share() -> Path:
 def candidates(shell: Shell, commandline: str, cwd: Path) -> set[str]:
     """Return what SHELL offers for COMMANDLINE in CWD."""
     script = installed_script(installed_share(), shell, "margin")
-    return set(complete(shell, script, commandline, cwd=cwd))
+    return set(
+        complete(
+            shell,
+            script,
+            commandline,
+            cwd=cwd,
+            env={**os.environ, "XDG_STATE_HOME": str(cwd)},
+        )
+    )
 
 
 @final
 class CompletionTests(unittest.TestCase):
+    def test_active_ids_have_titles(self) -> None:
+        margin = Margin()
+        self.addCleanup(margin.stop)
+        with tempfile.TemporaryDirectory() as folder:
+            document = Path(folder) / "spec.md"
+            _ = document.write_text("# Plan A")
+            _ = margin.run("serve", str(document))
+            for shell in SHELLS:
+                script = installed_script(installed_share(), shell, "margin")
+                for command in ("open", "close", "prompt"):
+                    with self.subTest(shell=shell, command=command):
+                        self.assertEqual(
+                            complete(
+                                shell,
+                                script,
+                                f"margin {command} @",
+                                cwd=document.parent,
+                                env=margin.env,
+                            ),
+                            {"@1": "Plan A"},
+                        )
+
     def test_completes_subcommands_then_files(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             _ = (Path(folder) / "spec.md").write_text("")

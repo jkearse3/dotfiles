@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import webbrowser
@@ -17,6 +18,12 @@ from margin.service import ServiceError, request
 # Set in every shell a Rex terminal runs.
 _REX_BLOCK_ENV = "REX_BLOCK"
 _REX_OPEN_TIMEOUT_SECONDS = 30
+_TARGET_HELP = "file path or active ID from margin list (e.g. @7). Use ./@7 for a literal filename."
+
+
+def _target(value: str) -> str | Path:
+    """Recognize IDs before Path strips the explicit ./ prefix."""
+    return value if re.fullmatch(r"@[0-9]+", value) is not None else Path(value)
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -45,18 +52,28 @@ def create_parser() -> argparse.ArgumentParser:
         )
         _ = server_command.add_argument(
             "document",
-            metavar="FILE",
+            metavar="FILE|@ID" if command == "open" else "FILE",
             nargs="?" if command == "open" else None,
-            type=Path,
-            help="file to serve, usually Markdown",
+            type=_target if command == "open" else Path,
+            help=_TARGET_HELP
+            if command == "open"
+            else "file to serve, usually Markdown",
         )
 
-    _ = commands.add_parser("list", help="list active titles, full paths and URLs")
+    listing = commands.add_parser(
+        "list",
+        allow_abbrev=False,
+        help="list active document IDs, titles, paths and URLs",
+        description="IDs last for the life of the server. Use margin open @7, margin prompt @7 or margin close @7.",
+    )
+    _ = listing.add_argument(
+        "--complete-ids", action="store_true", help=argparse.SUPPRESS
+    )
     close = commands.add_parser(
         "close", help="retire a file's link without deleting it"
     )
     _ = close.add_argument(
-        "document", metavar="FILE", type=Path, help="file to dismiss"
+        "document", metavar="FILE|@ID", type=_target, help=_TARGET_HELP
     )
     _ = commands.add_parser("status", help="show server status and the document count")
     stop = commands.add_parser(
@@ -78,9 +95,9 @@ def create_parser() -> argparse.ArgumentParser:
     )
     _ = prompt_command.add_argument(
         "document",
-        metavar="FILE",
-        type=Path,
-        help="Markdown file whose comments to print",
+        metavar="FILE|@ID",
+        type=_target,
+        help=_TARGET_HELP,
     )
     return parser
 
@@ -91,11 +108,13 @@ def completion_parser() -> argparse.ArgumentParser:
     argparse-completions calls this at build time; margin never imports
     argparse_completions when it runs.
     """
-    from argparse_completions import Files, argument, complete_with
+    from argparse_completions import Files, Lines, argument, complete_with
 
     parser = create_parser()
-    for command in ("open", "serve", "prompt", "close"):
-        complete_with(argument(parser, command, "document"), Files())
+    complete_with(argument(parser, "serve", "document"), Files())
+    ids = Lines(("margin", "list", "--complete-ids"))
+    for command in ("open", "prompt", "close"):
+        complete_with(argument(parser, command, "document"), Files(), ids)
     return parser
 
 
@@ -106,19 +125,29 @@ def main() -> int:
     command = cast(str, namespace.command)
     try:
         if command == "list":
-            listing = request("list")
+            listing = request(
+                "completions" if cast(bool, namespace.complete_ids) else "list"
+            )
             if listing != "":
                 print(listing)
         elif command == "close":
-            _ = request("close", cast(Path, namespace.document).absolute())
+            target = cast(str | Path, namespace.document)
+            if isinstance(target, str):
+                _ = request("close-id", target)
+            else:
+                _ = request("close", target.absolute())
         elif command == "status":
             print(request("status"))
         elif command == "stop":
             print(request("force-stop" if cast(bool, namespace.force) else "stop"))
         else:
-            document = cast(Path | None, namespace.document)
+            document = cast(str | Path | None, namespace.document)
             if document is None:
                 url = request("index")
+            elif isinstance(document, str):
+                if command == "prompt":
+                    return _prompt(Path(request("prompt-id", document)))
+                url = request("open-id", document)
             else:
                 if not document.is_file():
                     parser.error(f"{document} is not a file")
