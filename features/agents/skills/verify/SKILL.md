@@ -2,10 +2,10 @@
 name: verify
 description: >-
   Gathers focused evidence about an outcome and writes a local Markdown report,
-  even when blocked, serving it locally with margin when margin is installed.
-  Use when the user directly asks to verify behavior, such as “check that the
-  invite flow works” or “confirm the fix.” Not for routine checks during
-  implementation (implement runs its own).
+  even when blocked, serving it locally without opening a browser when margin
+  supports it. Use when the user directly asks to verify behavior, such as
+  “check that the invite flow works” or “confirm the fix.” Not for routine
+  checks during implementation (implement runs its own).
 ---
 
 # Verify
@@ -66,23 +66,24 @@ Gather evidence that a requested behavior works, and report it; never fix it.
 - When the report was saved and `margin` is on `PATH`, serve it, because a
   browser on another machine, such as a Rex client's, receives only the one file
   it opens and loses the evidence beside it.
-- Start `margin open <report>` as a long-running job so it outlives your turn,
-  and take the URL it prints; margin opens the page in the user's browser
-  itself. Leave it running until the user asks you to stop it.
+- Start `margin serve <report>` as a long-running job that outlives your turn.
+  In Rex, pass `--focus=false` to `rex run` so the job leaves the active tab
+  alone.
+- Keep the printed URL and leave the server running until the user asks you to
+  stop it. Open the user's browser only on explicit request.
 - Check the served page with an available headless browser: its checks, images,
   and evidence links load. If none is available, say that rendering was not
   checked, and check the links on disk as below.
-- If `margin` is missing or fails to start, skip serving and say why.
+- If `margin serve` is unavailable or fails, say why and omit the served link.
+  Never fall back to `margin open`.
 - When the served page was not checked, check that each relative link and image
   in the report resolves to a readable file on disk, saying which, if any, do
   not.
 
 ## Return
 
-- If the report was saved, return a brief result; the served URL, if any, with
-  how it is running and that it runs until the user asks to stop it; a clickable
-  Markdown `file:///` link to the report; and the literal absolute path
-  separately in inline code so it can be copied.
+- If the report was saved, give a brief result, a clickable Markdown `file:///`
+  link and the literal absolute path separately in inline code for copying.
 - Percent-encode characters as needed in the URI, not in the copyable path. For
   example:
 
@@ -92,5 +93,10 @@ Gather evidence that a requested behavior works, and report it; never fix it.
   `/tmp/verify #1/verification.md`
   ```
 
+- If serving, link the report by topic using the printed URL. Say how the server
+  is running and that it stays up until the user asks to stop it.
+- When serving in a remote Rex session, also give the user a copyable
+  `rex open '<URL>'` command with that same URL to run there when ready. Rex
+  forwards the local link to the client browser.
 - If the report could not be saved, explain why instead of returning a link or
   path to a nonexistent report.
