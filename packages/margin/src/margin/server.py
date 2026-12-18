@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import json
 import mimetypes
-import secrets
 from dataclasses import asdict
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TYPE_CHECKING, cast, override
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from margin.comments import (
     Comment,
@@ -20,6 +19,7 @@ from margin.comments import (
     parse_comment_status,
 )
 from margin.prompt import compose_prompt
+from margin.registry import Registration, Registry
 from margin.render import MERMAID_SCRIPT_PATH, render_page
 
 if TYPE_CHECKING:
@@ -39,59 +39,25 @@ _PROMPT_QUERY = "margin=prompt"
 _MAX_REQUEST_BYTES = 1_000_000
 
 
-def serve(
-    root: Path,
-    document: Path,
-    *,
-    mermaid_script: Path,
-    comments: CommentStore,
-    on_ready: Callable[[str], None],
-) -> None:
-    """Serve ROOT until interrupted and report DOCUMENT's URL to ON_READY.
+class DocumentServer(ThreadingHTTPServer):
+    """Serve token-scoped files on loopback and drain workers before shutdown."""
 
-    Every file URL carries a random token as its first path segment, so other
-    pages in the browser and other local users cannot guess one; only
-    MERMAID_SCRIPT, served at the page's fixed Mermaid path, needs none. Files
-    resolve under ROOT only, after following symbolic links. ``.md`` files
-    are rendered from disk on every request; other files under ROOT are
-    served as they are, sandboxed so that script in an HTML or SVG attachment
-    cannot run with the page's access to the server.
+    daemon_threads = False
 
-    A Markdown file's URL with the query ``margin=comments`` answers GET with
-    the file's comments from COMMENTS as ``{"comments": [...]}``, and POST of
-    ``{"action": "add", "comment": {...}}``,
-    ``{"action": "set-status", "id": ..., "status": ...}``, or
-    ``{"action": "delete", "id": ...}`` by making that change and answering
-    with the comments as they then are. A request margin cannot carry out is
-    answered 400 with ``{"error": message}``. The query ``margin=prompt``
-    answers GET with the message ``margin prompt`` prints, as plain text.
-
-    Blocks until KeyboardInterrupt, which it lets propagate after closing the
-    socket.
-    """
-    with _DocumentServer(root.resolve(), mermaid_script, comments) as server:
-        port = server.server_address[1]
-        relative = document.resolve().relative_to(server.root).as_posix()
-        on_ready(f"http://{_URL_HOST}:{port}/{server.token}/{quote(relative)}")
-        server.serve_forever()
-
-
-class _DocumentServer(ThreadingHTTPServer):
-    """A loopback server on a free port, holding what its handlers serve."""
-
-    def __init__(
-        self, root: Path, mermaid_script: Path, comments: CommentStore
-    ) -> None:
+    def __init__(self, mermaid_script: Path) -> None:
         super().__init__((_BIND_ADDRESS, 0), _DocumentRequestHandler)
-        self.root = root
-        self.token = secrets.token_urlsafe(16)
+        self.origin = f"http://{_URL_HOST}:{self.server_address[1]}"
+        self.registry = Registry()
         self.mermaid_script = mermaid_script
-        self.comments = comments
 
 
 class _DocumentRequestHandler(BaseHTTPRequestHandler):
+    # A browser can preconnect without sending a request. Bound idle reads
+    # so a spare connection cannot hold the server open during shutdown.
+    timeout = 3
+
     def do_GET(self) -> None:
-        server = cast(_DocumentServer, self.server)
+        server = cast(DocumentServer, self.server)
         url = urlsplit(self.path)
 
         if unquote(url.path) == MERMAID_SCRIPT_PATH:
@@ -102,17 +68,18 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
-        target = self._target(server)
-        if target is None:
+        match = self._target(server)
+        if match is None:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
 
+        entry, target = match
         if url.query == _COMMENTS_QUERY and target.suffix == ".md":
-            self._answer_comments(lambda: server.comments.comments(target))
+            self._answer_comments(lambda: entry.comments.comments(target))
             return
 
         if url.query == _PROMPT_QUERY and target.suffix == ".md":
-            self._answer_prompt(server.comments, target)
+            self._answer_prompt(entry.comments, target)
             return
 
         try:
@@ -125,7 +92,7 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
         if target.suffix == ".md":
             page = render_page(
                 body.decode("utf-8", errors="replace"),
-                label=target.relative_to(server.root).as_posix(),
+                label=target.relative_to(entry.root).as_posix(),
             )
             self._send(page.encode(), "text/html; charset=utf-8", is_margin_script=True)
             return
@@ -133,28 +100,30 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
         self._send(body, _content_type(target, body))
 
     def do_POST(self) -> None:
-        server = cast(_DocumentServer, self.server)
-        target = self._target(server)
-        if (
-            target is None
-            or target.suffix != ".md"
-            or not target.is_file()
-            or urlsplit(self.path).query != _COMMENTS_QUERY
-        ):
+        server = cast(DocumentServer, self.server)
+        match = self._target(server)
+        if match is None:
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        entry, target = match
+        if target.suffix != ".md" or urlsplit(self.path).query != _COMMENTS_QUERY:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
 
         self._answer_comments(
-            lambda: _change_comments(server.comments, target, self._json_body())
+            lambda: _change_comments(entry.comments, target, self._json_body())
         )
 
-    def _target(self, server: _DocumentServer) -> Path | None:
-        # The file a tokened URL names under the served root, or None.
-        path = unquote(urlsplit(self.path).path)
-        prefix = f"/{server.token}/"
-        if not path.startswith(prefix):
+    def _target(self, server: DocumentServer) -> tuple[Registration, Path] | None:
+        path = urlsplit(self.path).path
+        token, _, relative = path.removeprefix("/").partition("/")
+        entry = server.registry.lookup(token)
+        if entry is None:
             return None
-        return _resolve_under(server.root, path.removeprefix(prefix))
+        target = _resolve_under(entry.root, unquote(relative))
+        if target is None or not target.is_file():
+            return None
+        return entry, target
 
     def _json_body(self) -> object:
         try:
@@ -218,6 +187,7 @@ class _DocumentRequestHandler(BaseHTTPRequestHandler):
         # Every response, error pages included: a browser must not run a file
         # served as text or an image as HTML or script.
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
 
     @override

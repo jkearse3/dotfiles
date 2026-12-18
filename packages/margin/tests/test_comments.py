@@ -9,12 +9,14 @@ from __future__ import annotations
 import json
 import subprocess
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import cast, final, override
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
-from .support import fetch, post_json, sibling, start_margin, stop_margin
+from .support import fetch, post_json, sibling, start_margin
 
 COMMENT = {
     "quote": "the plan",
@@ -75,8 +77,8 @@ class RepositoryCommentTests(unittest.TestCase):
         _ = git(self.repository, "add", ".")
         _ = git(self.repository, "commit", "-q", "-m", "plan")
 
-        process, url = start_margin(self.document)
-        self.addCleanup(stop_margin, process)
+        margin, url = start_margin(self.document)
+        self.addCleanup(margin.stop)
         self.url = comments_url(url)
         self.store_file = self.repository / ".agent/margin/docs/plan.md.json"
 
@@ -177,6 +179,40 @@ class RepositoryCommentTests(unittest.TestCase):
 
 @final
 class StateHomeCommentTests(unittest.TestCase):
+    def test_concurrent_saves_through_overlapping_registrations(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            document = root / "plan.md"
+            _ = document.write_text("This is the plan.")
+            other = root / "other.md"
+            _ = other.write_text("[Plan](plan.md)")
+            margin, url = start_margin(document)
+            try:
+                linked = urljoin(
+                    margin.run("serve", str(other)).stdout.strip(), "plan.md"
+                )
+                self.assertNotEqual(url, linked)
+                ready = threading.Barrier(2, timeout=5)
+
+                def save(target: str) -> None:
+                    for index in range(8):
+                        comment = {**COMMENT, "body": f"{target} {index}"}
+                        _ = ready.wait()
+                        status, _ = post_json(
+                            comments_url(target), {"action": "add", "comment": comment}
+                        )
+                        self.assertEqual(status, 200)
+
+                with ThreadPoolExecutor(2) as pool:
+                    _ = list(pool.map(save, (url, linked)))
+                _, _, body = fetch(comments_url(url))
+                self.assertCountEqual(
+                    [c["body"] for c in comment_list(json.loads(body))],
+                    [f"{target} {i}" for target in (url, linked) for i in range(8)],
+                )
+            finally:
+                margin.stop()
+
     def test_stores_comments_outside_a_repository_under_xdg_state_home(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             notes = Path(folder) / "notes"
@@ -184,13 +220,13 @@ class StateHomeCommentTests(unittest.TestCase):
             document = notes / "note.md"
             _ = document.write_text("# Note\n\nthe plan\n")
             state_home = Path(folder) / "state"
-            process, url = start_margin(document, {"XDG_STATE_HOME": str(state_home)})
+            margin, url = start_margin(document, {"XDG_STATE_HOME": str(state_home)})
             try:
                 status, answer = post_json(
                     comments_url(url), {"action": "add", "comment": COMMENT}
                 )
             finally:
-                stop_margin(process)
+                margin.stop()
 
             self.assertEqual(status, 200, answer)
             resolved = document.resolve()

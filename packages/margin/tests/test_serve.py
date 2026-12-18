@@ -7,7 +7,6 @@ and stand-ins for browser openers.
 from __future__ import annotations
 
 import os
-import subprocess
 import tempfile
 import unittest
 import urllib.request
@@ -15,7 +14,7 @@ from pathlib import Path
 from typing import Literal, final, override
 from urllib.parse import urlsplit
 
-from .support import fetch, sibling, start_margin, stop_margin
+from .support import fetch, sibling, start_margin
 
 DOCUMENT = """\
 # Plan
@@ -40,7 +39,6 @@ class ServeTests(unittest.TestCase):
     """margin serving docs/plan.md inside a jj working copy."""
 
     repository: Path
-    process: subprocess.Popen[str]
     url: str
     token: str
 
@@ -58,8 +56,8 @@ class ServeTests(unittest.TestCase):
         _ = (self.repository / "top.md").write_text("# Top\n")
         _ = (Path(temporary.name) / "secret.txt").write_text("outside")
 
-        self.process, self.url = start_margin(self.repository / "docs" / "plan.md")
-        self.addCleanup(stop_margin, self.process)
+        margin, self.url = start_margin(self.repository / "docs" / "plan.md")
+        self.addCleanup(margin.stop)
         self.token = urlsplit(self.url).path.split("/")[1]
 
     def test_renders_the_document_with_its_diagram_fence(self) -> None:
@@ -143,13 +141,13 @@ class RootTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             document = Path(folder) / "note.md"
             _ = document.write_text("# Note\n")
-            process, url = start_margin(document)
+            margin, url = start_margin(document)
             try:
                 status, _, _ = fetch(url)
                 self.assertEqual(urlsplit(url).path.split("/")[2:], ["note.md"])
                 self.assertEqual(status, 200)
             finally:
-                stop_margin(process)
+                margin.stop()
 
 
 @final
@@ -171,7 +169,7 @@ class BrowserTests(unittest.TestCase):
             opener = Path(folder) / ("rex" if through_rex else "browser")
             _ = opener.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{opened}"\n')
             opener.chmod(0o755)
-            process, url = start_margin(
+            margin, url = start_margin(
                 document,
                 {
                     "BROWSER": "" if through_rex else "browser %s",
@@ -188,7 +186,7 @@ class BrowserTests(unittest.TestCase):
                     expected = ["open", url] if through_rex else [url]
                     self.assertEqual(opened.read_text().splitlines(), expected)
             finally:
-                stop_margin(process)
+                margin.stop()
 
 
 if __name__ == "__main__":

@@ -7,30 +7,16 @@ import os
 import subprocess
 import sys
 import webbrowser
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, cast
+from typing import cast
 
 from margin.comments import CommentError, CommentStore
 from margin.prompt import compose_prompt
-from margin.repository import repository_root
-from margin.server import serve
+from margin.service import ServiceError, request
 
-# The package wrapper sets this to the Mermaid bundle it ships.
-_MERMAID_SCRIPT_ENV = "MARGIN_MERMAID_JS"
 # Set in every shell a Rex terminal runs.
 _REX_BLOCK_ENV = "REX_BLOCK"
 _REX_OPEN_TIMEOUT_SECONDS = 30
-
-
-Command = Literal["open", "serve", "prompt"]
-
-
-@dataclass(frozen=True)
-class Args:
-    command: Command
-    document: Path
 
 
 def create_parser() -> argparse.ArgumentParser:
@@ -49,7 +35,7 @@ def create_parser() -> argparse.ArgumentParser:
             command,
             help=summary,
             description=(
-                f"{summary.capitalize()}. Print the URL and serve until Ctrl-C. "
+                f"{summary.capitalize()}. Print the URL and exit. The shared server stays running. "
                 "Render Markdown with Mermaid diagrams and relative attachments. "
                 "Serve other files as they are, with their scripts blocked. "
                 "Comments on Markdown passages are kept in the repository's "
@@ -63,6 +49,14 @@ def create_parser() -> argparse.ArgumentParser:
             type=Path,
             help="file to serve, usually Markdown",
         )
+
+    _ = commands.add_parser("status", help="show server status and the document count")
+    stop = commands.add_parser(
+        "stop", allow_abbrev=False, help="stop the shared server when empty"
+    )
+    _ = stop.add_argument(
+        "--force", action="store_true", help="dismiss all documents before stopping"
+    )
 
     prompt_command = commands.add_parser(
         "prompt",
@@ -101,42 +95,29 @@ def main() -> int:
     """Run the margin subcommand named on the command line."""
     parser = create_parser()
     namespace = parser.parse_args()
-    args = Args(
-        command=cast(Command, namespace.command),
-        document=cast(Path, namespace.document),
-    )
-
-    if not args.document.is_file():
-        parser.error(f"{args.document} is not a file")
-
-    match args.command:
-        case "open":
-            return _serve(args.document, on_ready=_announce_and_open)
-        case "serve":
-            return _serve(args.document, on_ready=_announce)
-        case "prompt":
-            return _prompt(args.document)
-
-
-def _serve(document: Path, *, on_ready: Callable[[str], None]) -> int:
-    mermaid_script = os.environ.get(_MERMAID_SCRIPT_ENV)
-    if mermaid_script is None or mermaid_script == "":
-        print(f"margin: {_MERMAID_SCRIPT_ENV} is not set", file=sys.stderr)
-        return 1
-
-    # The enclosing repository, so links to files elsewhere in it work.
-    repository = repository_root(document)
-    root = document.resolve().parent if repository is None else repository
+    command = cast(str, namespace.command)
     try:
-        serve(
-            root,
-            document,
-            mermaid_script=Path(mermaid_script),
-            comments=CommentStore(document),
-            on_ready=on_ready,
-        )
-    except KeyboardInterrupt:
-        pass
+        if command == "status":
+            print(request("status"))
+        elif command == "stop":
+            print(request("force-stop" if cast(bool, namespace.force) else "stop"))
+        else:
+            document = cast(Path, namespace.document)
+            if not document.is_file():
+                parser.error(f"{document} is not a file")
+            if command == "prompt":
+                return _prompt(document)
+            url = request("serve", document.resolve())
+            # Only the URL goes to stdout. Use the calling terminal's opener.
+            print(url, flush=True)
+            if command == "open" and not _open_in_browser(url):
+                print(
+                    "margin: could not open a browser; open the URL above",
+                    file=sys.stderr,
+                )
+    except (OSError, ServiceError) as error:
+        print(f"margin: {error}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -153,18 +134,6 @@ def _prompt(document: Path) -> int:
         return 0
     _ = sys.stdout.write(message)
     return 0
-
-
-def _announce(url: str) -> None:
-    # The URL goes to stdout alone, so a caller can read it.
-    print(url, flush=True)
-    print("margin: serving until Ctrl-C", file=sys.stderr, flush=True)
-
-
-def _announce_and_open(url: str) -> None:
-    _announce(url)
-    if not _open_in_browser(url):
-        print("margin: could not open a browser; open the URL above", file=sys.stderr)
 
 
 def _open_in_browser(url: str) -> bool:

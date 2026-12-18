@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import final, override
 from urllib.parse import urlsplit
 
-from .support import fetch, sibling, start_margin, stop_margin
+from .support import fetch, sibling, start_margin
 
 DOCUMENT = """\
 # Plan
@@ -184,8 +184,8 @@ class PromptTests(unittest.TestCase):
 
     def test_page_serves_the_same_message(self) -> None:
         self.store(comment("loopback address", "Name the interface.", line_hint=3))
-        process, url = start_margin(self.document)
-        self.addCleanup(stop_margin, process)
+        margin, url = start_margin(self.document)
+        self.addCleanup(margin.stop)
 
         status, content_type, body = fetch(
             sibling(url, urlsplit(url).path, "margin=prompt")

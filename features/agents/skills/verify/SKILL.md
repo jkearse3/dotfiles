@@ -66,11 +66,9 @@ Gather evidence that a requested behavior works, and report it; never fix it.
 - When the report was saved and `margin` is on `PATH`, serve it, because a
   browser on another machine, such as a Rex client's, receives only the one file
   it opens and loses the evidence beside it.
-- Start `margin serve <report>` as a long-running job that outlives your turn.
-  In Rex, pass `--focus=false` to `rex run` so the job leaves the active tab
-  alone.
-- Keep the printed URL and leave the server running until the user asks you to
-  stop it. Open the user's browser only on explicit request.
+- Run `margin serve <report>` once and keep the URL it prints. The command exits
+  while the shared server keeps serving the report. Open the user's browser only
+  on explicit request.
 - Check the served page with an available headless browser: its checks, images,
   and evidence links load. If none is available, say that rendering was not
   checked, and check the links on disk as below.
@@ -93,8 +91,9 @@ Gather evidence that a requested behavior works, and report it; never fix it.
   `/tmp/verify #1/verification.md`
   ```
 
-- If serving, link the report by topic using the printed URL. Say how the server
-  is running and that it stays up until the user asks to stop it.
+- If serving, link the report by topic using the printed URL. Say that the
+  report stays available on the shared Margin server until dismissed or the
+  server stops.
 - When serving in a remote Rex session, also give the user a copyable
   `rex open '<URL>'` command with that same URL to run there when ready. Rex
   forwards the local link to the client browser.

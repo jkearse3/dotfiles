@@ -5,13 +5,48 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import tempfile
 import urllib.error
 import urllib.request
-from typing import TYPE_CHECKING, Literal, cast
+from pathlib import Path
+from typing import Literal, cast
 from urllib.parse import urlsplit, urlunsplit
 
-if TYPE_CHECKING:
-    from pathlib import Path
+
+class Margin:
+    """A disposable server shared only by commands in this test."""
+
+    def __init__(self, environment: dict[str, str] | None = None) -> None:
+        self._state = tempfile.TemporaryDirectory()
+        self.env = {
+            **os.environ,
+            "BROWSER": "true",
+            "XDG_STATE_HOME": self._state.name,
+            **({} if environment is None else environment),
+        }
+
+    def run(
+        self,
+        *args: str,
+        cwd: Path | None = None,
+        tmpdir: str | None = None,
+        check: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        """Run one short-lived CLI command in the isolated state directory."""
+        return subprocess.run(
+            ["margin", *args],
+            env=self.env if tmpdir is None else {**self.env, "TMPDIR": tmpdir},
+            capture_output=True,
+            cwd=cwd,
+            text=True,
+            check=check,
+            timeout=12,
+        )
+
+    def stop(self) -> None:
+        """Stop the isolated instance before removing its state."""
+        _ = self.run("stop", "--force")
+        self._state.cleanup()
 
 
 def start_margin(
@@ -19,38 +54,17 @@ def start_margin(
     environment: dict[str, str] | None = None,
     *,
     command: Literal["serve", "open"] = "serve",
-) -> tuple[subprocess.Popen[str], str]:
-    """Start margin on DOCUMENT and return the process and the URL it printed.
-
-    $BROWSER is a command that opens nothing; ENVIRONMENT adds to or overrides
-    the rest of the test's environment. The caller stops the process with
-    stop_margin.
-    """
-    process = subprocess.Popen(
-        ["margin", command, str(document)],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-        env={
-            **os.environ,
-            "BROWSER": "true",
-            **({} if environment is None else environment),
-        },
-    )
-    assert process.stdout is not None
-    url = process.stdout.readline().strip()
-    if url == "":
-        stop_margin(process)
-        raise RuntimeError("margin printed no URL")
-    return process, url
-
-
-def stop_margin(process: subprocess.Popen[str]) -> None:
-    """Stop a margin start_margin started and release its pipe."""
-    process.terminate()
-    _ = process.wait()
-    if process.stdout is not None:
-        process.stdout.close()
+) -> tuple[Margin, str]:
+    """Register a fixture, wait for CLI exit and return its server and URL."""
+    margin = Margin(environment)
+    try:
+        result = margin.run(command, str(document), check=False)
+        if result.returncode != 0:
+            raise RuntimeError(result.stderr)
+        return margin, result.stdout.strip()
+    except BaseException:
+        margin.stop()
+        raise
 
 
 def fetch(url: str) -> tuple[int, str, bytes]:

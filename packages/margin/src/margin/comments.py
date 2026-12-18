@@ -46,6 +46,9 @@ from margin.repository import repository_root
 
 FORMAT_VERSION = 1
 STORE_NAME = "margin"
+# Multiple registrations (including linked worktrees) can share a comment
+# file. Serialize the read-modify-write operation across the whole process.
+_WRITE_LOCK = threading.Lock()
 
 type CommentStatus = Literal["open", "resolved"]
 COMMENT_STATUSES: tuple[CommentStatus, ...] = ("open", "resolved")
@@ -99,7 +102,6 @@ class CommentStore:
         self._key_root = Path("/") if self._repository is None else self._repository
         self._located_directory: Path | None = None
         self._is_prepared = False
-        self._lock = threading.Lock()
 
     def comments(self, document: Path) -> list[Comment]:
         """Return DOCUMENT's comments in creation order; none if it has no file."""
@@ -117,7 +119,7 @@ class CommentStore:
             body=draft.body,
             status="open",
         )
-        with self._lock:
+        with _WRITE_LOCK:
             self._write(document, [*self._read(document), comment])
         return comment
 
@@ -125,7 +127,7 @@ class CommentStore:
         self, document: Path, comment_id: str, status: CommentStatus
     ) -> Comment:
         """Set the status of DOCUMENT's comment COMMENT_ID and return it."""
-        with self._lock:
+        with _WRITE_LOCK:
             comments = self._read(document)
             index = _index_of(comments, comment_id)
             changed = replace(comments[index], status=status)
@@ -135,7 +137,7 @@ class CommentStore:
 
     def delete(self, document: Path, comment_id: str) -> None:
         """Remove DOCUMENT's comment COMMENT_ID."""
-        with self._lock:
+        with _WRITE_LOCK:
             comments = self._read(document)
             del comments[_index_of(comments, comment_id)]
             self._write(document, comments)
