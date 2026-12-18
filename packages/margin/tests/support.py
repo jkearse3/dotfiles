@@ -7,7 +7,7 @@ import os
 import subprocess
 import urllib.error
 import urllib.request
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 from urllib.parse import urlsplit, urlunsplit
 
 if TYPE_CHECKING:
@@ -15,7 +15,10 @@ if TYPE_CHECKING:
 
 
 def start_margin(
-    document: Path, environment: dict[str, str] | None = None
+    document: Path,
+    environment: dict[str, str] | None = None,
+    *,
+    command: Literal["serve", "open"] = "serve",
 ) -> tuple[subprocess.Popen[str], str]:
     """Start margin on DOCUMENT and return the process and the URL it printed.
 
@@ -24,7 +27,7 @@ def start_margin(
     stop_margin.
     """
     process = subprocess.Popen(
-        ["margin", "open", str(document)],
+        ["margin", command, str(document)],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,

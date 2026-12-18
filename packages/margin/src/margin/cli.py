@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import webbrowser
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
@@ -23,9 +24,12 @@ _REX_BLOCK_ENV = "REX_BLOCK"
 _REX_OPEN_TIMEOUT_SECONDS = 30
 
 
+Command = Literal["open", "serve", "prompt"]
+
+
 @dataclass(frozen=True)
 class Args:
-    command: Literal["open", "prompt"]
+    command: Command
     document: Path
 
 
@@ -37,25 +41,28 @@ def create_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", metavar="COMMAND", required=True)
 
-    open_command = commands.add_parser(
-        "open",
-        help="open a Markdown file as a rendered page, or serve another local page",
-        description=(
-            "Open a Markdown file as a rendered page in the browser, with its "
-            "Mermaid diagrams and relative attachments, served locally until "
-            "Ctrl-C. Any other file, such as an HTML report, is served as it is "
-            "beside its relative files, with its scripts blocked. Text selected "
-            "in a Markdown page can be commented on; comments are kept in the "
-            "repository's ignored .agent/margin store, or under "
-            "$XDG_STATE_HOME/margin outside a repository."
-        ),
-    )
-    _ = open_command.add_argument(
-        "document",
-        metavar="FILE",
-        type=Path,
-        help="file to open, usually Markdown",
-    )
+    for command, summary in (
+        ("open", "serve a file locally and open it in the browser"),
+        ("serve", "serve a file locally without opening a browser"),
+    ):
+        server_command = commands.add_parser(
+            command,
+            help=summary,
+            description=(
+                f"{summary.capitalize()}. Print the URL and serve until Ctrl-C. "
+                "Render Markdown with Mermaid diagrams and relative attachments. "
+                "Serve other files as they are, with their scripts blocked. "
+                "Comments on Markdown passages are kept in the repository's "
+                "ignored .agent/margin store, or under $XDG_STATE_HOME/margin "
+                "outside a repository."
+            ),
+        )
+        _ = server_command.add_argument(
+            "document",
+            metavar="FILE",
+            type=Path,
+            help="file to serve, usually Markdown",
+        )
 
     prompt_command = commands.add_parser(
         "prompt",
@@ -85,7 +92,7 @@ def completion_parser() -> argparse.ArgumentParser:
     from argparse_completions import Files, argument, complete_with
 
     parser = create_parser()
-    for command in ("open", "prompt"):
+    for command in ("open", "serve", "prompt"):
         complete_with(argument(parser, command, "document"), Files())
     return parser
 
@@ -95,7 +102,7 @@ def main() -> int:
     parser = create_parser()
     namespace = parser.parse_args()
     args = Args(
-        command=cast(Literal["open", "prompt"], namespace.command),
+        command=cast(Command, namespace.command),
         document=cast(Path, namespace.document),
     )
 
@@ -104,12 +111,14 @@ def main() -> int:
 
     match args.command:
         case "open":
-            return _open(args.document)
+            return _serve(args.document, on_ready=_announce_and_open)
+        case "serve":
+            return _serve(args.document, on_ready=_announce)
         case "prompt":
             return _prompt(args.document)
 
 
-def _open(document: Path) -> int:
+def _serve(document: Path, *, on_ready: Callable[[str], None]) -> int:
     mermaid_script = os.environ.get(_MERMAID_SCRIPT_ENV)
     if mermaid_script is None or mermaid_script == "":
         print(f"margin: {_MERMAID_SCRIPT_ENV} is not set", file=sys.stderr)
@@ -124,7 +133,7 @@ def _open(document: Path) -> int:
             document,
             mermaid_script=Path(mermaid_script),
             comments=CommentStore(document),
-            on_ready=_announce_and_open,
+            on_ready=on_ready,
         )
     except KeyboardInterrupt:
         pass
@@ -146,10 +155,14 @@ def _prompt(document: Path) -> int:
     return 0
 
 
-def _announce_and_open(url: str) -> None:
+def _announce(url: str) -> None:
     # The URL goes to stdout alone, so a caller can read it.
     print(url, flush=True)
     print("margin: serving until Ctrl-C", file=sys.stderr, flush=True)
+
+
+def _announce_and_open(url: str) -> None:
+    _announce(url)
     if not _open_in_browser(url):
         print("margin: could not open a browser; open the URL above", file=sys.stderr)
 

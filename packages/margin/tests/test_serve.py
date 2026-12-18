@@ -1,7 +1,7 @@
 """The margin on PATH serving a document over local HTTP.
 
-Each test starts margin on a fresh temporary tree, with $BROWSER set to a
-command that opens nothing, and reads the document's URL from its stdout.
+Each test reads the document's URL from stdout and uses disposable files
+and stand-ins for browser openers.
 """
 
 from __future__ import annotations
@@ -9,11 +9,10 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
-import time
 import unittest
 import urllib.request
 from pathlib import Path
-from typing import final, override
+from typing import Literal, final, override
 from urllib.parse import urlsplit
 
 from .support import fetch, sibling, start_margin, stop_margin
@@ -154,35 +153,40 @@ class RootTests(unittest.TestCase):
 
 
 @final
-class OpenTests(unittest.TestCase):
-    def test_opens_through_rex_inside_rex_without_browser(self) -> None:
+class BrowserTests(unittest.TestCase):
+    def test_only_open_launches_a_browser(self) -> None:
+        for command in ("serve", "open"):
+            for through_rex in (False, True):
+                with self.subTest(command=command, through_rex=through_rex):
+                    self.check_opener(command, through_rex=through_rex)
+
+    def check_opener(
+        self, command: Literal["serve", "open"], *, through_rex: bool
+    ) -> None:
+        """Record opener arguments before the server handles its first request."""
         with tempfile.TemporaryDirectory() as folder:
             document = Path(folder) / "note.md"
             _ = document.write_text("# Note\n")
             opened = Path(folder) / "opened"
-            rex = Path(folder) / "bin" / "rex"
-            rex.parent.mkdir()
-            # Renamed into place, so the test never reads a half-written file.
-            _ = rex.write_text(
-                f'#!/bin/sh\nprintf "%s\\n" "$@" > "{opened}.new"\n'
-                f'mv "{opened}.new" "{opened}"\n'
-            )
-            rex.chmod(0o755)
-
+            opener = Path(folder) / ("rex" if through_rex else "browser")
+            _ = opener.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{opened}"\n')
+            opener.chmod(0o755)
             process, url = start_margin(
                 document,
                 {
-                    "BROWSER": "",
-                    "REX_BLOCK": "block:test",
-                    "PATH": f"{rex.parent}{os.pathsep}{os.environ['PATH']}",
+                    "BROWSER": "" if through_rex else "browser %s",
+                    "REX_BLOCK": "block:test" if through_rex else "",
+                    "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}",
                 },
+                command=command,
             )
             try:
-                # margin opens the page only after printing its URL.
-                deadline = time.monotonic() + 10
-                while not opened.exists() and time.monotonic() < deadline:
-                    time.sleep(0.05)
-                self.assertEqual(opened.read_text(), f"open\n{url}\n")
+                self.assertEqual(fetch(url)[0], 200)
+                if command == "serve":
+                    self.assertFalse(opened.exists())
+                else:
+                    expected = ["open", url] if through_rex else [url]
+                    self.assertEqual(opened.read_text().splitlines(), expected)
             finally:
                 stop_margin(process)
 
