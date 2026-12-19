@@ -60,6 +60,12 @@ in
       }
     ];
 
+    agents.extraSkills.worktrees = "${pkgs.repo.worktrees}/share/skills/worktrees";
+    home.file.".agents/skills" = {
+      source = config.agents.skillsDir;
+      recursive = true;
+    };
+
     agents.skillsDir = pkgs.linkFarm "agent-skills" (
       lib.mapAttrsToList (name: path: { inherit name path; }) composedSkillSources
     );

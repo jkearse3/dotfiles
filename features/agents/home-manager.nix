@@ -17,6 +17,7 @@ let
 in
 {
   imports = [
+    ./rules.nix
     ./skills.nix
     ./shell.nix
     ./claude
@@ -40,8 +41,6 @@ in
   };
 
   config = {
-    agents.extraSkills.worktrees = "${pkgs.repo.worktrees}/share/skills/worktrees";
-
     assertions = [
       {
         assertion = builtins.match "0|[0-9]+[smhd]" config.agents.scratchSweep.exitIdleFor != null;
@@ -68,12 +67,6 @@ in
         ln -s ${agentInteractivePolicy.check} $out/state/agent-interactive-policy-checked
       '';
 
-      file = {
-        ".agents/skills" = {
-          source = config.agents.skillsDir;
-          recursive = true;
-        };
-      };
     };
   };
 }

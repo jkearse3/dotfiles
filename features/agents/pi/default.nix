@@ -8,7 +8,6 @@
   ...
 }:
 let
-  renderAgentsMarkdown = import ../renderAgentsMarkdown.nix { inherit lib; };
 
   mkAgentLaunchers = import ../mkAgentLaunchers.nix {
     inherit
@@ -32,11 +31,6 @@ let
   };
 in
 {
-  imports = [
-    ../rules.nix
-    ../skills.nix
-  ];
-
   config = {
     # Home Manager merges these keys into the writable settings file on every
     # switch, so a declared value replaces whatever Pi wrote. Pi keeps every
@@ -72,16 +66,7 @@ in
       ];
 
       file = {
-        ".pi/agent/AGENTS.md".text = renderAgentsMarkdown {
-          title = "Pi Instructions";
-          registries = [
-            {
-              name = "shared";
-              sources = config.agents.rules;
-            }
-          ];
-          order = config.agents.ruleOrder;
-        };
+        ".pi/agent/AGENTS.md".text = config.agents.renderInstructions "Pi Instructions";
 
         # Pi auto-discovers `<dir>/index.ts` under its standard global directory,
         # so a new extension needs no registration. The directory is an

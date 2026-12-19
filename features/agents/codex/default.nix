@@ -8,7 +8,6 @@
   ...
 }:
 let
-  renderAgentsMarkdown = import ../renderAgentsMarkdown.nix { inherit lib; };
   mkAgentLaunchers = import ../mkAgentLaunchers.nix {
     inherit
       agentInteractivePolicy
@@ -30,8 +29,6 @@ let
   };
 in
 {
-  imports = [ ../rules.nix ];
-
   home.packages = [
     codexLaunchers.launcher
     codexLaunchers.nonoLauncher
@@ -64,15 +61,6 @@ in
     };
 
     # Codex discovers the shared ~/.agents/skills tree directly.
-    context = renderAgentsMarkdown {
-      title = "Codex Instructions";
-      registries = [
-        {
-          name = "shared";
-          sources = config.agents.rules;
-        }
-      ];
-      order = config.agents.ruleOrder;
-    };
+    context = config.agents.renderInstructions "Codex Instructions";
   };
 }

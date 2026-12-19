@@ -12,7 +12,6 @@
   ...
 }:
 let
-  renderAgentsMarkdown = import ../renderAgentsMarkdown.nix { inherit lib; };
 
   configDir = "${config.home.homeDirectory}/.claude";
 
@@ -119,12 +118,6 @@ let
   };
 in
 {
-  imports = [
-    ../skills.nix
-    ../rules.nix
-    ../shell.nix
-  ];
-
   assertions = [
     {
       assertion = storeAnchoredRules == [ ];
@@ -189,16 +182,7 @@ in
       recursive = true;
     };
     ".claude/mods".source = mods;
-    ".claude/CLAUDE.md".text = renderAgentsMarkdown {
-      title = "Claude Code Instructions";
-      registries = [
-        {
-          name = "shared";
-          sources = config.agents.rules;
-        }
-      ];
-      order = config.agents.ruleOrder;
-    };
+    ".claude/CLAUDE.md".text = config.agents.renderInstructions "Claude Code Instructions";
 
     # The sandboxed `nono-claude` wrapper inherits claude's static fish-shipped completion via
     # `--wraps`. claude.fish is pure `complete -c claude` declarations with no binary invocation,

@@ -8,7 +8,6 @@
   ...
 }:
 let
-  renderAgentsMarkdown = import ../renderAgentsMarkdown.nix { inherit lib; };
 
   mkAgentLaunchers = import ../mkAgentLaunchers.nix {
     inherit
@@ -59,12 +58,6 @@ let
   };
 in
 {
-  imports = [
-    ../skills.nix
-    ../rules.nix
-    ../shell.nix
-  ];
-
   config.home = {
     packages = [
       opencodeLaunchers.launcher
@@ -97,16 +90,7 @@ in
         source = config.agents.skillsDir;
         recursive = true;
       };
-      ".config/opencode/AGENTS.md".text = renderAgentsMarkdown {
-        title = "OpenCode Instructions";
-        registries = [
-          {
-            name = "shared";
-            sources = config.agents.rules;
-          }
-        ];
-        order = config.agents.ruleOrder;
-      };
+      ".config/opencode/AGENTS.md".text = config.agents.renderInstructions "OpenCode Instructions";
       ".config/fish/completions/opencode.fish".source = opencodeFishCompletion;
 
       # The sandboxed `nono-opencode` wrapper inherits opencode's completion via fish's `--wraps`.

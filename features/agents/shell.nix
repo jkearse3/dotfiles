@@ -38,8 +38,6 @@ let
   missingListedTools = missing listedTools;
 in
 {
-  imports = [ ./rules.nix ];
-
   options.agents.shellPath = lib.mkOption {
     internal = true;
     type = lib.types.str;
