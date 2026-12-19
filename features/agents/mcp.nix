@@ -110,8 +110,6 @@ in
     mcpServers = lib.mapAttrs (_: server: server // { type = "http"; }) (forClient "claude");
   };
   codex.mcp_servers = forClient "codex";
-  opencode = (lib.importJSON ./opencode/opencode.jsonc) // {
-    mcp.servers = lib.mapAttrs (_: server: server // { type = "remote"; }) (forClient "opencode");
-  };
+  opencode = lib.mapAttrs (_: server: server // { type = "remote"; }) (forClient "opencode");
   pi = forClient "pi";
 }

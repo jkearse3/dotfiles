@@ -21,8 +21,8 @@ pkgs.runCommandLocal "check-mcp-layers"
     jq -e '. == {}' "$personal"
     ln -s ${
       pkgs.writeText "managed.jsonc" (
-        builtins.toJSON {
-          mcp.servers.shared = {
+        import ./config.nix {
+          shared = {
             type = "remote";
             inherit url;
             disabled = true;

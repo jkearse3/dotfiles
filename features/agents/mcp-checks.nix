@@ -43,7 +43,7 @@ in
           jq -e --arg path "$PWD/mods/dotfiles-mcp" 'any(.[]; .enabled and .installPath == $path)'
 
         config="$XDG_CONFIG_HOME/opencode/opencode.jsonc"
-        cp ${pkgs.writeText "opencode.jsonc" (builtins.toJSON configs.opencode)} "$config"
+        cp ${pkgs.writeText "opencode.jsonc" (import ./opencode/config.nix configs.opencode)} "$config"
         opencode api get /api/config --standalone |
           jq -e --slurpfile expected "$config" \
             '[.[].info.mcp.servers? // {} | keys[]] == ($expected[0].mcp.servers | keys)'
@@ -162,13 +162,13 @@ in
           inherit url;
           pi.timeout = 20;
         };
-      }).opencode.mcp.servers.test == {
+      }).opencode.test == {
         inherit url;
         type = "remote";
       };
     assert builtins.attrNames fixture.claude.mcpServers == [ "everyone" ];
     assert
-      builtins.attrNames fixture.opencode.mcp.servers == [
+      builtins.attrNames fixture.opencode == [
         "everyone"
         "except"
       ];

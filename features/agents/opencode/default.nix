@@ -54,7 +54,7 @@ in
       run ${pkgs.bash}/bin/bash ${./seed-config.sh} "$HOME/.config/opencode/opencode.json"
     '';
     file = {
-      ".config/opencode/opencode.jsonc".text = builtins.toJSON mcpConfigs.opencode;
+      ".config/opencode/opencode.jsonc".text = import ./config.nix mcpConfigs.opencode;
       # OpenCode reads terminal settings such as the theme from `cli.json`. It
       # saves a setting changed inside OpenCode by renaming a new file over
       # `cli.json`, so `force` lets the next switch restore this content instead
