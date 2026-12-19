@@ -160,9 +160,10 @@ let
   # stick still means editing `settings.json` and running a Home Manager switch.
   #
   # Precedence, per-leaf resolution, and array unioning are undocumented Claude
-  # Code internals. The build probe below checks inline JSON and scalar
-  # precedence through `get_settings`. It does not exercise permission rule
-  # union or how Claude Code resolves competing rules when a tool runs.
+  # Code internals. The `claude-settings-precedence` check in `../checks.nix`
+  # asks the packaged binary what it resolves when a user settings file tries to
+  # take the pinned policy over. It does not exercise how Claude Code resolves
+  # competing rules when a tool runs.
   pinnedSettingsPath =
     assert lib.assertMsg (missingEnforcedPaths == [ ])
       "claude settings.json is missing enforced paths: ${lib.concatStringsSep ", " missingEnforcedPaths}";
@@ -222,43 +223,7 @@ let
     buildInputs = [
       pkgs.makeWrapper
     ];
-    nativeBuildInputs = [
-      pkgs.coreutils
-      pkgs.jq
-    ];
     postBuild = ''
-      # Query settings without sending a prompt or using real credentials.
-      fixture=$(mktemp -d)
-      mkdir -p "$fixture/home/.claude" "$fixture/project/.claude"
-      printf '%s\n' '{"model":"haiku"}' > "$fixture/home/.claude/settings.json"
-      printf '%s\n' '{"model":"opus"}' > "$fixture/project/.claude/settings.json"
-      printf '%s\n' '{"model":"haiku"}' > "$fixture/project/.claude/settings.local.json"
-
-      if ! (
-        cd "$fixture/project" || exit
-        export HOME="$fixture/home" CLAUDE_CONFIG_DIR="$fixture/home/.claude"
-        export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-        export ANTHROPIC_BASE_URL=http://127.0.0.1:1 ANTHROPIC_API_KEY=fixture
-        printf '%s\n' '{"type":"control_request","request_id":"settings","request":{"subtype":"get_settings"}}' |
-          timeout 15s "$out/bin/claude" --print --verbose --no-session-persistence \
-            --input-format stream-json --output-format stream-json --settings '{"model":"sonnet"}'
-      ) > "$fixture/response.jsonl"; then
-        echo "Claude Code did not answer the settings precedence probe with inline --settings JSON" >&2
-        exit 1
-      fi
-      if ! jq -se '
-        any(.[]; .type == "control_response" and .response.request_id == "settings"
-          and .response.subtype == "success" and (.response.response |
-            .effective.model == "sonnet" and (.sources |
-              any(.[]; .source == "userSettings" and .settings.model == "haiku")
-              and any(.[]; .source == "projectSettings" and .settings.model == "opus")
-              and any(.[]; .source == "localSettings" and .settings.model == "haiku"))))
-      ' "$fixture/response.jsonl" > /dev/null; then
-        echo "Claude Code did not resolve inline --settings above the user, project, and project-local model settings" >&2
-        cat "$fixture/response.jsonl" >&2
-        exit 1
-      fi
-
       # `CLAUDE_CODE_SHELL` pins the Bash tool's shell; without it Claude Code
       # detects one from `$SHELL`, and fish is not a shell it accepts.
       wrapProgram $out/bin/claude \
