@@ -31,7 +31,7 @@ let
   # `hooks`, `env`, and `statusLine`, stay open to a sandboxed write; that
   # residue is accepted.
   #
-  # The `claude-settings-precedence` check in `../checks.nix` asks the packaged
+  # The `claude-settings-precedence` check in `./checks.nix` asks the packaged
   # binary whether precedence and array union still hold, since Claude Code
   # documents neither. It does not exercise how competing rules resolve when a
   # tool runs.
