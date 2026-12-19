@@ -2,11 +2,11 @@
 name: diff-fix
 description: >-
   Repeatedly reviews a finalized local jj revision, range, stack, or bookmark
-  with diff-review, fixes the findings, and loops until a review confirms no
-  finding left to fix. Use when the user asks to fix, converge, or
-  review-and-fix a finalized diff target in a jj repository. Not for working
-  changes, Git-only checkouts, one-off bug fixes, read-only review, remote-only
-  targets, or publication.
+  with diff-review and fixes findings, including by splitting, reordering, or
+  moving changes between task-owned revisions. Use when the user asks to fix,
+  converge, or review-and-fix a finalized diff target in a jj repository. Not
+  for working changes, Git-only checkouts, one-off bug fixes, read-only review,
+  remote-only targets, or publication.
 ---
 
 # Diff Fix
@@ -31,12 +31,15 @@ Resolve the target as `diff-review` does, and require a jj repository, no
 each review and at the end, `@` is an empty child of the target's tip. Refer to
 revisions by change ID, since every squash rewrites commits.
 
-Take criteria, context, user decisions, decisions this session took earlier, and
-check evidence from the request, and, only when it gives them, findings to fix,
-declined candidates, and a reservation of decisions for the user. Invoking this
-skill authorizes squashing fixes into any target revision and rebasing its
-descendants within the task's stack; a reshape needs a user decision, and no
-other revision changes.
+- Take criteria, context, user decisions, earlier decisions, check evidence,
+  supplied findings, declined candidates, and any reservation of decisions for
+  the user from the request.
+- Squash fixes into target revisions and rebase descendants within the task's
+  stack. Never expand the rewrite boundary without user approval. Never push.
+- For a confirmed finding, this session may reshape local, task-owned revisions
+  within the target by splitting, reordering, or moving changes between them.
+  Respect user decisions, including approved placements. When the user reserves
+  decisions, set aside any reshape they have not approved.
 
 ## Decisions
 
@@ -64,58 +67,61 @@ instead.
 
 ## Loop
 
-When the request gives findings to fix, begin at step 3 with them as the first
-review's confirmed findings.
+- When the request supplies findings, begin at step 2 with them as confirmed
+  findings. Include them as earlier findings in the first review.
+- Only step 1 counts as a review. Run it at least once before finishing.
 
 1. **Review.** Resolve the target from its base to its current tip and follow
-   `diff-review` in this session, after the first review as a follow-up with the
-   commits step 3 recorded as its baseline, with the request's granularity, as a
-   session that must stay independent of it: this session dispatches its
-   reviewer and never hands the whole review to one subagent. Give the review
-   the criteria, the context, the check evidence, every user decision and every
-   decision this session took so far, every earlier review's confirmed findings
-   as its earlier findings, the request's declined candidates, and a request to
-   run the repository's checks at the tip. `blocked` stops the run.
-2. **Finish** when no confirmed finding is left to fix. First set aside for the
-   Report every confirmed finding this run lacks authority to fix: one owned
-   outside the target, one whose owner has a descendant outside the task's stack
-   that the user has not authorized rebasing, and one whose fix needs
-   reordering, splitting, or moving changes between revisions. Then decide each
-   `design` or `question` finding no decision settles. Criteria `not satisfied`,
-   areas a review leaves uncovered, and criteria it cannot decide, `blocked` or
-   checkable only by a person, never block finishing and go to the Report.
-   Otherwise, after every fifth review, or as often as the request sets, ask the
-   user whether to continue before fixing, giving each review's number of
-   confirmed findings.
-3. **Fix** the findings left to fix. The fixer is this session, or one fresh
-   agent for the whole target when the fixes would crowd this session's context,
-   such as many findings or owners, large fixes, or an already long session.
-   Record the current operation ID (`jj op log -n1 --no-graph -T 'id.short()'`)
-   and the commit ID of each revision in
+   `diff-review` with the request's granularity. Review the whole target on the
+   first review and after a reshape. Otherwise follow up from the commits
+   recorded before fixing. Dispatch the reviewer in this session to keep the
+   review independent. Never hand the whole review to one subagent. Give the
+   review the criteria, the context, the check evidence, every user decision and
+   every decision this session took so far, every earlier review's confirmed
+   findings as its earlier findings, the request's declined candidates, and a
+   request to run the repository's checks at the tip. `blocked` stops the run.
+2. **Finish** when no confirmed finding is left to fix. Set aside for the Report
+   any finding with no valid fix within the authority in Target. Check every
+   affected revision and descendant, including any that would only be rebased.
+   Then decide each `design` or `question` finding no decision settles. Criteria
+   `not satisfied`, areas a review leaves uncovered, and criteria it cannot
+   decide, `blocked` or checkable only by a person, never block finishing and go
+   to the Report. Otherwise, after every fifth review, or as often as the
+   request sets, ask the user whether to continue before fixing, giving each
+   review's number of confirmed findings.
+3. **Fix.** Choose whether this round reshapes history or fixes content and
+   descriptions. Carry remaining findings into the next review. Record the
+   current operation ID (`jj op log -n1 --no-graph -T 'id.short()'`) and the
+   change and commit IDs of each revision in
    `descendants(<target's first revision>)` and of that revision's parents
-   before fixing. A dispatched fixer gets the target's change IDs, those
-   findings with their owners, the criteria and context, and every decision. The
-   fixer follows `coding-style`, performs no delegation, and fixes each
-   finding's root cause on every path its owner holds, searching for those paths
-   itself rather than relying on the finding's path set and checking a
-   correction's wording against the code before using it; the next review raises
-   paths that later revisions hold. It visits owners earliest first:
-   `jj new <owner>`, edit, then `jj squash --into <owner>`. When a squash leaves
-   a target revision conflicted, it resolves the conflict the same way in that
-   revision, keeping the revision's intent. When a fix makes its owner's
-   description inaccurate or a finding concerns the description, it composes a
-   replacement from the description, the facts, and the fix's diff as
-   `finalize-changes`' Runbook step 3 does, formats it with
-   `commit-message format`, validates that exact value with
-   `commit-message validate --require-body` and the options
+   before fixing.
+
+   - For a reshape, follow Reshape instead of the fixer and its checks.
+   - Otherwise fix the findings here or use one fresh fixer when they would
+     crowd this session's context.
+
+   A dispatched fixer gets the target's change IDs, the ordinary findings with
+   their owners, the criteria and context, and every decision. The fixer follows
+   `coding-style`, performs no delegation, and fixes each finding's root cause
+   on every path its owner holds, searching for those paths itself rather than
+   relying on the finding's path set and checking a correction's wording against
+   the code before using it; the next review raises paths that later revisions
+   hold. It visits owners earliest first: `jj new <owner>`, edit, then
+   `jj squash --into <owner>`. When a squash leaves a target revision
+   conflicted, it resolves the conflict the same way in that revision, keeping
+   the revision's intent. When a fix makes its owner's description inaccurate or
+   a finding concerns the description, it composes a replacement from the
+   description, the facts, and the fix's diff as `finalize-changes`' Runbook
+   step 3 does, formats it with `commit-message format`, validates that exact
+   value with `commit-message validate --require-body` and the options
    `references/revision-descriptions.md` sets, and sets it with
-   `jj describe <owner> --message "$desc"`. It runs no other VCS mutation, such
-   as a reorder, split, or push, touches no revision outside the target, and
-   ends with `jj new <tip>`; the next review checks its fixes. Per finding it
-   returns `fixed` with the revision it changed and each check it ran and the
-   result, only once those checks pass at the owner, `rejected` with evidence,
-   or `needs-decision` with the question, and it names any conflict it could not
-   resolve. Decide each `needs-decision` and `rejected` return for later rounds.
+   `jj describe <owner> --message "$desc"`. It runs no other VCS mutation,
+   touches no revision outside the target, and ends with `jj new <tip>`; the
+   next review checks its fixes. Per finding it returns `fixed` with the
+   revision it changed and each check it ran and the result, only once those
+   checks pass at the owner, `rejected` with evidence, or `needs-decision` with
+   the question, and it names any conflict it could not resolve. Decide each
+   `needs-decision` and `rejected` return for later rounds.
 
 4. **Check** what the fixer changed against the recorded commits. No revision
    but `@` may have joined or left `descendants(<target's first revision>)`,
@@ -127,13 +133,30 @@ review's confirmed findings.
    fixes and conflict resolutions the fixer reported, and for each other changed
    revision except `@` it must be empty. Every check the fixer reports for a
    `fixed` finding must have a passing result, and every changed description
-   must pass the validation step 3 names. When any of this fails, stop the run
-   as `stopped` and report this round's operations, those after the recorded one
-   that `jj op log` lists with this run's commands, which
-   `jj op revert <operation>` undoes newest first; never offer `jj op restore`,
-   which also undoes other workspaces' operations. A `fixed` finding whose diff
-   does not fix it has not landed; the next review raises it.
+   must pass the validation step 3 names. On failure follow Failed checks. A
+   `fixed` finding whose diff does not fix it has not landed; the next review
+   raises it.
 5. Return to step 1.
+
+## Reshape
+
+- Follow `finalize-changes` on the affected range only. Keep the task bookmark
+  at the full target's tip if it marked the old tip. Otherwise skip the bookmark
+  step.
+- Verify that only the intended changes moved. Preserve the full target's base
+  commits and final tree. Require empty interdiffs for rebased descendants
+  outside the target.
+- Verify each resulting revision independently, including its description. Leave
+  the stack conflict-free with an empty `@` directly above the tip.
+- On failure after mutation, follow Failed checks. Otherwise return to Review
+  with the resulting target's change IDs.
+
+## Failed checks
+
+- Stop as `stopped` and report this round's operations after the recorded one
+  that `jj op log` lists with this run's commands.
+- Give `jj op revert <operation>` newest first. Never offer `jj op restore`,
+  which also undoes other workspaces' operations.
 
 ## Report
 
@@ -143,6 +166,6 @@ any of them. Then give the outcome, `finished`, `blocked`, `stopped` with its
 reason, or `stopped by user`, and the number of reviews, and list the last
 review's open findings, the findings set aside with why, each criterion still
 `not satisfied` that the user has not accepted, the areas the review left
-uncovered and the criteria it could not decide, revisions rewritten and
-descendants rebased, and where `@` ends. Offer to act on any open or set-aside
-finding or unsatisfied criterion.
+uncovered and the criteria it could not decide, revisions rewritten, created or
+removed, descendants rebased, and where `@` ends. Offer to act on any open or
+set-aside finding or unsatisfied criterion.
