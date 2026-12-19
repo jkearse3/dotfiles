@@ -178,10 +178,14 @@ in
         export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
         export PI_CODING_AGENT_DIR="$HOME/.pi/agent"
         export PI_SKIP_VERSION_CHECK=1
-        mkdir -p plugin/.claude-plugin "$XDG_CONFIG_HOME/opencode" "$PI_CODING_AGENT_DIR/extensions"
+        mkdir -p mods/dotfiles-mcp/.claude-plugin "$XDG_CONFIG_HOME/opencode" "$PI_CODING_AGENT_DIR/extensions"
 
-        cp ${pkgs.writeText "plugin.json" (builtins.toJSON configs.claude)} plugin/.claude-plugin/plugin.json
-        claude plugin validate "$PWD/plugin" --strict
+        cp ${pkgs.writeText "plugin.json" (builtins.toJSON configs.claude)} mods/dotfiles-mcp/.claude-plugin/plugin.json
+        claude plugin validate "$PWD/mods/dotfiles-mcp" --strict
+        # The launchers name the folder that holds the plugins, not each plugin,
+        # and rely on Claude Code loading its children.
+        CLAUDE_CODE_PLUGIN_DIRS="$PWD/mods" claude plugin list --json |
+          jq -e --arg path "$PWD/mods/dotfiles-mcp" 'any(.[]; .enabled and .installPath == $path)'
 
         config="$XDG_CONFIG_HOME/opencode/opencode.jsonc"
         cp ${pkgs.writeText "opencode.jsonc" (builtins.toJSON configs.opencode)} "$config"

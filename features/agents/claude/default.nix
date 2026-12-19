@@ -49,13 +49,13 @@ let
     ]
   );
 
-  # Mods are Claude Code plugins built from function hooks. Each child folder of
-  # `./mods` holding `.claude-plugin/plugin.json` loads at launch as a
-  # `--plugin-dir` would. The installed folder is a read-only store copy, so a
-  # mod edit reaches it only at the next switch. Setting CLAUDE_MODS_DIR to a
-  # checkout's `mods` folder loads that folder's mods instead, so a session
-  # hot-reloads a mod as it is saved and Claude Code can write its
-  # `.claude-plugin/types/` declarations there.
+  # Mods are Claude Code plugins built from function hooks. The launchers name
+  # this folder in CLAUDE_CODE_PLUGIN_DIRS, and Claude Code loads each child
+  # folder holding `.claude-plugin/plugin.json`. The installed folder is a
+  # read-only store copy, so a mod edit reaches it only at the next switch.
+  # Setting CLAUDE_MODS_DIR to a checkout's `mods` folder loads that folder's
+  # mods instead, so a session hot-reloads a mod as it is saved and Claude Code
+  # can write its `.claude-plugin/types/` declarations there.
   modsPath = "${configDir}/mods";
   mcpManifest = pkgs.writeText "plugin.json" (builtins.toJSON mcpConfigs.claude);
   mods = pkgs.runCommandLocal "claude-mods" { } ''
@@ -100,37 +100,17 @@ let
     command = "${claude-wrapped}/bin/claude";
     secretEnvironment = null;
     setup = ''
-      # CLAUDE_MODS_DIR replaces the installed mods rather than adding to
-      # them, so a checkout's copy of a mod never loads beside the installed
-      # copy of the same plugin.
-      mods_dir=${lib.escapeShellArg modsPath}
-      if [ -n "''${CLAUDE_MODS_DIR-}" ]; then
-        if [ ! -d "$CLAUDE_MODS_DIR" ]; then
-          echo "claude: CLAUDE_MODS_DIR is not a directory: $CLAUDE_MODS_DIR" >&2
-          exit 1
-        fi
-        mods_dir=$CLAUDE_MODS_DIR
+      if [ -n "''${CLAUDE_MODS_DIR-}" ] && [ ! -d "$CLAUDE_MODS_DIR" ]; then
+        echo "claude: CLAUDE_MODS_DIR is not a directory: $CLAUDE_MODS_DIR" >&2
+        exit 1
       fi
 
-      # Appended to rather than replaced, so a caller's own folders still load.
-      # The installed mods are dropped from the inherited list: this launcher
-      # exports it, so a claude started inside a session would otherwise load
-      # them twice, or beside the CLAUDE_MODS_DIR copies they stand in for.
-      plugin_dirs=
-      IFS=: read -r -a inherited_plugin_dirs <<<"''${CLAUDE_CODE_PLUGIN_DIRS-}"
-      for dir in "''${inherited_plugin_dirs[@]}"; do
-        case $dir in
-          ${lib.escapeShellArg modsPath}/*) ;;
-          *) plugin_dirs=''${plugin_dirs:+$plugin_dirs:}$dir ;;
-        esac
-      done
-      for manifest in "$mods_dir"/*/.claude-plugin/plugin.json; do
-        [ -f "$manifest" ] || continue
-        plugin_dirs=''${plugin_dirs:+$plugin_dirs:}''${manifest%/.claude-plugin/plugin.json}
-      done
-      if [ -n "$plugin_dirs" ]; then
-        export CLAUDE_CODE_PLUGIN_DIRS="$plugin_dirs"
-      fi
+      # Assigned rather than appended to. CLAUDE_MODS_DIR stands in for the
+      # installed mods, so a checkout's copy of a mod never loads beside the
+      # installed copy of the same plugin, and a claude started inside a
+      # session, which inherits this variable, does not load either set twice.
+      # A caller adds a folder of its own with `--plugin-dir`.
+      export CLAUDE_CODE_PLUGIN_DIRS="''${CLAUDE_MODS_DIR:-${modsPath}}"
     '';
     # `--settings` precedes "$@", and a later occurrence displaces an earlier
     # one, so an explicit flag from the caller still wins.

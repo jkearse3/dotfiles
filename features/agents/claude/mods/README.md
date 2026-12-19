@@ -1,10 +1,12 @@
 # Claude Code mods
 
 Each child folder is one mod: a Claude Code plugin whose behavior is a module of
-function hooks. The `claude` and `nono-claude` wrappers load every folder here
-that holds `.claude-plugin/plugin.json` through `CLAUDE_CODE_PLUGIN_DIRS`. Home
-Manager installs this directory as a read-only store copy at `~/.claude/mods`,
-so a mod change reaches normal sessions at the next switch.
+function hooks. Home Manager installs this directory as a read-only store copy
+at `~/.claude/mods`, so a mod change reaches normal sessions at the next switch.
+The `claude` and `nono-claude` wrappers set `CLAUDE_CODE_PLUGIN_DIRS` to that
+directory, and Claude Code loads every folder in it that holds
+`.claude-plugin/plugin.json`. The wrappers replace any value the variable
+already has; pass `--plugin-dir` to load another folder beside the mods.
 
 A mod's layout:
 
@@ -38,9 +40,8 @@ mod anyway.
 ## Reloading
 
 An interactive session started with `CLAUDE_MODS_DIR` reloads a mod when a file
-it already loads is saved. After renaming the module or pointing `hooks.json` at
-another file, run `/reload-plugins`. A new mod folder needs a restart, because
-the wrapper lists the folders at launch.
+it already loads is saved. After renaming the module, pointing `hooks.json` at
+another file, or adding a mod folder, run `/reload-plugins`.
 
 ## Checking
 
