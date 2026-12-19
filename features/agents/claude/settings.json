@@ -27,23 +27,5 @@
       "Bash(jj git push *--config*)"
     ],
     "defaultMode": "auto"
-  },
-  "model": "claude-opus-5-5",
-  "disableAgentView": true,
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    }
-  },
-  "promptSuggestionEnabled": false,
-  "tui": "fullscreen",
-  "autoMemoryEnabled": false,
-  "autoCompactWindow": 400000,
-  "idleCompaction": false,
-  "theme": "dark-ansi",
-  "outputStyle": "Concise",
-  "editorMode": "vim",
-  "verbose": false,
-  "skipAutoPermissionPrompt": true,
-  "agentPushNotifEnabled": true
+  }
 }
