@@ -1,30 +1,18 @@
 {
-  agentInteractivePolicy,
-  agentLauncher,
+  mkAgentLaunchers,
   config,
-  lib,
   mcpConfigs,
   pkgs,
   ...
 }:
 let
-  mkAgentLaunchers = import ../mkAgentLaunchers.nix {
-    inherit
-      agentInteractivePolicy
-      agentLauncher
-      lib
-      pkgs
-      ;
-    # Only Codex needs its sessions and file-backed credentials.
-    mkNonoWrapper =
-      args: config.nono.mkWrapper (args // { allow = [ "${config.home.homeDirectory}/.codex" ]; });
-    mkSecretsWrapper = config.secrets.mkWrapper;
-  };
   codexCommand = import ./command.nix { inherit pkgs; };
   codexLaunchers = mkAgentLaunchers {
     name = "codex";
     command = codexCommand "direct";
     nonoCommand = codexCommand "nono";
+    # Only Codex needs its sessions and file-backed credentials.
+    nonoAllow = [ "${config.home.homeDirectory}/.codex" ];
     secretEnvironment = null;
   };
 in

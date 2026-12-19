@@ -29,8 +29,10 @@ let
           name,
           command,
           profile,
+          allow,
         }:
         assert profile == "coding-agents";
+        assert allow == [ ];
         pkgs.writeShellApplication {
           name = "nono-${name}";
           text = ''
@@ -50,22 +52,25 @@ let
             opencode = child "opencode";
           };
         };
-        config = {
-          agents.shellPath = "${pkgs.bash}/bin/bash";
-          nono.mkWrapper = mkNonoWrapper;
-          secrets.mkWrapper = import ./mk-wrapper.nix {
+        config.agents.shellPath = "${pkgs.bash}/bin/bash";
+        mcpConfigs = { };
+        mkAgentLaunchers = import consumerModules.mkAgentLaunchers {
+          inherit lib pkgs mkNonoWrapper;
+          mkSecretsWrapper = import ./mk-wrapper.nix {
             inherit lib manifest;
             pkgs = pkgs // {
               secretspec = stub;
             };
           };
+          agentInteractivePolicy.shellExports = "export TEST_INTERACTIVE_POLICY=applied";
+          agentLauncher =
+            { commandLine, extraTmpdirVariables }:
+            assert extraTmpdirVariables == [ ];
+            ''
+              printf '%s\n' launcher >> "$CONSUMER_TRACE"
+              exec ${commandLine}
+            '';
         };
-        agentInteractivePolicy.shellExports = "export TEST_INTERACTIVE_POLICY=applied";
-        mcpConfigs = { };
-        agentLauncher = { commandLine }: ''
-          printf '%s\n' launcher >> "$CONSUMER_TRACE"
-          exec ${commandLine}
-        '';
       };
       pi = (import consumerModules.pi args).config.home.packages;
       opencode = (import consumerModules.opencode args).config.home.packages;

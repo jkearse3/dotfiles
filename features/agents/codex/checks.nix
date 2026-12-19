@@ -8,11 +8,10 @@ let
   codexCommand = import ./command.nix { inherit pkgs; };
   codexProgram =
     (import ./. {
-      inherit lib pkgs;
+      inherit pkgs;
       mcpConfigs = fixture;
       config = { };
-      agentInteractivePolicy = { };
-      agentLauncher = null;
+      mkAgentLaunchers = null;
     }).programs.codex;
 in
 {

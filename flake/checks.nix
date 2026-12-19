@@ -202,6 +202,7 @@ in
             test = "secret-wrappers";
             repositoryManifest = repoFiles.secretspec;
             consumerModules = {
+              mkAgentLaunchers = ../features/agents/launch/mkAgentLaunchers.nix;
               pi = ../features/agents/pi/default.nix;
               opencode = ../features/agents/opencode/default.nix;
             };

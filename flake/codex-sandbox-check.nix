@@ -10,20 +10,25 @@ let
     printf '%s\n' "$@" | ${lib.getExe pkgs.jq} -Rs 'split("\n")'
   '';
   codex = import ../features/agents/codex {
-    inherit lib pkgs;
+    inherit pkgs;
     mcpConfigs.codex.mcp_servers = { };
-    config = {
-      inherit home;
-      nono.mkWrapper = import ../features/nono/mk-wrapper.nix {
+    config = { inherit home; };
+    mkAgentLaunchers = import ../features/agents/launch/mkAgentLaunchers.nix {
+      inherit lib pkgs;
+      mkSecretsWrapper = throw "Codex does not use a secret environment";
+      mkNonoWrapper = import ../features/nono/mk-wrapper.nix {
         inherit lib;
         pkgs = pkgs // {
           nono = probe;
         };
         dockerConfig = "/unused";
       };
+      agentInteractivePolicy.shellExports = "";
+      agentLauncher =
+        { commandLine, extraTmpdirVariables }:
+        assert extraTmpdirVariables == [ ];
+        "exec ${commandLine}";
     };
-    agentInteractivePolicy.shellExports = "";
-    agentLauncher = { commandLine }: "exec ${commandLine}";
   };
   launcher = lib.findSingle (p: p.name == "nono-codex") null null codex.home.packages;
 in

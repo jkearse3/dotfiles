@@ -3,8 +3,7 @@
 # as a launch flag, and `programs.claude-code.settings` merged into the
 # writable `~/.claude/settings.json` at each switch.
 {
-  agentInteractivePolicy,
-  agentLauncher,
+  mkAgentLaunchers,
   mcpConfigs,
   config,
   pkgs,
@@ -12,7 +11,6 @@
   ...
 }:
 let
-
   configDir = "${config.home.homeDirectory}/.claude";
 
   # The settings no machine may change: what Claude Code may do without
@@ -79,19 +77,6 @@ let
         --set CLAUDE_CODE_SHELL ${config.agents.shellPath} \
         --set CLAUDE_CONFIG_DIR ${configDir}
     '';
-  };
-
-  mkAgentLaunchers = import ../mkAgentLaunchers.nix {
-    inherit
-      agentInteractivePolicy
-      agentLauncher
-      lib
-      pkgs
-      ;
-    # From the nono feature, which the agents feature requires.
-    mkNonoWrapper = config.nono.mkWrapper;
-    # From the secrets feature, which the agents feature requires.
-    mkSecretsWrapper = config.secrets.mkWrapper;
   };
 
   claudeLaunchers = mkAgentLaunchers {

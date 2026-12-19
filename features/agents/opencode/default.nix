@@ -1,6 +1,5 @@
 {
-  agentInteractivePolicy,
-  agentLauncher,
+  mkAgentLaunchers,
   mcpConfigs,
   config,
   pkgs,
@@ -8,20 +7,6 @@
   ...
 }:
 let
-
-  mkAgentLaunchers = import ../mkAgentLaunchers.nix {
-    inherit
-      agentInteractivePolicy
-      agentLauncher
-      lib
-      pkgs
-      ;
-    # From the nono feature, which the agents feature requires.
-    mkNonoWrapper = config.nono.mkWrapper;
-    # From the secrets feature, which the agents feature requires.
-    mkSecretsWrapper = config.secrets.mkWrapper;
-  };
-
   opencode-wrapped = pkgs.symlinkJoin {
     name = "opencode-wrapped";
     paths = [

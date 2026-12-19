@@ -25,6 +25,7 @@
 #   still comes later. Default: none.
 # - `nonoCommand` replaces `command` inside the nono wrapper when the agent
 #   needs to check sandbox state before selecting its defaults.
+# - `nonoAllow` grants extra read/write paths only to this agent's sandbox.
 # - `extraTmpdirVariables` names further variables `agentLauncher` points at the
 #   private temp root, such as an agent's own temp-dir override. Default: none.
 # - `runtimeInputs` are packages put on the launcher's PATH for `setup`. The
@@ -42,6 +43,7 @@
   name,
   command,
   nonoCommand ? command,
+  nonoAllow ? [ ],
   secretEnvironment,
   setup ? "",
   extraArguments ? "",
@@ -53,6 +55,7 @@ let
     name = "${name}-entrypoint";
     profile = "coding-agents";
     command = nonoCommand;
+    allow = nonoAllow;
   };
 
   mkLauncher =
@@ -71,15 +74,6 @@ let
       commandLine = "${innerCommand}${
         lib.optionalString (extraArguments != "") " ${extraArguments}"
       } \"$@\"";
-
-      # Only a non-empty list is passed, so an agent without extra variables
-      # calls `agentLauncher` with `commandLine` alone. The secret-wrapper
-      # test's `agentLauncher` stub accepts nothing else, which keeps checking
-      # that Pi and OpenCode pass no extra variables.
-      agentLauncherArguments = {
-        inherit commandLine;
-      }
-      // lib.optionalAttrs (extraTmpdirVariables != [ ]) { inherit extraTmpdirVariables; };
     in
     pkgs.writeShellApplication {
       name = launcherName;
@@ -100,7 +94,7 @@ let
       # interactive shell.
       text = lib.optionalString (setup != "") "${setup}\n" + ''
         ${agentInteractivePolicy.shellExports}
-        ${agentLauncher agentLauncherArguments}
+        ${agentLauncher { inherit commandLine extraTmpdirVariables; }}
       '';
     };
 in
