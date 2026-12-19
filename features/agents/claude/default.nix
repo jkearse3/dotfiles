@@ -156,6 +156,12 @@ in
       outputStyle = "Concise";
       promptSuggestionEnabled = false;
       skipAutoPermissionPrompt = true;
+      # Claude Code runs this in a shell at each update, with the session as
+      # JSON on stdin, and draws what it prints under the prompt.
+      statusLine = {
+        type = "command";
+        command = "${lib.getExe pkgs.jq} -r -f ${./statusline.jq}";
+      };
       theme = "dark-ansi";
       tui = "fullscreen";
       verbose = false;

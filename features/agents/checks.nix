@@ -37,6 +37,42 @@ let
   };
 in
 {
+  # Feeds `claude/statusline.jq` the session JSON Claude Code documents for a
+  # `statusLine` command and compares each line it draws, escapes included.
+  claude-statusline =
+    pkgs.runCommandLocal "check-claude-statusline" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        draws() {
+          local drawn
+          drawn=$(jq -r -f ${./claude/statusline.jq} <<<"$1")
+          if [[ $drawn != "$2" ]]; then
+            printf 'input: %s\nwant:  %q\ngot:   %q\n' "$1" "$2" "$drawn" >&2
+            exit 1
+          fi
+        }
+        dim=$'\e[2m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+
+        draws '{"model":{"id":"claude-fable-5-2","display_name":"Fable 5.2"},"effort":{"level":"high"},"context_window":{"total_input_tokens":84000,"context_window_size":200000,"used_percentage":42}}' \
+          "''${dim}Fable 5.2 · high │ $reset''${dim}▓▓▓▓░░░░░░$reset$dim 42% · 84k$reset"
+
+        # Before the first response, on a model that takes no effort parameter
+        # and reports no display name.
+        draws '{"model":{"id":"claude-haiku-5-5"},"context_window":{"total_input_tokens":0,"used_percentage":null,"current_usage":null}}' \
+          "''${dim}claude-haiku-5-5 │ $reset''${dim}░░░░░░░░░░$reset$dim 0% · 0$reset"
+
+        draws '{"model":{"display_name":"Opus"},"effort":{"level":"max"},"context_window":{"total_input_tokens":1234567,"used_percentage":73.6}}' \
+          "''${dim}Opus · max │ $reset''${yellow}▓▓▓▓▓▓▓░░░$reset$dim 74% · 1.2M$reset"
+
+        # Past the auto-compact window the bar stays ten cells wide.
+        draws '{"model":{"display_name":"Opus"},"context_window":{"total_input_tokens":999600,"used_percentage":104}}' \
+          "''${dim}Opus │ $reset''${red}▓▓▓▓▓▓▓▓▓▓$reset$dim 104% · 1M$reset"
+
+        draws '{"model":{"display_name":"Opus"},"context_window":{"total_input_tokens":999,"used_percentage":69}}' \
+          "''${dim}Opus │ $reset''${dim}▓▓▓▓▓▓▓░░░$reset$dim 69% · 999$reset"
+
+        touch "$out"
+      '';
+
   # The launchers pass `claude/settings.json` with `--settings` and rely on it
   # outranking `~/.claude/settings.json`, which the `coding-agents` sandbox can
   # write. Claude Code documents neither that precedence nor that permission
