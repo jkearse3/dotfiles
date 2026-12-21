@@ -1,5 +1,5 @@
 ---
-name: pull-request
+name: pr-author
 description: >-
   Drafts, creates, or updates a GitHub pull request from finalized Git or jj
   work. Use when asked to prepare a PR title or description, publish a draft or
@@ -9,7 +9,7 @@ description: >-
   PR (use pr-review).
 ---
 
-# Pull Request
+# PR Author
 
 Produce an accurate review surface for finalized work. Draft presentation
 without mutation unless the user explicitly requests PR creation or an update to
