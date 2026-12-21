@@ -4,8 +4,8 @@ description: >-
   Summarizes code changes for a revision, commit, jj change ID, bookmark,
   branch, PR, diff command, or working tree as a structured technical summary of
   visible changes and files. Use when the user asks for a summary of changes.
-  Not for creating or updating a pull request (use pr-author) or finding
-  defects (use diff-review).
+  Not for creating or updating a pull request (use pr-author) or finding defects
+  (use diff-review).
 ---
 
 # Diff Summarize
