@@ -36,6 +36,25 @@
         touch "$out"
       '';
 
+  # Loads each mod in `mods` as Claude Code would and runs its tests, so an
+  # upgrade that changes the mod API fails here rather than in a session.
+  claude-mods =
+    pkgs.runCommandLocal "check-claude-mods" { nativeBuildInputs = [ pkgs.llm-agents.claude-code ]; }
+      ''
+        export HOME="$TMPDIR/home"
+        export CLAUDE_CONFIG_DIR="$HOME/.claude"
+        export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+        mkdir -p "$CLAUDE_CONFIG_DIR"
+        cp -R ${./mods} mods
+        chmod -R u+w mods
+        for manifest in mods/*/.claude-plugin/plugin.json; do
+          mod=''${manifest%/.claude-plugin/plugin.json}
+          claude plugin validate "$mod"
+          claude plugin test "$mod"
+        done
+        touch "$out"
+      '';
+
   # The launchers pass `settings.json` with `--settings` and rely on it
   # outranking `~/.claude/settings.json`, which the `coding-agents` sandbox can
   # write. Claude Code documents neither that precedence nor that permission

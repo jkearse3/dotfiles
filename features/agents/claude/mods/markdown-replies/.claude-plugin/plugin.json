@@ -1,0 +1,21 @@
+{
+  "name": "markdown-replies",
+  "version": "0.1.0",
+  "description": "Draws replies as lightly styled markdown.",
+  "userConfig": {
+    "leftMargin": {
+      "type": "number",
+      "title": "Left margin",
+      "description": "Blank columns to the left of a reply",
+      "default": 2,
+      "min": 0
+    },
+    "spaceAbove": {
+      "type": "number",
+      "title": "Space above",
+      "description": "Extra blank lines above each block of a reply",
+      "default": 1,
+      "min": 0
+    }
+  }
+}
