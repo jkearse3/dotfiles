@@ -154,7 +154,7 @@ export const register: Register = (on, options) => {
 
       return (
         <Box flexDirection="column">
-          {drawRow(table.header, { color: palette.heading, weight: "bold" })}
+          {drawRow(table.header, { color: palette.strong, weight: "bold" })}
           {drawRule("━")}
           {table.rows.map((row, index) => (
             <Box flexDirection="column">

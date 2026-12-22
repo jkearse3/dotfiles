@@ -7,10 +7,10 @@ import type { ThemeKey } from "claude-code";
  * type allows theme keys alone.
  */
 export const palette = {
-  heading: "suggestion", // blue
-  strong: "merged", // magenta
-  code: "success", // green
+  heading: "warning", // yellow
+  strong: "suggestion", // blue, also for table headers
+  code: "merged", // magenta
   link: "planMode", // cyan
-  marker: "suggestion", // blue
-  quote: "inactive", // white, which themes make a soft gray
+  marker: "inactive", // white, which themes make a soft gray
+  quote: "inactive",
 } as const satisfies Record<string, ThemeKey>;

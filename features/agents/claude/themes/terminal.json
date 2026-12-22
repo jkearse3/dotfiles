@@ -2,6 +2,7 @@
   "name": "Terminal",
   "base": "dark-ansi",
   "overrides": {
+    "warning": "#ff9e64",
     "merged": "ansi:magenta",
     "success": "ansi:green",
     "suggestion": "ansi:blue",
