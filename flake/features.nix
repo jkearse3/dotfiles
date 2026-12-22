@@ -21,7 +21,6 @@ let
     "containers"
     "database"
     "gcp"
-    "hex"
     "homebrew"
     "hunk"
     "languages"

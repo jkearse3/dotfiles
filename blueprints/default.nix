@@ -18,7 +18,6 @@ let
     "containers"
     "database"
     "gcp"
-    "hex"
     "hunk"
     "languages"
     "media"
