@@ -140,7 +140,8 @@ in
         type = "command";
         command = "${lib.getExe pkgs.jq} -r -f ${./statusline.jq}";
       };
-      theme = "dark-ansi";
+      # `themes/terminal.json`, installed below.
+      theme = "custom:terminal";
       tui = "fullscreen";
       verbose = false;
     };
@@ -167,6 +168,7 @@ in
       recursive = true;
     };
     ".claude/mods".source = mods;
+    ".claude/themes/terminal.json".source = ./themes/terminal.json;
     ".claude/CLAUDE.md".text = config.agents.renderInstructions "Claude Code Instructions";
 
     # The sandboxed `nono-claude` wrapper inherits claude's static fish-shipped completion via

@@ -1,0 +1,10 @@
+{
+  "name": "Terminal",
+  "base": "dark-ansi",
+  "overrides": {
+    "merged": "ansi:magenta",
+    "success": "ansi:green",
+    "suggestion": "ansi:blue",
+    "planMode": "ansi:cyan"
+  }
+}
