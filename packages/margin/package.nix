@@ -1,6 +1,7 @@
 {
   agent-store,
   argparse-completions,
+  fzf,
   pkgs,
 }:
 
@@ -46,9 +47,11 @@ pkgs.python3Packages.buildPythonApplication {
       --fish completions/margin.fish --zsh completions/_margin
   '';
 
+  # Tests replace fzf through $MARGIN_FZF_PATH.
   postFixup = ''
     wrapProgram "$out/bin/margin" \
       --set MARGIN_MERMAID_JS "$out/share/margin/mermaid.min.js" \
+      --set-default MARGIN_FZF_PATH "${lib.getExe fzf}" \
       --prefix PATH : "${lib.makeBinPath [ agent-store ]}"
   '';
 

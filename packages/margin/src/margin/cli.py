@@ -9,10 +9,12 @@ import shutil
 import subprocess
 import sys
 import webbrowser
+from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
 from margin.comments import CommentError, CommentStore
+from margin.picker import PickerError, pick_documents
 from margin.prompt import compose_prompt
 from margin.service import ServiceError, request
 
@@ -78,11 +80,16 @@ def create_parser() -> argparse.ArgumentParser:
         help="retire files' links without deleting the files",
         description=(
             "Retire the link of each file given, without deleting the file. "
-            "One that cannot be closed is reported and the rest still close."
+            "One that cannot be closed is reported and the rest still close. "
+            "With none given, pick one or more in fzf."
         ),
     )
     _ = close.add_argument(
-        "documents", metavar="FILE|@ID", nargs="+", type=_target, help=_TARGET_HELP
+        "documents",
+        metavar="FILE|@ID",
+        nargs="*",
+        type=_target,
+        help=f"{_TARGET_HELP} Omit to pick with fzf.",
     )
     _ = commands.add_parser("status", help="show server status and the document count")
     stop = commands.add_parser(
@@ -147,7 +154,14 @@ def main() -> int:
             if listing != "":
                 print(listing)
         elif command == "close":
-            return _close(cast(list[str | Path], namespace.documents))
+            targets = cast(list[str | Path], namespace.documents)
+            if len(targets) > 0:
+                return _close(targets)
+            picked = pick_documents()
+            if picked is None:
+                print("margin: no active documents", file=sys.stderr)
+                return 0
+            return _close(picked)
         elif command == "status":
             print(request("status"))
         elif command == "stop":
@@ -173,13 +187,13 @@ def main() -> int:
                     "margin: could not open a browser; open the URL above",
                     file=sys.stderr,
                 )
-    except (OSError, ServiceError) as error:
+    except (OSError, PickerError, ServiceError) as error:
         print(f"margin: {error}", file=sys.stderr)
         return 1
     return 0
 
 
-def _close(targets: list[str | Path]) -> int:
+def _close(targets: Sequence[str | Path]) -> int:
     """Close every target it can, reporting each failure; 1 when any failed."""
     status = 0
     # A target repeated on the command line is closed once, not reported missing.
