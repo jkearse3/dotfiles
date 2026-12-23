@@ -17,10 +17,15 @@ let
 
   llmAgents = inputs.llm-agents.packages.${system};
 
-  # Builds a Go package from `packages/<name>/`. It is a function, not a package,
-  # so it stays out of the sets below and recipes receive it by name.
+  # Build the Go packages in `packages/<name>/`: a library or a CLI. They are
+  # functions, not packages, so they stay out of the sets below and recipes
+  # receive them by name.
   mkGoLibrary = final.callPackage ../lib/mk-go-library.nix {
     inherit (final.repo) go-modules;
+  };
+  mkGoCli = final.callPackage ../lib/mk-go-cli.nix {
+    inherit mkGoLibrary;
+    inherit (final.repo) go-cli;
   };
 
   sets = {
@@ -80,7 +85,7 @@ let
         inherit argparse-completions;
       };
       worktree-include = final.callPackage ../packages/worktree-include/package.nix {
-        inherit argparse-completions;
+        inherit go-git mkGoCli;
       };
       worktrees = final.callPackage ../packages/worktrees/package.nix {
         inherit

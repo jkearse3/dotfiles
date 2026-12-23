@@ -12,7 +12,6 @@ project-includes = [
   "packages/scratch-sweep",
   "packages/jjx",
   "packages/token-count",
-  "packages/worktree-include",
   "packages/worktrees",
 ]
 search-path = [
@@ -25,7 +24,6 @@ search-path = [
   "packages/jjx/src",
   "packages/scratch-sweep/src",
   "packages/token-count/src",
-  "packages/worktree-include/src",
   "packages/worktrees/src",
 ]
 

@@ -23,9 +23,11 @@ that pins the download; evaluation fails naming it when `go.mod` or `go.sum`
 changed without it.
 
 `lib/` contains Nix functions that build packages. `lib/mk-go-library.nix`
-builds and tests a Go package that other packages here import, such as `go-cli`,
-which runs the command of a Go CLI. A package names the ones it imports in
-`goLibraries`, so a change to one rebuilds only the packages that use it.
+builds and tests a Go package that other packages here import. A package names
+the ones it imports in `goLibraries`, so a change to one rebuilds only the
+packages that use it. `lib/mk-go-cli.nix` builds a Go CLI on top of that. Every
+CLI runs its command with one such package, `go-cli`, which also prints the
+completion scripts the build installs.
 
 `overlays/` contains nixpkgs overlays: `overlays/packages.nix` adds the package
 sets described under [Module Interfaces](#module-interfaces), and the others

@@ -102,6 +102,40 @@ reads:
 
 `packages/worktrees` does all four.
 
+## Go CLIs
+
+The repository is one Go module. A Go CLI is a main package in
+`packages/<name>/`, beside a `package.nix` that calls `mkGoCli` with that name.
+`packages/worktree-include` is the example to follow.
+
+1. After changing what Go code imports, run `packages/go-modules/update.sh`,
+   which tidies the root `go.mod` and `go.sum` and pins their Nix hash;
+   evaluation fails until they agree.
+2. Keep a CLI's code inside its folder; Go packages in its own `internal/` are
+   closed to the other CLIs. Once a second CLI needs some of it, make that code
+   a package of its own, `packages/go-<name>/`, whose `package.nix` calls
+   `mkGoLibrary`, and name it in the `goLibraries` of each CLI that imports it.
+3. Run the Cobra command with `cli.Main` of `packages/go-cli`, which `mkGoCli`
+   gives every CLI. It exits 2 for a command line the program does not accept
+   and 1 for any other failure, and prints the completion scripts `mkGoCli`
+   installs. Give an argument or option value its candidates in a completion
+   function; without one it completes to nothing.
+4. Read arguments and the current directory, and print, only in the command. The
+   functions it calls take what they need as parameters and return results.
+5. Run Git with `packages/go-git`, which puts a pinned Git on PATH and ignores
+   the repository a calling Git hook exports.
+6. Write every test in Go, beside the code it tests, as the first of these that
+   can show the behavior:
+   - call the function, in a table when many inputs take the same steps;
+   - call the function against the real Git, jj, or direnv in a temporary
+     repository, which `packages/go-git/gittest` creates;
+   - run a command line in the test's process with `Run` of
+     `packages/go-cli/clitest`, or complete one with `Complete`;
+   - run the program where another one starts it, such as Git a hook:
+     `clitest.Install` provides the one `TestMain` names with `clitest.RunAs`.
+
+   `go-cli` alone tests completion in real fish and zsh.
+
 ## Workflow Tooling
 
 This repository defines the user's agent workflow and the tools it runs on. The

@@ -1,7 +1,7 @@
 # Builds and tests the Go package in `packages/<name>/`, a folder of the
 # repository's one Go module, so that its other Go packages can import
 # `github.com/jkearse3/dotfiles/packages/<name>`. The build runs every Go test in
-# that folder, including its subfolders.
+# that folder, including its subfolders. mkGoCli builds on this.
 #
 # - `goLibraries` are the packages built by this that its code imports. One left
 #   out fails the build, unless another of them uses it, and one whose tests fail

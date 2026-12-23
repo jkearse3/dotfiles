@@ -29,6 +29,7 @@ Gitignore semantics apply, including two common surprises:
   matched. Write `local/**` with `!local/skip.json`, not `local/`.
 
 Whether `.worktreeinclude` is committed or kept local is up to each repository.
+One that cannot be read, such as a folder, is an error.
 
 ## Copy behavior
 
@@ -37,7 +38,8 @@ Whether `.worktreeinclude` is committed or kept local is up to each repository.
 - Existing destination paths are never replaced. An identical file is reported
   as `unchanged`; a differing one is kept and reported on stderr. Rerunning is
   therefore safe.
-- File modes and timestamps are preserved, and symlinks are copied as symlinks.
+- Regular files keep their mode and modification time. Symlinks are copied as
+  symlinks, with neither.
 - Copies never write through a destination directory that resolves outside the
   destination worktree, and a destination path whose parent is blocked by a file
   or dangling symlink fails before anything is written for it.
@@ -62,8 +64,10 @@ hook, so create jj workspaces with `jjx workspace add`, which does.
 
 ## Development
 
-The build runs every test against the program it installs:
+`worktree-include` is a Go CLI; see "Go CLIs" in the repository's `AGENTS.md`.
+Its tests use real repositories, and the build runs them too:
 
 ```console
+$ go test ./packages/worktree-include
 $ nix build .#worktree-include
 ```

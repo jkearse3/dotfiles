@@ -1,0 +1,62 @@
+# Builds the Go CLI `name`, whose main package is `packages/<name>/`, and
+# installs the fish and zsh completion scripts the program prints. It prints them
+# through go-cli, which every CLI runs its command with and which is therefore
+# always one of its `goLibraries`. mk-go-library.nix describes those.
+#
+# - `runtimeInputs`, which mk-go-library.nix describes too, come first on the PATH
+#   the CLI runs with.
+# - `checkInputs` are the programs only its tests run.
+{
+  go-cli,
+  installShellFiles,
+  lib,
+  makeBinaryWrapper,
+  mkGoLibrary,
+}:
+{
+  name,
+  description,
+  goLibraries ? [ ],
+  runtimeInputs ? [ ],
+  checkInputs ? [ ],
+}:
+let
+  program = mkGoLibrary {
+    inherit
+      name
+      description
+      runtimeInputs
+      checkInputs
+      ;
+    goLibraries = [ go-cli ] ++ goLibraries;
+  };
+in
+program.overrideAttrs (old: {
+  nativeBuildInputs = old.nativeBuildInputs ++ [
+    installShellFiles
+    makeBinaryWrapper
+  ];
+  postInstall = ''
+    for shell in fish zsh; do
+      "$out/bin/${name}" __completion "$shell" > "completion.$shell"
+    done
+    installShellCompletion --cmd ${name} --fish completion.fish --zsh completion.zsh
+  '';
+  postFixup = lib.optionalString (program.runtimeInputs != [ ]) ''
+    wrapProgram "$out/bin/${name}" \
+      --prefix PATH : "${lib.makeBinPath program.runtimeInputs}"
+  '';
+
+  doInstallCheck = true;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    # go-cli's tests complete with such scripts, but only this sees them installed.
+    test -s "$out/share/fish/vendor_completions.d/${name}.fish"
+    test -s "$out/share/zsh/site-functions/_${name}"
+    runHook postInstallCheck
+  '';
+
+  meta = old.meta // {
+    mainProgram = name;
+  };
+})
