@@ -152,11 +152,12 @@ they decide layout.
   dependency.
 - In an existing file, insert new declarations as a group at the most sensible
   point rather than reordering around them.
-- Use single blank lines to separate code paragraphs, each one coherent step:
-  start one at a change of phase, such as preparing inputs, consuming a result,
-  or moving to a side effect.
-- Keep together an operation and its error handling, a declaration and the
-  statements that build its value, and a comment and the code it explains:
+- Write each step of a function as one paragraph, separated by single blank
+  lines, so that the first line of each tells a reader what the function does.
+- Keep in one paragraph an operation, its error handling, and any check of its
+  result; one-line statements that do one job; a declaration and the statements
+  that build its value; and a comment and the code it explains. The next
+  operation starts a new paragraph:
 
   ```go
   x := "thing"
@@ -169,6 +170,10 @@ they decide layout.
   print(y)
   ```
 
+- Make a function's final return its own paragraph, unless the function is only
+  a few plain lines without a branch or loop.
+- When a function has too many steps to scan, move groups of them into named
+  functions.
 - Never add a blank line after every statement, or several in a row.
 - Write a record or object literal with more than one named field as one field
   per line, recursively; positional arguments and collections are exempt.
