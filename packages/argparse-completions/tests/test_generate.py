@@ -264,7 +264,12 @@ class CompletionTests(unittest.TestCase):
         self.log.unlink(missing_ok=True)
 
     def candidates(self, shell: Shell, commandline: str) -> dict[str, str]:
-        script = self.root / "scripts" / ("fx.fish" if shell == "fish" else "_fx")
+        program = "fx-small" if commandline.startswith("fx-small") else "fx"
+        script = (
+            self.root
+            / "scripts"
+            / (f"{program}.fish" if shell == "fish" else f"_{program}")
+        )
         return complete(
             shell,
             script,
@@ -345,6 +350,20 @@ class CompletionTests(unittest.TestCase):
                         for value in self.candidates(shell, "fx alpha one ")
                     )
                 )
+
+    def test_repeated_positionals_complete_every_word(self) -> None:
+        for shell in SHELLS:
+            for typed in ("", "notes.txt ", "notes.txt folder "):
+                with self.subTest(shell=shell, nargs="+", typed=typed):
+                    self.assertIn(
+                        "notes.txt", self.candidates(shell, f"fx gamma delta {typed}")
+                    )
+            for typed in ("", "left ", "left --verbose right "):
+                with self.subTest(shell=shell, nargs="*", typed=typed):
+                    self.assertEqual(
+                        set(self.candidates(shell, f"fx-small {typed}")),
+                        {"left", "right"},
+                    )
 
     def test_lines_take_first_words_and_skip_failing_commands(self) -> None:
         for shell in SHELLS:

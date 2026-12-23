@@ -56,8 +56,21 @@ def generate_scripts(parser: argparse.ArgumentParser, name: str) -> Scripts:
 
     return Scripts(
         fish=shtab.complete(parser, "fish") + _fish_offer_function(program),
-        zsh=_zsh_accept_attached_values(shtab.complete(parser, "zsh"), parser),
+        zsh=_zsh_accept_attached_values(
+            _zsh_repeat_positionals(shtab.complete(parser, "zsh")), parser
+        ),
     )
+
+
+def _zsh_repeat_positionals(script: str) -> str:
+    """Let SCRIPT's zsh specs for ``+`` and ``*`` positionals match every word.
+
+    shtab writes them as ``(*):…`` and ``(*)::…``, which _arguments matches
+    only once; ``*:…`` matches all remaining words. The variable by which the
+    script recognizes that a command has such a spec changes with them.
+    """
+    script = re.sub(r'^  "\(\*\)::?', '  "*:', script, flags=re.MULTILINE)
+    return script.replace("one_or_more='(*)'", "one_or_more='*:'")
 
 
 def _zsh_accept_attached_values(script: str, parser: argparse.ArgumentParser) -> str:

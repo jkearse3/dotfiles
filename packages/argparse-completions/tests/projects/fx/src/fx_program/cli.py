@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     gamma = commands.add_parser("gamma", help="nested commands")
     gamma_commands = gamma.add_subparsers(dest="gamma_command", required=True)
     delta = gamma_commands.add_parser("delta", help="the delta command ünïcode")
-    _ = delta.add_argument("file", help="a file")
+    _ = delta.add_argument("file", nargs="+", help="a file")
 
     _ = commands.add_parser("secret", help=argparse.SUPPRESS)
     return parser

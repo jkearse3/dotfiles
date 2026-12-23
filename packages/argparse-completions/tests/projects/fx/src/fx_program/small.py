@@ -9,6 +9,9 @@ def completion_parser() -> argparse.ArgumentParser:
     """The script's parser."""
     parser = argparse.ArgumentParser(prog="fx-small")
     _ = parser.add_argument("--verbose", action="store_true", help="say more")
+    _ = parser.add_argument(
+        "words", nargs="*", choices=["left", "right"], help="words to say"
+    )
     return parser
 
 
