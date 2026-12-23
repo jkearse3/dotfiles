@@ -7,6 +7,7 @@ the current repository. Use `REPO/NAME` to address one from elsewhere.
 | ------------------------------------------------- | ----------------------------- |
 | Stage a checkout without opening Rex              | `worktrees new login`         |
 | Create and open in one step                       | `worktrees new login -o`      |
+| Create with a session, without showing it         | `worktrees new login -b`      |
 | Open or resume                                    | `worktrees open login`        |
 | Create its session without showing it             | `worktrees open login -b`     |
 | Rename, keeping the same folder                   | `worktrees rename login auth` |
@@ -32,11 +33,11 @@ directories and excludes the caller and its ancestors.
 Add `--json` to any command in the table and give explicit names. Each parsed
 request writes one object to stdout. Check the exit status and `ok`. On failure,
 inspect `error`, `message`, `blockers` and `partial`. Check `effects` before
-retrying. For example, if `new -o` creates a checkout and Rex fails, use the
-returned `worktree` and `path` to resume. JSON `open` defaults to Rex even
-outside it while Rex is the only supported app. Opening reports session IDs and
-whether each was created and focused. With `-b`, `focused` is false. If focus
-fails with an error, `focused` is null.
+retrying. For example, if `new -o` or `new -b` creates a checkout and Rex fails,
+use the returned `worktree` and `path` to resume. JSON `open` defaults to Rex
+even outside it while Rex is the only supported app. Opening reports session IDs
+and whether each was created and focused. With `-b`, `focused` is false. If
+focus fails with an error, `focused` is null.
 
 For `close`, `reset` and `remove`, preview the exact operation first.
 

@@ -136,6 +136,35 @@ class NewTests(WorktreesTestCase):
         self.assertIn(f"worktrees open {self.label}", result.stderr)
         self.assertTrue(self.worktree.is_dir())
 
+    def test_new_in_background_creates_the_session_without_showing_it(self) -> None:
+        result = self.run_ok("new", "a1", "-b")
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+        self.assertEqual(self.sessions()[-1]["label"], self.label)
+        self.assertEqual(self.performed(), [])
+
+    def test_new_refuses_to_both_show_and_background(self) -> None:
+        result = self.run_cli("new", "a1", "-o", "-b")
+
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not allowed with argument", result.stderr)
+        self.assertFalse(self.worktree.exists())
+        self.assertFalse(self.registry().exists())
+        self.assertEqual(self.rex_calls(), [])
+
+    def test_failed_background_open_retries_in_background(self) -> None:
+        result = self.run_cli("new", "a1", "-b", REX_STUB_DOWN="1", REX_BLOCK="")
+
+        self.assertEqual(result.returncode, 1)
+        retry = shlex.split(result.stderr.split("retry with: ")[1])
+        self.assertEqual(
+            retry,
+            ["worktrees", "open", self.label, "--app", "rex", "--background"],
+        )
+        _ = self.run_ok(*retry[1:], REX_BLOCK="")
+        self.assertEqual(self.sessions()[-1]["label"], self.label)
+        self.assertEqual(self.performed(), [])
+
     def test_new_open_uses_the_calling_panes_owner(self) -> None:
         newer = {
             **LOCAL_APP,

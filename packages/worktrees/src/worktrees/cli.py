@@ -11,11 +11,11 @@ managed: ``new`` registers its repository under its folder name, ``repo add``
 registers one under any name, ``repo rename`` renames one and relabels its
 worktrees' sessions, ``repo remove`` unregisters one, and ``repo
 list`` lists them. ``new`` creates a worktree under ``~/.worktrees`` and opens
-it with --open; ``open`` shows it in the app it runs in, or the apps ``--app``
-names, creating a surface where it has none, or with --background only creates
-it; and ``list`` lists every worktree with its state and where it is open.
-``rename`` renames a worktree's jj
-workspace and every surface it is open in; the folder stays where it is.
+it with --open, or with --background without showing it; ``open`` shows it in
+the app it runs in, or the apps ``--app`` names, creating a surface where it
+has none, or with --background only creates it; and ``list`` lists every
+worktree with its state and where it is open. ``rename`` renames a worktree's
+jj workspace and every surface it is open in; the folder stays where it is.
 ``reset`` moves a worktree whose work is safe onto a new change on trunk() and
 ``close`` closes every surface it is open in; each leaves the other alone.
 ``remove`` deletes a worktree's folder once it is open nowhere, no program runs
@@ -120,15 +120,17 @@ def _dispatch(arguments: argparse.Namespace, operation: Operation) -> None:
             operation.target(worktree)
             operation.effects["created"] = True
             print(worktree.path)
-            if arguments.open:
+            if arguments.opening is not None:
                 try:
-                    open_in_apps(worktree, drivers, operation, Opening.SHOW)
+                    open_in_apps(worktree, drivers, operation, arguments.opening)
                 except (SurfaceError, WorktreeError) as error:
                     if operation.as_json:
                         raise
                     command = [PROGRAM, "open", worktree.label]
                     for driver in drivers:
                         command.extend(["--app", driver.app_id])
+                    if arguments.opening is Opening.BACKGROUND:
+                        command.append("--background")
                     retry = shlex.join(command)
                     raise WorktreeError(
                         f"{error}; created {worktree.label}, retry with: {retry}"
@@ -331,7 +333,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
 
     new = commands.add_parser(
         "new",
-        help="create a worktree in the current repository, optionally open it with -o",
+        help="create a worktree in the current repository, optionally open it with -o or -b",
     )
     _ = new.add_argument(
         "name", metavar="NAME", help="the worktree's name, one path component"
@@ -343,8 +345,22 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         help=f"revision to start on (default: {TRUNK})",
     )
 
-    _ = new.add_argument(
-        "-o", "--open", action="store_true", help=f"open the new worktree in {apps}"
+    new_opening = new.add_mutually_exclusive_group()
+    _ = new_opening.add_argument(
+        "-o",
+        "--open",
+        dest="opening",
+        action="store_const",
+        const=Opening.SHOW,
+        help=f"open the new worktree in {apps}",
+    )
+    _ = new_opening.add_argument(
+        "-b",
+        "--background",
+        dest="opening",
+        action="store_const",
+        const=Opening.BACKGROUND,
+        help=f"create the new worktree's {joined(app_surfaces, 'or')} without showing it",
     )
 
     open_ = commands.add_parser(
