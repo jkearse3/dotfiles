@@ -201,6 +201,22 @@ class ServiceTests(unittest.TestCase):
         _ = self.margin.run("close", "./@1", cwd=self.root)
         self.assertEqual(self.margin.run("list").stdout, "")
 
+    def test_close_several_documents_despite_one_failure(self) -> None:
+        other = self.root / "other.md"
+        _ = other.write_text("# Other")
+        keep = self.root / "keep.md"
+        _ = keep.write_text("# Keep")
+        for document in (self.document, other, keep):
+            _ = self.margin.run("serve", str(document))
+
+        result = self.margin.run("close", "@1", "@9", "@1", str(other), check=False)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(len(result.stderr.splitlines()), 1)
+        self.assertIn("not registered: @9", result.stderr)
+        listing = self.margin.run("list").stdout.splitlines()[1:]
+        self.assertEqual([line.split()[0] for line in listing], ["@3"])
+
     def test_close_listed_path_replaced_by_a_symlink(self) -> None:
         other = self.root / "other.md"
         _ = other.write_text("# Other")

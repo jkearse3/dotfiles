@@ -51,7 +51,7 @@ class CompletionTests(unittest.TestCase):
             _ = margin.run("serve", str(document))
             for shell in SHELLS:
                 script = installed_script(installed_share(), shell, "margin")
-                for command in ("open", "close", "prompt"):
+                for command in ("open", "close", "close @9", "prompt"):
                     with self.subTest(shell=shell, command=command):
                         self.assertEqual(
                             complete(

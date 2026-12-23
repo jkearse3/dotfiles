@@ -65,7 +65,7 @@ def create_parser() -> argparse.ArgumentParser:
         "list",
         allow_abbrev=False,
         help="list active documents by ID, title and location",
-        description="IDs last for the life of the server. Use margin open @7, margin prompt @7 or margin close @7.",
+        description="IDs last for the life of the server. Use margin open @7, margin prompt @7 or margin close @7 @8.",
     )
     _ = listing.add_argument(
         "--long", action="store_true", help="show full paths and browser URLs"
@@ -74,10 +74,15 @@ def create_parser() -> argparse.ArgumentParser:
         "--complete-ids", action="store_true", help=argparse.SUPPRESS
     )
     close = commands.add_parser(
-        "close", help="retire a file's link without deleting it"
+        "close",
+        help="retire files' links without deleting the files",
+        description=(
+            "Retire the link of each file given, without deleting the file. "
+            "One that cannot be closed is reported and the rest still close."
+        ),
     )
     _ = close.add_argument(
-        "document", metavar="FILE|@ID", type=_target, help=_TARGET_HELP
+        "documents", metavar="FILE|@ID", nargs="+", type=_target, help=_TARGET_HELP
     )
     _ = commands.add_parser("status", help="show server status and the document count")
     stop = commands.add_parser(
@@ -117,8 +122,12 @@ def completion_parser() -> argparse.ArgumentParser:
     parser = create_parser()
     complete_with(argument(parser, "serve", "document"), Files())
     ids = Lines(("margin", "list", "--complete-ids"))
-    for command in ("open", "prompt", "close"):
-        complete_with(argument(parser, command, "document"), Files(), ids)
+    for command, name in (
+        ("open", "document"),
+        ("prompt", "document"),
+        ("close", "documents"),
+    ):
+        complete_with(argument(parser, command, name), Files(), ids)
     return parser
 
 
@@ -138,11 +147,7 @@ def main() -> int:
             if listing != "":
                 print(listing)
         elif command == "close":
-            target = cast(str | Path, namespace.document)
-            if isinstance(target, str):
-                _ = request("close-id", target)
-            else:
-                _ = request("close", target.absolute())
+            return _close(cast(list[str | Path], namespace.documents))
         elif command == "status":
             print(request("status"))
         elif command == "stop":
@@ -172,6 +177,22 @@ def main() -> int:
         print(f"margin: {error}", file=sys.stderr)
         return 1
     return 0
+
+
+def _close(targets: list[str | Path]) -> int:
+    """Close every target it can, reporting each failure; 1 when any failed."""
+    status = 0
+    # A target repeated on the command line is closed once, not reported missing.
+    for target in dict.fromkeys(targets):
+        try:
+            if isinstance(target, str):
+                _ = request("close-id", target)
+            else:
+                _ = request("close", target.absolute())
+        except ServiceError as error:
+            print(f"margin: {error}", file=sys.stderr)
+            status = 1
+    return status
 
 
 def _prompt(document: Path) -> int:
