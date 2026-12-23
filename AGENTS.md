@@ -81,8 +81,7 @@ To build against a local checkout of the `dotfiles-private` input, set
 
 Every argparse program a package in `packages/` installs ships fish and zsh
 completions generated at build time by `argparse-completions`. Scripts run only
-as activation helpers, such as
-`features/vcs/jj/migrate-jj-signing-key/migrate.py`, are exempt.
+as activation helpers are exempt.
 
 Each such program is a standard Python project, which `argparse-completions`
 reads:

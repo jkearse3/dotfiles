@@ -38,6 +38,8 @@ Give the Mac its Secure Enclave keys with `bootstrap/secure-enclave-keys.sh`
 before the first Nix command that evaluates this flake, as
 [Installation](installation.md#provision-github-ssh-access) describes. Nix needs
 the `git` key to fetch `dotfiles-private` when it evaluates the flake.
+`switch-home` refuses, before changing anything, while that key's handle or its
+`.pub` is missing.
 
 To let the Mac log in to another machine, add its `hosts` key to that machine's
 `~/.ssh/authorized_keys` as [Secure Enclave Keys](#secure-enclave-keys)
@@ -188,55 +190,6 @@ A lost Mac: delete its `Authentication Key` entry in
 [GitHub's SSH key settings](https://github.com/settings/keys) from any browser,
 and its `Signing Key` entry too unless commits it signed are still to be pushed
 from another machine. Delete the `authorized_keys` lines whose comment names it.
-
-### Existing Macs
-
-A Mac whose `git` key came from an earlier version of the script reruns
-`bootstrap/secure-enclave-keys.sh`, on macOS 27 or later, to get its `hosts`
-key, and adds that key to the machines it logs in to before relying on them. Its
-`git` handle stays valid. Until the `hosts` handle exists, SSH to hosts other
-than GitHub fails; GitHub and `switch-home` are unaffected.
-
-Earlier versions installed the `git` key's handle as
-`~/.ssh/git_secure_enclave`. `switch-home` moves it and its `.pub` to
-`~/.ssh/id_ecdsa_sk_rk_git`, the conventional `id_ecdsa_sk_rk_<label>` name, and
-repoints each jj workspace's signing config to match; the key itself, and its
-entries on GitHub, stay the same. A Mac that reruns the script before switching
-gets a fresh export under the new name instead, and the old file is left unused;
-delete it. To activate a Home Manager generation from before this rename, first
-move the handle back with
-`mv ~/.ssh/id_ecdsa_sk_rk_git ~/.ssh/git_secure_enclave` and
-`mv ~/.ssh/id_ecdsa_sk_rk_git.pub ~/.ssh/git_secure_enclave.pub`; otherwise that
-generation's git, jj, and SSH configs name a missing file. After activating it,
-run `jjx ensure` in each jj workspace: the switch repointed each workspace's
-`signing.key` at `~/.ssh/id_ecdsa_sk_rk_git`, and `jjx ensure` rewrites it from
-git's current `user.signingKey`, without which signing on push fails.
-
-SSH to other hosts used to go through the 1Password agent, from a dedicated
-vault per Mac selected by `~/.config/1Password/ssh/agent.toml`. Once the `hosts`
-key logs in everywhere it is needed, turn off the 1Password SSH agent, archive
-the Mac's vault, delete `agent.toml`, and remove the old 1Password keys from
-each machine's `authorized_keys`; the `switch-home` that moves SSH to the
-`hosts` key removes `~/.1password/agent.sock` itself. The 1Password app and CLI
-stay for passwords.
-
-A Mac that used 1Password for GitHub runs the script and adds the `git` key's
-two entries before the `switch-home` that moves GitHub to the key, because
-afterwards GitHub SSH and signing use only the key. Until the `git` handle
-exists, `switch-home` refuses before changing anything and says to run the
-script, so every Home Manager switch on that Mac waits for it. The script runs
-in any state, because it skips the jj snapshot that the `nix` wrapper takes.
-
-The switch repoints each jj workspace's repository config from the old signing
-selector to the handle. Activating a configuration from before this change
-afterwards leaves those workspaces unable to sign until `jjx ensure` runs in
-each; meanwhile, `NIX_SKIP_JJ_SNAPSHOT=1` lets Nix commands run without the jj
-snapshot.
-
-The 1Password GitHub keys stay registered on GitHub, and the
-`~/.ssh/github_personal_authentication.pub` and
-`~/.ssh/github_personal_signing.pub` selector files stay on disk, unused, until
-the user deletes them.
 
 ## Verify
 

@@ -1,46 +1,8 @@
+{ pkgs, ... }:
 {
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-{
-  home = {
-    packages = [
-      pkgs.repo.jjx
-    ];
-
-    # jjx copies git's `user.signingKey` into each workspace's repository config,
-    # so configs keep whatever signing key path git had when jjx last ran. Two
-    # earlier paths are repointed at the Secure Enclave git key's handle on
-    # every switch: the 1Password signing selector, which jj can no longer sign
-    # with, and ~/.ssh/git_secure_enclave, the handle's name before it took the
-    # conventional `id_ecdsa_sk_rk_<label>` one. jjx writes the handle into new
-    # and revisited workspaces itself. The program leaves the configs unchanged
-    # and counts them while the handle is missing, a safeguard a switch never
-    # reaches: the ssh module's checkGitKeyHandle step refuses the switch first,
-    # and its migrateGitKeyHandleName step, which runs before this one, moves a
-    # handle that still has the old name.
-    # Delete this step and ./migrate-jj-signing-key once no machine's repository
-    # configs name either old path.
-    activation.migrateJjSigningKey =
-      let
-        migrate = lib.getExe (pkgs.callPackage ./migrate-jj-signing-key/package.nix { });
-        repos = lib.escapeShellArg "${config.xdg.configHome}/jj/repos";
-        handle = lib.escapeShellArg config.ssh.keyHandles.git;
-      in
-      lib.hm.dag.entryAfter
-        [
-          "writeBoundary"
-          "migrateGitKeyHandleName"
-        ]
-        ''
-          run ${migrate} ${repos} \
-            ${lib.escapeShellArg "${config.home.homeDirectory}/.ssh/github_personal_signing.pub"} ${handle}
-          run ${migrate} ${repos} \
-            ${lib.escapeShellArg "${config.home.homeDirectory}/.ssh/git_secure_enclave"} ${handle}
-        '';
-  };
+  home.packages = [
+    pkgs.repo.jjx
+  ];
 
   programs = {
     jujutsu = {
