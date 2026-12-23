@@ -1,5 +1,4 @@
 {
-  config,
   lib,
   pkgs,
   ...
@@ -49,18 +48,5 @@ in
         ./nvim/after
       ];
     };
-
-    # Earlier setups installed plugins with vim.pack into site/pack/core and
-    # compiled tree-sitter parsers and queries into site/parser, parser-info,
-    # and queries. Left in place, the clones would load beside the Nix copies
-    # in site/pack/hm, and site/parser and site/queries precede site/pack/hm on
-    # 'runtimepath', so stale parsers and queries would win. This removes them
-    # on every switch; site/pack/hm belongs to Home Manager. Delete this step
-    # and ./migrate-neovim-site once every machine has switched past it, so no
-    # machine still has those leftovers.
-    activation.migrateNeovimSiteLeftovers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${lib.getExe (pkgs.callPackage ./migrate-neovim-site/package.nix { })} \
-        ${lib.escapeShellArg "${config.xdg.dataHome}/nvim/site"}
-    '';
   };
 }
