@@ -38,8 +38,9 @@ Run these from the repository root:
 - `nix fmt` - format all files
 - `nix build --no-link .#checks.aarch64-darwin.treefmt` - check formatting
   without modifying files
-- `nix build --no-link .#lint` - check Nix, tracked `.sh` and `.bash` files, and
-  Python; a fast subset of `nix flake check`, which runs the same lint checks
+- `nix build --no-link .#lint` - check Nix, tracked `.sh` and `.bash` files,
+  Python, and Go; a fast subset of `nix flake check`, which runs the same lint
+  checks
 - `nix run .#package-update -- [--dry-run]` - update the pins of packaged tools
 - `nix run .#flake-update` - update `flake.lock` and the package pins, then
   evaluate every blueprint, run `nix flake check`, and build the marker-selected

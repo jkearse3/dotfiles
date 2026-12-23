@@ -17,6 +17,12 @@ let
 
   llmAgents = inputs.llm-agents.packages.${system};
 
+  # Builds a Go package from `packages/<name>/`. It is a function, not a package,
+  # so it stays out of the sets below and recipes receive it by name.
+  mkGoLibrary = final.callPackage ../lib/mk-go-library.nix {
+    inherit (final.repo) go-modules;
+  };
+
   sets = {
     # `rec` lets package recipes explicitly inject sibling repository packages.
     repo = rec {
@@ -32,6 +38,8 @@ let
       direnv-worktree = final.callPackage ../packages/direnv-worktree/package.nix {
         inherit argparse-completions;
       };
+      go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
+      go-modules = final.callPackage ../packages/go-modules/package.nix { };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
           argparse-completions

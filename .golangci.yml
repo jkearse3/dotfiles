@@ -1,0 +1,38 @@
+# golangci-lint's default linters, and those that keep a Go CLI's logic apart from
+# its command and its tests independent of each other.
+version: "2"
+
+linters:
+  enable:
+    # A wrapped error is compared with errors.Is and errors.AsType.
+    - errorlint
+    # An error that is found is not dropped by returning nil.
+    - nilerr
+    # Only a command prints and reads the current directory, and no test helper
+    # keeps the test it was made for.
+    - forbidigo
+    # A test runs beside others where it can, uses what testing provides, and
+    # reports a failure at the line that caused it.
+    - paralleltest
+    - thelper
+    - usetesting
+
+  settings:
+    forbidigo:
+      forbid:
+        - pattern: ^(fmt\.Print.*|s?log\..*|print|println|os\.Stdout|os\.Stderr)$
+          msg: return the result, and print it from the command with cmd.OutOrStdout or cmd.ErrOrStderr
+        - pattern: ^os\.Getwd$
+          msg: take the directory as a parameter, and read the current one in the command
+        - pattern: \.t$
+          msg: pass t to each helper that needs it instead of storing it
+
+  exclusions:
+    rules:
+      # go-cli gives the command the program's real output and directory.
+      - path: ^packages/go-cli/cli(_test)?\.go$
+        linters: [forbidigo]
+      # The command is in main.go.
+      - path: /main\.go$
+        linters: [forbidigo]
+        text: os\.Getwd

@@ -183,12 +183,15 @@ EOF
 	exit 1
 }
 
-# Prints the files `@` changes other than dependency files: flake.lock and the
-# files of each package that has a `packages/<name>/update.sh` updater.
+# Prints the files `@` changes other than dependency files: flake.lock, the Go
+# CLIs' go.mod and go.sum, and the files of each package that has a
+# `packages/<name>/update.sh` updater.
 list_fix_files() {
 	local changed_file
 	while IFS= read -r changed_file; do
-		[[ $changed_file != flake.lock ]] || continue
+		case $changed_file in
+		flake.lock | go.mod | go.sum) continue ;;
+		esac
 		if [[ $changed_file == packages/*/* ]]; then
 			local package_path=${changed_file#packages/}
 			[[ ! -x packages/${package_path%%/*}/update.sh ]] || continue
@@ -309,8 +312,9 @@ describe_input_changes() {
 }
 
 # Prints a "Package pins:" list of every `packages/*/package.nix` whose
-# `version` differs between `@-` and `@`, with the old and new versions. Prints
-# nothing when no pinned version changed.
+# `version` differs between `@-` and `@`, then of every module whose version in
+# `go.mod` does, with the old and new versions. Prints nothing when no
+# pinned version changed.
 describe_pin_changes() {
 	local changes=() package_file
 	while IFS= read -r package_file; do
@@ -325,10 +329,28 @@ describe_pin_changes() {
 		fi
 	done < <(jj diff -r @ --name-only)
 
+	local go_module old_go_version new_go_version
+	while read -r go_module old_go_version new_go_version; do
+		if [[ $old_go_version != "$new_go_version" ]]; then
+			changes+=("- $go_module: $old_go_version -> $new_go_version")
+		fi
+	done < <(LC_ALL=C join -a 1 -a 2 -e none -o 0,1.2,2.2 \
+		<(required_go_modules @-) <(required_go_modules @))
+
 	if [[ ${#changes[@]} -gt 0 ]]; then
 		printf 'Package pins:\n'
 		printf '%s\n' "${changes[@]}"
 	fi
+}
+
+# Prints `<module> <version>` for every module `go.mod` requires in
+# `revision`, sorted by module, or nothing when the file does not exist there.
+required_go_modules() {
+	local revision=$1
+
+	jj file show -r "$revision" go.mod 2>/dev/null |
+		sed -nE 's/^(require )?[[:space:]]*([^[:space:]]+) (v[0-9][^[:space:]]*).*$/\2 \3/p' |
+		LC_ALL=C sort
 }
 
 # Reads a package.nix on standard input and prints the first `version = "...";`

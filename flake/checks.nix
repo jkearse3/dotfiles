@@ -135,6 +135,28 @@ in
           '';
         };
 
+        # Type checks and lints the repository's Go module, with its requirements
+        # from the same download the CLIs build from.
+        lint-go = mkLintCheck {
+          name = "lint-go";
+          fileset = lib.fileset.unions [
+            ../.golangci.yml
+            ../go.mod
+            ../go.sum
+            (lib.fileset.fileFilter (file: file.hasExt "go") ../.)
+          ];
+          tools = [
+            pkgs.go
+            pkgs.golangci-lint
+          ];
+          command = ''
+            echo "Linting Go..."
+            export CGO_ENABLED=0 GOTOOLCHAIN=local GOSUMDB=off
+            export GOPROXY=file://${config.packages.go-modules}
+            golangci-lint run ./...
+          '';
+        };
+
         # `pyrefly.toml` selects the checked directories and import roots, so
         # the fileset carries every Python source and project file rather than
         # repeating those lists; Ruff lints every Python file in it.

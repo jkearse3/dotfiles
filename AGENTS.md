@@ -25,10 +25,10 @@ Run every command from the repository root.
 - Check (standalone tests, formatting, and lint): `nix flake check`
 - Lint: `nix build --no-link .#lint` (builds only the lint flake checks and pi
   extension checks: Nix via statix/deadnix, tracked `.sh` and `.bash` files via
-  shellcheck, and tracked Python files via Pyrefly (`all` preset) and Ruff's
-  default rules plus a limit of 88 columns on docstring and standalone comment
-  lines, and files under `features/` via the ast-grep rules in
-  `flake/lint/features`)
+  shellcheck, tracked Go files via golangci-lint, and tracked Python files via
+  Pyrefly (`all` preset) and Ruff's default rules plus a limit of 88 columns on
+  docstring and standalone comment lines, and files under `features/` via the
+  ast-grep rules in `flake/lint/features`)
 
 Routine commands select the blueprint from
 `$XDG_CONFIG_HOME/dotfiles/blueprint-id`, defaulting the config root to

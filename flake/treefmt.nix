@@ -4,6 +4,7 @@
       projectRootFile = "flake.nix";
       programs = {
         nixfmt.enable = true;
+        gofumpt.enable = true;
         stylua.enable = true;
         shfmt = {
           enable = true;

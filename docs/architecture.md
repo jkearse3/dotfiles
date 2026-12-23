@@ -16,6 +16,17 @@ repository packages, apps, checks, formatters, development shells, and
 configurations. Packages taken from the `llm-agents` input, such as the coding
 agents the home configuration installs, keep that flake's own nixpkgs pin.
 
+The repository is one Go module, whose `go.mod` is at the root, so its Go CLIs
+share dependency versions and one Nix download of them, the `go-modules`
+package. `packages/go-modules/update.sh` refreshes the dependencies and the hash
+that pins the download; evaluation fails naming it when `go.mod` or `go.sum`
+changed without it.
+
+`lib/` contains Nix functions that build packages. `lib/mk-go-library.nix`
+builds and tests a Go package that other packages here import, such as `go-cli`,
+which runs the command of a Go CLI. A package names the ones it imports in
+`goLibraries`, so a change to one rebuilds only the packages that use it.
+
 `overlays/` contains nixpkgs overlays: `overlays/packages.nix` adds the package
 sets described under [Module Interfaces](#module-interfaces), and the others
 patch or override upstream packages. `flake/nixpkgs.nix` applies them to that
@@ -84,17 +95,17 @@ personal identity as its default.
 `flake.nix` imports modules from `flake/`, each explicitly; the `flake/` modules
 wire in `packages/`, `overlays/`, `features/`, and `blueprints/`, and blueprints
 select features by name. Outside `flake/`, no directory holds flake-parts
-modules: `packages/`, `overlays/`, and `blueprints/` hold plain functions that
-their `flake/` module calls, and `features/` holds plain data that
-`flake/features.nix` imports. `flake/nixpkgs.nix` supplies shared per-system
-package arguments to the development shell and configuration constructors.
-`flake/blueprints/default.nix` calls `blueprints/`, defines the blueprint
-schema, validates blueprint IDs, derives output names, and exports the selector
-inventory. Its private Home and Darwin constructors, `home-configuration.nix`
-and `darwin-configuration.nix`, sit beside it. The constructors select packages,
-inject identity and state versions, apply required configuration baselines, and
-import the blueprint's own module and its features' modules. Workstation policy
-belongs in features.
+modules: `packages/`, `lib/`, `overlays/`, and `blueprints/` hold plain
+functions that their `flake/` module calls or passes on, and `features/` holds
+plain data that `flake/features.nix` imports. `flake/nixpkgs.nix` supplies
+shared per-system package arguments to the development shell and configuration
+constructors. `flake/blueprints/default.nix` calls `blueprints/`, defines the
+blueprint schema, validates blueprint IDs, derives output names, and exports the
+selector inventory. Its private Home and Darwin constructors,
+`home-configuration.nix` and `darwin-configuration.nix`, sit beside it. The
+constructors select packages, inject identity and state versions, apply required
+configuration baselines, and import the blueprint's own module and its features'
+modules. Workstation policy belongs in features.
 
 `flake/checks.nix` registers the standalone tests that `nix flake check` runs. A
 test runs inside the derivation that delivers what it tests, such as a package
@@ -112,11 +123,11 @@ checks that span features or need a blueprint's configuration, such as
 `secret-wrappers` and `neovim-startup`.
 
 Lint runs as flake checks too, so `nix flake check` gates it. `lint-nix`,
-`lint-shell`, and `lint-python` run statix and deadnix, shellcheck, and Pyrefly
-plus Ruff in the sandbox over the files in the flake source; untracked files are
-not linted. The `lint` package depends on those checks and
-`pi-extensions-checked`, so `nix build --no-link .#lint` is the fast subset that
-builds only lint.
+`lint-shell`, `lint-go`, and `lint-python` run statix and deadnix, shellcheck,
+golangci-lint, and Pyrefly plus Ruff in the sandbox over the files in the flake
+source; untracked files are not linted. The `lint` package depends on those
+checks and `pi-extensions-checked`, so `nix build --no-link .#lint` is the fast
+subset that builds only lint.
 
 ## Commands
 
@@ -192,14 +203,14 @@ bookmarking fails, the run warns and still succeeds, since the update is
 committed. Runs that end before the commit create no bookmark.
 
 The commit description lists the flake inputs whose revisions moved, the package
-pins whose versions changed, and the package versions that differ from the
-configurations built from the parent revision, across the whole closures of what
-the blueprint installs, so packages behind unversioned wrappers count too. Each
-line names only the versions a package lost and gained, packages that moved
-together share a line, and the heading names the blueprint's Nix system in place
-of the target-triple suffix some toolchain components carry. `flake-update`
-formats and validates it with `commit-message`. Each phase of a run starts with
-a `==>` line, and a successful run ends with
+pins and Go modules whose versions changed, and the package versions that differ
+from the configurations built from the parent revision, across the whole
+closures of what the blueprint installs, so packages behind unversioned wrappers
+count too. Each line names only the versions a package lost and gained, packages
+that moved together share a line, and the heading names the blueprint's Nix
+system in place of the target-triple suffix some toolchain components carry.
+`flake-update` formats and validates it with `commit-message`. Each phase of a
+run starts with a `==>` line, and a successful run ends with
 `==> Committed the dependency update as <change-id> (bookmark <name>)`.
 
 When a check fails, `flake-update` exits 1 and leaves the update uncommitted in
@@ -207,11 +218,11 @@ When a check fails, `flake-update` exits 1 and leaves the update uncommitted in
 update's subject, it reruns the checks without updating again and commits the
 fix in the same change. An explanation of the fix written into the description
 of `@` with `jj describe` stays above the generated lists. When `@` changes
-files other than `flake.lock` and the files of packages with an updater, the run
-refuses to check or commit until that explanation exists. `jj abandon @`
-discards the update instead. It also refuses to commit when `@` changed while
-the checks ran. When `nix flake update` or an updater fails, it restores `@` to
-its parent instead, so no partial update remains.
+files other than `flake.lock`, `go.mod`, `go.sum`, and the files of packages
+with an updater, the run refuses to check or commit until that explanation
+exists. `jj abandon @` discards the update instead. It also refuses to commit
+when `@` changed while the checks ran. When `nix flake update` or an updater
+fails, it restores `@` to its parent instead, so no partial update remains.
 
 `nix flake update` runs without the `DOTFILES_PRIVATE_LOCAL` override, which it
 would otherwise write into `flake.lock`; only the checks build against the local
@@ -270,9 +281,10 @@ Migrations keep no ledger of applied migrations and no order between them.
 ## Extension Rules
 
 Add a package implementation under `packages/` and register it explicitly in the
-`repo` set of `overlays/packages.nix`. Add an override of an upstream package as
-an overlay under `overlays/` and list it explicitly in `flake/nixpkgs.nix`. Add
-a standalone test that no derivation builds by registering it explicitly in
+`repo` set of `overlays/packages.nix`. Add a Nix function that builds several
+packages under `lib/`. Add an override of an upstream package as an overlay
+under `overlays/` and list it explicitly in `flake/nixpkgs.nix`. Add a
+standalone test that no derivation builds by registering it explicitly in
 `flake/checks.nix`; when the check needs more than running a script with some
 tools, define it in a `check.nix` next to its tests and register that file
 there. Add reusable policy to the feature it belongs to, or as a new feature.

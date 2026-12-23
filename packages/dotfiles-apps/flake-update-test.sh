@@ -49,8 +49,8 @@ expect() {
 # configuration from `$work/store`, old for the parent revision and new
 # otherwise, and any call whose arguments contain STUB_NIX_FAIL_ON fails. A
 # stub `nix-store` prints the closures recorded in those fake
-# configurations. The stub updater pins STUB_PIN_VERSION, or fails when it is
-# `fail`.
+# configurations. The stub updater pins STUB_PIN_VERSION, for its package and
+# for a Go module in go.mod, or fails when it is `fail`.
 update_repo="$work/update-repo"
 mkdir -p "$update_repo/flake/blueprints" "$update_repo/packages/stub" "$work/bin"
 touch "$update_repo/flake.nix" "$update_repo/flake/blueprints/default.nix"
@@ -77,8 +77,12 @@ cat >"$update_repo/packages/stub/update.sh" <<'EOF'
 #!/usr/bin/env bash
 [[ $STUB_PIN_VERSION != fail ]] || exit 1
 printf '{\n  version = "%s";\n}\n' "$STUB_PIN_VERSION" >"$(dirname "$0")/package.nix"
+printf 'module stub\n\nrequire (\n\texample.com/changed v%s.0\n\texample.com/kept v1.0.0 // indirect\n)\n' \
+	"$STUB_PIN_VERSION" >"$(dirname "$0")/../../go.mod"
+echo "example.com/changed v$STUB_PIN_VERSION.0 h1:stub=" >"$(dirname "$0")/../../go.sum"
 EOF
 chmod +x "$update_repo/packages/stub/update.sh"
+STUB_PIN_VERSION=1.0 "$update_repo/packages/stub/update.sh"
 
 # Fake configurations: each holds the closure of its `home-path` or `sw`, one
 # store path per line in `refs`. Besides plain version changes, the closures
@@ -265,6 +269,7 @@ Flake inputs:
 
 Package pins:
 - stub: 1.0 -> 1.1
+- example.com/changed: v1.0.0 -> v1.1.0
 
 Package versions in the $blueprint_id blueprint ($blueprint_platform):
 - cargo, rustc: 1.99.1 -> 1.100.0
