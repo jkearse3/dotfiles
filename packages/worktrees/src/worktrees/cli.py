@@ -12,8 +12,9 @@ registers one under any name, ``repo rename`` renames one and relabels its
 worktrees' sessions, ``repo remove`` unregisters one, and ``repo
 list`` lists them. ``new`` creates a worktree under ``~/.worktrees`` and opens
 it with --open; ``open`` shows it in the app it runs in, or the apps ``--app``
-names, creating a surface where it has none; and ``list`` lists every worktree
-with its state and where it is open. ``rename`` renames a worktree's jj
+names, creating a surface where it has none, or with --background only creates
+it; and ``list`` lists every worktree with its state and where it is open.
+``rename`` renames a worktree's jj
 workspace and every surface it is open in; the folder stays where it is.
 ``reset`` moves a worktree whose work is safe onto a new change on trunk() and
 ``close`` closes every surface it is open in; each leaves the other alone.
@@ -45,7 +46,7 @@ from worktrees.commands.list import (
     list_worktrees,
 )
 from worktrees.commands.new import new_worktree
-from worktrees.commands.open import open_in_apps
+from worktrees.commands.open import Opening, open_in_apps
 from worktrees.commands.remove import remove_worktree
 from worktrees.commands.rename import rename_worktree
 from worktrees.commands.repo import (
@@ -121,7 +122,7 @@ def _dispatch(arguments: argparse.Namespace, operation: Operation) -> None:
             print(worktree.path)
             if arguments.open:
                 try:
-                    open_in_apps(worktree, drivers, operation)
+                    open_in_apps(worktree, drivers, operation, Opening.SHOW)
                 except (SurfaceError, WorktreeError) as error:
                     if operation.as_json:
                         raise
@@ -174,7 +175,7 @@ def _dispatch(arguments: argparse.Namespace, operation: Operation) -> None:
                             else [_caller_app(drivers)]
                         ),
                     )
-                    open_in_apps(worktree, apps, operation)
+                    open_in_apps(worktree, apps, operation, arguments.opening)
                     print(worktree.path)
                 case "rename":
                     rename_worktree(worktree, arguments.new_name, drivers, operation)
@@ -363,6 +364,15 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
         choices=app_ids,
         metavar="APP",
         help=f"show it in APP; repeat for several (default: the calling app, or the sole app with --json; {app_choices})",
+    )
+    _ = open_.add_argument(
+        "-b",
+        "--background",
+        dest="opening",
+        action="store_const",
+        const=Opening.BACKGROUND,
+        default=Opening.SHOW,
+        help=f"create its {joined(app_surfaces, 'or')} if needed without showing it",
     )
 
     rename_help = (

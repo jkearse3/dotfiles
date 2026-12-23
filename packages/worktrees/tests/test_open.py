@@ -94,6 +94,31 @@ class OpenTests(WorktreesTestCase):
             [session["label"] for session in self.sessions()], [self.label]
         )
 
+    def test_open_in_background_creates_the_session_without_showing_it(self) -> None:
+        self.new_worktree()
+        for clients in ([LOCAL_APP], [REMOTE_APP, CLI_CLIENT]):
+            with self.subTest(clients=clients):
+                self.set_rex(sessions=[UNRELATED_SESSION], clients=clients)
+
+                result = self.run_ok("open", "a1", "-b")
+
+                self.assertEqual(result.stdout, f"{self.worktree}\n")
+                self.assertIn(f"Created Rex session {self.label}", result.stderr)
+                self.assertNotIn("No Rex app", result.stderr)
+                self.assertEqual(self.sessions()[-1]["label"], self.label)
+                self.assertEqual(self.performed(), [])
+
+    def test_open_in_background_leaves_an_open_worktree_alone(self) -> None:
+        self.new_worktree()
+        before = self.sessions()
+
+        result = self.run_ok("open", "a1", "--background")
+
+        self.assertEqual(result.stdout, f"{self.worktree}\n")
+        self.assertIn(f"{self.label} is already open in Rex", result.stderr)
+        self.assertEqual(self.sessions(), before)
+        self.assertEqual(self.performed(), [])
+
     def test_open_rejects_an_unknown_worktree(self) -> None:
         _ = self.run_ok("repo", "add")
 

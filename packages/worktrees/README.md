@@ -8,6 +8,7 @@ the current repository. Use `REPO/NAME` to address one from elsewhere.
 | Stage a checkout without opening Rex              | `worktrees new login`         |
 | Create and open in one step                       | `worktrees new login -o`      |
 | Open or resume                                    | `worktrees open login`        |
+| Create its session without showing it             | `worktrees open login -b`     |
 | Rename, keeping the same folder                   | `worktrees rename login auth` |
 | Move to a fresh change on trunk, keeping sessions | `worktrees reset auth`        |
 | Close sessions and keep the checkout              | `worktrees close auth`        |
@@ -34,8 +35,8 @@ inspect `error`, `message`, `blockers` and `partial`. Check `effects` before
 retrying. For example, if `new -o` creates a checkout and Rex fails, use the
 returned `worktree` and `path` to resume. JSON `open` defaults to Rex even
 outside it while Rex is the only supported app. Opening reports session IDs and
-whether each was created and focused. If focus fails with an error, `focused` is
-null.
+whether each was created and focused. With `-b`, `focused` is false. If focus
+fails with an error, `focused` is null.
 
 For `close`, `reset` and `remove`, preview the exact operation first.
 

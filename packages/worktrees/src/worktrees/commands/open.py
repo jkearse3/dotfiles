@@ -1,9 +1,10 @@
-"""open: show a worktree in terminal apps, creating a surface where it has none."""
+"""open: open a worktree in terminal apps, creating a surface where it has none."""
 
 from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
+from enum import Enum, auto
 
 from worktrees.labels import label_limit_message
 from worktrees.operation import Operation
@@ -11,17 +12,29 @@ from worktrees.surfaces import SurfaceDriver, label_limit_breach
 from worktrees.worktree import Worktree, WorktreeError
 
 
-def open_in_apps(
-    worktree: Worktree, apps: Sequence[SurfaceDriver], operation: Operation
-) -> None:
-    """Show WORKTREE in each of APPS, creating a surface there where it has none.
+class Opening(Enum):
+    """What opening a worktree does with its surface once it exists."""
 
-    Where WORKTREE has several surfaces in an app, the first the app lists is
-    shown. Showing selects the surface in the app's window on this machine;
-    it never brings the app to the front. Every app is listed before any
-    surface is created, and WorktreeError is raised, creating nothing, when
-    WORKTREE's label is longer than an app it would create a surface in
-    accepts.
+    SHOW = auto()
+    """Select the surface in the app's window on this machine."""
+
+    BACKGROUND = auto()
+    """Leave every app window showing what it shows now."""
+
+
+def open_in_apps(
+    worktree: Worktree,
+    apps: Sequence[SurfaceDriver],
+    operation: Operation,
+    opening: Opening,
+) -> None:
+    """Open WORKTREE in each of APPS, creating a surface there where it has none.
+
+    OPENING says whether the surface is then shown. Where WORKTREE has several
+    surfaces in an app, the first the app lists is used. Showing never brings
+    the app to the front. Every app is listed before any surface is created,
+    and WorktreeError is raised, creating nothing, when WORKTREE's label is
+    longer than an app it would create a surface in accepts.
     """
     listed = [
         (driver, driver.surfaces_of([worktree]).get(worktree.label, []))
@@ -43,6 +56,11 @@ def open_in_apps(
     for driver, surfaces in listed:
         if len(surfaces) > 0:
             surface = surfaces[0]
+            if opening is Opening.BACKGROUND:
+                print(
+                    f"{worktree.label} is already open in {driver.app_name}",
+                    file=sys.stderr,
+                )
         else:
             surface = driver.create(worktree)
             print(
@@ -61,6 +79,9 @@ def open_in_apps(
         if len(surfaces) == 0:
             created.append(surface.id)
             operation.effects["created_sessions"] = created
+        if opening is Opening.BACKGROUND:
+            session["focused"] = False
+            continue
         session["focused"] = driver.focus(surface)
         if session["focused"]:
             focused.append(surface.id)

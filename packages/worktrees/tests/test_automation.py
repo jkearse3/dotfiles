@@ -60,6 +60,23 @@ class AutomationTests(WorktreesTestCase):
             {"renamed_from": self.label, "relabeled": ["session:new1"]},
         )
 
+    def test_background_open_reports_the_session_unfocused(self) -> None:
+        _ = self.request("new", "a1")
+        for created in (True, False):
+            opened = self.request("open", "a1", "-b")
+            session = {
+                "app": "rex",
+                "id": "session:new1",
+                "created": created,
+                "focused": False,
+            }
+            self.assertEqual(opened["sessions"], [session])
+            self.assertEqual(
+                opened["effects"],
+                {"created_sessions": ["session:new1"]} if created else {},
+            )
+            self.assertEqual(self.performed(), [])
+
     def test_failed_open_and_failed_relabel_keep_completed_steps(self) -> None:
         result = self.request("new", "a1", "-o", fails=True, REX_STUB_DOWN="1")
         self.assertTrue(result["partial"])
