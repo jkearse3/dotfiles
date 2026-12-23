@@ -236,9 +236,6 @@ class CompletionTests(unittest.TestCase):
                 self.assertNotIn(
                     "--name", self.candidates(shell, "worktrees repo remove --")
                 )
-                self.assertIn(
-                    "--dry-run", self.candidates(shell, "worktrees repo migrate --")
-                )
 
     def test_offers_options_only_after_a_dash(self) -> None:
         for shell in SHELLS:
@@ -256,7 +253,7 @@ class CompletionTests(unittest.TestCase):
             with self.subTest(shell=shell):
                 self.assertEqual(
                     self.candidates(shell, "worktrees repo "),
-                    {"add", "rename", "remove", "list", "migrate"},
+                    {"add", "rename", "remove", "list"},
                 )
                 for command in ("rename", "remove"):
                     self.assertEqual(

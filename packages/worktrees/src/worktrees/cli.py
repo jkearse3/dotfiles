@@ -10,17 +10,15 @@ the registry, ``repositories.json`` (see ``worktrees.registry``), are
 managed: ``new`` registers its repository under its folder name, ``repo add``
 registers one under any name, ``repo rename`` renames one and relabels its
 worktrees' sessions, ``repo remove`` unregisters one, and ``repo
-list`` lists them. While only the old plain registry exists, every command
-but ``repo migrate`` refuses; ``repo migrate`` converts it and relabels the
-sessions still under path-based labels. ``new`` creates a
-worktree under ``~/.worktrees`` and opens it with --open; ``open`` shows it
-in the app it runs in, or the apps ``--app`` names, creating a surface where
-it has none; and ``list`` lists every worktree with its state and where it is
-open. ``rename`` renames a worktree's jj workspace and every surface it is
-open in; the folder stays where it is. ``reset`` moves a worktree whose work
-is safe onto a new change on trunk() and ``close`` closes every surface it is
-open in; each leaves the other alone. ``remove`` deletes a worktree's folder
-once it is open nowhere, no program runs in it, and its work is safe.
+list`` lists them. ``new`` creates a worktree under ``~/.worktrees`` and opens
+it with --open; ``open`` shows it in the app it runs in, or the apps ``--app``
+names, creating a surface where it has none; and ``list`` lists every worktree
+with its state and where it is open. ``rename`` renames a worktree's jj
+workspace and every surface it is open in; the folder stays where it is.
+``reset`` moves a worktree whose work is safe onto a new change on trunk() and
+``close`` closes every surface it is open in; each leaves the other alone.
+``remove`` deletes a worktree's folder once it is open nowhere, no program runs
+in it, and its work is safe.
 Refusals name the commands that clear them. With --close, remove confirms
 and closes sessions first.
 Interactive rename, reset, close and remove default to the current managed
@@ -53,7 +51,6 @@ from worktrees.commands.rename import rename_worktree
 from worktrees.commands.repo import (
     add_repository,
     list_repositories,
-    migrate_registry,
     remove_repository,
     rename_repository,
 )
@@ -111,10 +108,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _dispatch(arguments: argparse.Namespace, operation: Operation) -> None:
     drivers = all_drivers()
     cwd = Path.cwd()
-    is_migrate: bool = (
-        arguments.command == "repo" and arguments.repo_command == "migrate"
-    )
-    registered = [] if is_migrate else registered_repositories()
+    registered = registered_repositories()
     if arguments.command == "list" and arguments.current:
         registered = [current_repository(cwd, registered)]
     match arguments.command:
@@ -225,8 +219,6 @@ def _dispatch(arguments: argparse.Namespace, operation: Operation) -> None:
                     remove_repository(arguments.repository, cwd, drivers, registered)
                 case "list":
                     list_repositories(registered, names_only=arguments.names)
-                case "migrate":
-                    migrate_registry(drivers, dry_run=arguments.dry_run)
                 case _:
                     raise AssertionError(
                         f"unhandled repo command {arguments.repo_command}"
@@ -323,8 +315,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
             + "repositories are managed, wherever their folders are: new registers its repository under its "
             + "folder name, and repo add registers others. A worktree's label is REPO/NAME, REPO being its "
             + "repository's registered name. The registry is $XDG_CONFIG_HOME/worktrees/repositories.json "
-            + '(~/.config when unset), shaped {"repositories": {"REPO": {"path": "~/main/checkout"}}}; '
-            + "repo migrate converts the old registry, $XDG_CONFIG_HOME/worktrees/repositories."
+            + '(~/.config when unset), shaped {"repositories": {"REPO": {"path": "~/main/checkout"}}}.'
         ),
     )
     commands = parser.add_subparsers(dest="command", required=True)
@@ -480,7 +471,7 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
 
     repo = commands.add_parser(
         "repo",
-        help="register, rename, unregister, or list the repositories whose worktrees are managed, or convert the old registry",
+        help="register, rename, unregister, or list the repositories whose worktrees are managed",
     )
     repo_commands = repo.add_subparsers(
         dest="repo_command", required=True, metavar="COMMAND"
@@ -541,30 +532,6 @@ def _parser() -> tuple[argparse.ArgumentParser, dict[str, argparse.ArgumentParse
     )
     _ = repo_list.add_argument(
         "--names", action="store_true", help="print only the names, one per line"
-    )
-    migrate_help = (
-        f"convert the old registry to repositories.json, and relabel {plural_app_surfaces} from path-based labels "
-        + "to repository names"
-    )
-    repo_migrate = repo_commands.add_parser(
-        "migrate",
-        help=migrate_help,
-        description=(
-            f"{migrate_help[0].upper()}{migrate_help[1:]}. While repositories.json does not exist, the old "
-            + "registry's repositories are registered in order, each named after its folder, or "
-            + "<parent folder>-<folder> when an earlier one took that name; the old file is left as it is and no "
-            + "longer read. Then every "
-            + joined(app_surfaces, "and")
-            + " under a registered worktree's path-based label, such as projects/x/fix for ~/projects/x, is "
-            + "relabelled to its label, such as x/fix, in place; on later runs a path-based label that another "
-            + "worktree now has is left to it and reported. An app that cannot be checked is named; run migrate "
-            + "again to relabel there."
-        ),
-    )
-    _ = repo_migrate.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="say what migrate would register and relabel, and do nothing",
     )
     return parser, dict(commands.choices)
 

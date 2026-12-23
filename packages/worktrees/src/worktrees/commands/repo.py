@@ -1,4 +1,4 @@
-"""repo: add, rename, remove, list, and migrate the registered repositories."""
+"""repo: add, rename, remove, and list the registered repositories."""
 
 from __future__ import annotations
 
@@ -8,17 +8,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from worktrees.labels import check_label_fits, label_limit_message
-from worktrees.listing import unreadable_warning
-from worktrees.messages import PROGRAM, counted_noun, joined
-from worktrees.registry import (
-    editing_registry,
-    old_registry_path,
-    read_old_registry,
-    registered_repositories,
-    registry_path,
-    write_converted_registry,
-)
+from worktrees.labels import check_label_fits
+from worktrees.messages import counted_noun, joined
+from worktrees.registry import editing_registry
 from worktrees.relabel import (
     Relabel,
     check_surface_ids,
@@ -28,9 +20,7 @@ from worktrees.relabel import (
 from worktrees.surfaces import (
     LabelLimitBreach,
     OpenSurface,
-    Surface,
     SurfaceDriver,
-    SurfaceError,
     label_limit_breach,
     surface_counts,
     surfaces_by_label,
@@ -39,14 +29,11 @@ from worktrees.surfaces import (
 from worktrees.worktree import (
     Repository,
     RepositoryNotFoundError,
-    UnreadableRepository,
     Worktree,
     WorktreeError,
-    discover_worktrees,
     display_path,
     follows_name_rule,
     main_checkout,
-    path_based_repository_label,
     registered_repository_at,
     repository_worktrees,
 )
@@ -466,238 +453,3 @@ def list_repositories(registered: Sequence[Repository], *, names_only: bool) -> 
             if names_only
             else f"{repository.name.ljust(width)}  {repository.checkout}"
         )
-
-
-def migrate_registry(drivers: Sequence[SurfaceDriver], *, dry_run: bool) -> None:
-    """Convert the old plain registry to repositories.json, then relabel surfaces.
-
-    Relabelling moves surfaces from path-based labels to registry names.
-
-    Conversion runs while repositories.json does not exist and the old
-    registry does, and needs no app: it registers the old registry's
-    repositories as _converted_repositories names them, and refuses, writing
-    nothing, when one cannot be named.
-
-    Relabelling then gives every surface in DRIVERS' apps carrying a
-    registered worktree's path-based label (REPO as
-    path_based_repository_label reports it) that differs from its current
-    label the current label, in place. On a run that does not convert, a
-    path-based label that is another registered worktree's current label is
-    left to that worktree and reported with the commands that relabel it by
-    hand. A worktree's surfaces are not relabelled in an app whose label
-    limit its current label breaks; that, like every conversion's worktree
-    breaking a limit, is warned about. Every app is listed before anything
-    is relabelled; an app that cannot be listed is reported as not checked
-    and the rest go on.
-
-    stdout gets one line per change, or ``Nothing to migrate``; stderr then
-    gets the warnings, the labels left alone, and the apps not checked. With
-    DRY_RUN, the same is printed and nothing changes. Raises WorktreeError
-    when conversion refuses or a relabel fails, giving each failure's hand
-    command, and SurfaceError, relabelling nothing, when an app lists a
-    surface without an ID.
-    """
-    is_converting = not registry_path().exists() and old_registry_path().exists()
-    if is_converting:
-        repositories = _converted_repositories(read_old_registry())
-        for repository in repositories:
-            print(f"Register {display_path(repository.checkout)} as {repository.name}")
-        print(
-            f"Stop reading {display_path(old_registry_path())}, which stays as it is and can be deleted"
-        )
-        if not dry_run:
-            write_converted_registry(repositories)
-    else:
-        repositories = registered_repositories()
-
-    inventory = discover_worktrees(repositories)
-    warnings = [unreadable_warning(unreadable) for unreadable in inventory.unreadable]
-    path_based = _worktrees_by_path_based_label(
-        repositories, inventory.worktrees, warnings
-    )
-    # Conversion warns about every worktree whose label breaks a limit; later
-    # runs only about those it then does not relabel.
-    breaching: list[Worktree] = []
-    if is_converting:
-        breaching = [
-            worktree
-            for worktree in inventory.worktrees
-            if label_limit_breach(worktree.label, drivers) is not None
-        ]
-
-    # Every app is listed before anything is relabelled, so a surface is
-    # relabelled by its ID even after another took its old label.
-    listed, not_checked = _surfaces_by_path_based_label(drivers, path_based)
-    current = {worktree.label: worktree for worktree in inventory.worktrees}
-    relabels: list[Relabel] = []
-    left: dict[str, list[OpenSurface]] = {}
-    for driver, found in listed:
-        check_surface_ids(
-            driver, [surface for surfaces in found.values() for surface in surfaces]
-        )
-        for path_label, surfaces in found.items():
-            worktree = path_based[path_label]
-            entries = [
-                OpenSurface(driver=driver, surface=surface) for surface in surfaces
-            ]
-            if not is_converting and path_label in current:
-                left.setdefault(path_label, []).extend(entries)
-            elif label_limit_breach(worktree.label, [driver]) is not None:
-                if worktree not in breaching:
-                    breaching.append(worktree)
-            else:
-                relabels.extend(
-                    Relabel(entry=entry, label=worktree.label) for entry in entries
-                )
-
-    for relabel in relabels:
-        driver = relabel.entry.driver
-        print(
-            f"Rename {driver.app_name} {driver.surface_noun} {relabel.entry.surface.label} to {relabel.label}"
-        )
-    if not is_converting and len(relabels) == 0:
-        print("Nothing to migrate")
-    _ = sys.stdout.flush()
-    for worktree in breaching:
-        breach = label_limit_breach(worktree.label, drivers)
-        if breach is not None:
-            limit_message = label_limit_message(
-                breach, worktree.repository_name, renaming=worktree.label
-            )
-            warnings.append(f"{PROGRAM}: warning: {limit_message}")
-    reports = [
-        _left_label_report(label, entries, current[label], path_based[label])
-        for label, entries in left.items()
-    ]
-    for line in [*warnings, *reports, *not_checked]:
-        print(line, file=sys.stderr)
-    if dry_run:
-        print("Dry run; nothing changed.")
-        return
-
-    _, failures = relabel_surfaces(relabels)
-    if len(failures) > 0:
-        them = "it" if len(failures) == 1 else "them"
-        kept = joined(surface_counts([relabel.entry for relabel, _ in failures]), "and")
-        raise WorktreeError(
-            f"{kept} kept a path-based label; rename {them} by hand:\n"
-            + hand_relabel_lines(failures)
-        )
-
-
-def _surfaces_by_path_based_label(
-    drivers: Sequence[SurfaceDriver], path_based: dict[str, Worktree]
-) -> tuple[list[tuple[SurfaceDriver, dict[str, list[Surface]]]], list[str]]:
-    """List the surfaces carrying each label in PATH_BASED, app by app in DRIVERS order.
-
-    Returns each app listed with its surfaces by label, and a report line for
-    each app that could not be listed.
-    With no labels to look for, no app is asked.
-    """
-    if len(path_based) == 0:
-        return [], []
-    stand_ins = [
-        Worktree(label=label, path=worktree.path)
-        for label, worktree in path_based.items()
-    ]
-    listed: list[tuple[SurfaceDriver, dict[str, list[Surface]]]] = []
-    not_checked: list[str] = []
-    for driver in drivers:
-        try:
-            listed.append((driver, driver.strict_surfaces_of(stand_ins)))
-        except SurfaceError as error:
-            not_checked.append(
-                f"{PROGRAM}: {driver.app_name} not checked: {error}; "
-                + f"run worktrees repo migrate again to relabel its {driver.surface_noun}s"
-            )
-    return listed, not_checked
-
-
-def _converted_repositories(checkouts: Sequence[Path]) -> list[Repository]:
-    """Name each of CHECKOUTS as conversion registers them.
-
-    CHECKOUTS are the old registry's main checkouts, in order. Each is named
-    after its folder, or ``<parent folder>-<folder>`` when an earlier one took
-    that name. Raises WorktreeError, naming every checkout that cannot be named
-    so, when a name breaks the NAME rule or is still taken.
-    """
-    repositories: list[Repository] = []
-    problems: list[str] = []
-    for checkout in checkouts:
-        name = checkout.name
-        if any(repository.name == name for repository in repositories):
-            name = f"{checkout.parent.name}-{checkout.name}"
-        taken = next(
-            (repository for repository in repositories if repository.name == name), None
-        )
-        if not follows_name_rule(name):
-            problems.append(
-                f"- {display_path(checkout)}: {name!r} is not one path component that does not start with -"
-            )
-        elif taken is not None:
-            problems.append(
-                f"- {display_path(checkout)}: {name} already names {display_path(taken.checkout)}"
-            )
-        else:
-            repositories.append(Repository(name=name, checkout=checkout))
-    if len(problems) > 0:
-        raise WorktreeError(
-            f"cannot name every repository in {old_registry_path()}:\n"
-            + "\n".join(problems)
-            + f"\nwrite {registry_path()} by hand instead, in the shape worktrees --help shows; nothing changed"
-        )
-    return repositories
-
-
-def _worktrees_by_path_based_label(
-    repositories: Sequence[Repository],
-    worktrees: Sequence[Worktree],
-    warnings: list[str],
-) -> dict[str, Worktree]:
-    """Return each of WORKTREES whose path-based label differs from its label.
-
-    WORKTREES are of REPOSITORIES, and the result keys each by that path-based
-    label. A repository whose path-based REPO jjx cannot report is skipped,
-    with a warning appended to WARNINGS.
-    """
-    by_name = {repository.name: repository for repository in repositories}
-    prefixes: dict[str, str | None] = {}
-    found: dict[str, Worktree] = {}
-    for worktree in worktrees:
-        repository = by_name[worktree.repository_name]
-        if repository.name not in prefixes:
-            try:
-                prefixes[repository.name] = path_based_repository_label(
-                    repository.checkout
-                )
-            except WorktreeError as error:
-                prefixes[repository.name] = None
-                warnings.append(
-                    unreadable_warning(
-                        UnreadableRepository(repository=repository, reason=str(error))
-                    )
-                )
-        prefix = prefixes[repository.name]
-        if prefix is not None and f"{prefix}/{worktree.name}" != worktree.label:
-            found[f"{prefix}/{worktree.name}"] = worktree
-    return found
-
-
-def _left_label_report(
-    label: str, entries: Sequence[OpenSurface], owner: Worktree, other: Worktree
-) -> str:
-    """Say that ENTRIES, carrying LABEL, are left to OWNER, whose label it is.
-
-    LABEL is OTHER's path-based label too. The report gives the commands that
-    relabel them for OTHER, in case they were meant for it.
-    """
-    counts = joined(surface_counts(entries), "and")
-    commands = "\n".join(
-        f"  {entry.driver.rename_command(entry.surface, other.label)}"
-        for entry in entries
-    )
-    return (
-        f"{PROGRAM}: left {counts} labelled {label} to worktree {owner.label} at {display_path(owner.path)}, "
-        + f"whose label it is; if meant for worktree {other.label} at {display_path(other.path)}, "
-        + f"whose old path-based label it was, relabel by hand:\n{commands}"
-    )

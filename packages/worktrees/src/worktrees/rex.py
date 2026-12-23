@@ -50,16 +50,6 @@ class RexDriver(SurfaceDriver):
 
     @override
     def surfaces_of(self, worktrees: Sequence[Worktree]) -> dict[str, list[Surface]]:
-        found = self.strict_surfaces_of(worktrees)
-        for label, sessions in found.items():
-            if any(session.id == "" for session in sessions):
-                raise SurfaceError(f"Rex listed a session {label} without an ID")
-        return found
-
-    @override
-    def strict_surfaces_of(
-        self, worktrees: Sequence[Worktree]
-    ) -> dict[str, list[Surface]]:
         labels = {worktree.label for worktree in worktrees}
         found: dict[str, list[Surface]] = {}
         sessions = _rex_json("ls", "--json").get("sessions")
@@ -71,6 +61,8 @@ class RexDriver(SurfaceDriver):
                 raise SurfaceError("rex ls returned a session without a valid label")
             if label in labels:
                 session_id = _string(session.get("session_id"))
+                if session_id == "":
+                    raise SurfaceError(f"Rex listed a session {label} without an ID")
                 found.setdefault(label, []).append(Surface(id=session_id, label=label))
         return found
 

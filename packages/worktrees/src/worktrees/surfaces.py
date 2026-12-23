@@ -81,17 +81,6 @@ class SurfaceDriver(Protocol):
         """
         ...
 
-    def strict_surfaces_of(
-        self, worktrees: Sequence[Worktree]
-    ) -> dict[str, list[Surface]]:
-        """Return what surfaces_of does, unless the app has nowhere to show surfaces.
-
-        Where surfaces_of reports none because the app has nowhere to show
-        surfaces, this raises SurfaceError instead. repo migrate uses it to
-        tell an app it could not check from one with no surfaces to relabel.
-        """
-        ...
-
     def create(self, worktree: Worktree) -> Surface:
         """Create a surface for WORKTREE whose first terminal starts in its path.
 

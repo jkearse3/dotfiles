@@ -23,12 +23,6 @@ An entry whose folder no longer exists still loads.
 remove`` edit it, holding an exclusive lock on a sidecar file beside it,
 keeping entry order, unknown top-level keys, and unknown entry fields, and
 replacing it at once through any symlink. It can be edited by hand.
-
-Before names, the registry was the plain file
-``$XDG_CONFIG_HOME/worktrees/repositories``, one main checkout per line. It is
-read only to convert it with ``worktrees repo migrate``; while it is the only
-registry, every other command refuses, and once ``repositories.json`` exists it
-is never read. It is never modified, so an older worktrees can still read it.
 """
 
 from __future__ import annotations
@@ -37,7 +31,7 @@ import fcntl
 import json
 import os
 import tempfile
-from collections.abc import Generator, Sequence
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,42 +50,19 @@ class RegistryError(WorktreeError):
     """The registry cannot be read or written, or breaks its rules."""
 
 
-class OldRegistryError(WorktreeError):
-    """Only the old plain registry exists, so commands other than repo migrate refuse.
-
-    They refuse until it is converted.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(
-            f"the registry {old_registry_path()} is in the old format; "
-            + "preview the change with: worktrees repo migrate --dry-run; then run: worktrees repo migrate"
-        )
-
-
-def _config_folder() -> Path:
-    config_home = os.environ.get("XDG_CONFIG_HOME", "")
-    base = Path(config_home) if os.path.isabs(config_home) else Path.home() / ".config"
-    return base / "worktrees"
-
-
 def registry_path() -> Path:
     """Return the registry file's path, whether or not it exists."""
-    return _config_folder() / "repositories.json"
-
-
-def old_registry_path() -> Path:
-    """Return the old plain registry file's path, whether or not it exists."""
-    return _config_folder() / "repositories"
+    config_home = os.environ.get("XDG_CONFIG_HOME", "")
+    base = Path(config_home) if os.path.isabs(config_home) else Path.home() / ".config"
+    return base / "worktrees" / "repositories.json"
 
 
 def registered_repositories() -> list[Repository]:
     """Return every registered repository, in file order.
 
     Paths are returned with ``~`` expanded, so one whose folder no longer
-    exists is still returned. Raises OldRegistryError when only the old plain
-    registry exists, and RegistryError when the registry cannot be read or
-    breaks its rules.
+    exists is still returned. Raises RegistryError when the registry cannot be
+    read or breaks its rules.
     """
     return _load().repositories
 
@@ -225,9 +196,8 @@ def editing_registry() -> Generator[RegistryEdit]:
     It is written back when changed. The lock, a sidecar file beside the
     registry's resolved file, is held until the block ends, so two commands
     editing at once cannot lose each other's change. A block that raises writes
-    nothing. The registry is created when missing. Raises OldRegistryError and
-    RegistryError as ``registered_repositories`` does, and RegistryError when
-    it cannot be written.
+    nothing. The registry is created when missing. Raises RegistryError
+    as ``registered_repositories`` does, and when it cannot be written.
     """
     with _registry_lock():
         loaded = _load()
@@ -235,54 +205,6 @@ def editing_registry() -> Generator[RegistryEdit]:
         yield edit
         if edit.is_changed:
             _write_document(edit.document)
-
-
-def write_converted_registry(repositories: Sequence[Repository]) -> None:
-    """Create the registry holding REPOSITORIES, in order.
-
-    REPOSITORIES are those converted from the old plain registry. Raises
-    RegistryError, writing nothing, when the registry exists by the time its
-    lock is held, or cannot be written.
-    """
-    with _registry_lock():
-        if registry_path().exists():
-            raise RegistryError(
-                f"{registry_path()} appeared while converting; run worktrees repo migrate again"
-            )
-        entries: dict[str, object] = {
-            repository.name: {"path": display_path(repository.checkout)}
-            for repository in repositories
-        }
-        _write_document({"repositories": entries})
-
-
-def read_old_registry() -> list[Path]:
-    """Return every main checkout in the old plain registry, or [] when it is missing.
-
-    The registry is read as commands once read it. Each line holds one path,
-    with a leading ``~`` for the home directory; blank lines and lines starting
-    with ``#`` are skipped. Paths are returned with ``~`` expanded, in file
-    order, each folder once with its first spelling. Raises RegistryError when
-    the file cannot be read.
-    """
-    try:
-        lines = old_registry_path().read_text().splitlines()
-    except FileNotFoundError:
-        return []
-    except OSError as error:
-        raise RegistryError(
-            f"could not read the registry {old_registry_path()}: {error}"
-        ) from error
-
-    checkouts: list[Path] = []
-    for line in lines:
-        entry = line.strip()
-        if entry == "" or entry.startswith("#"):
-            continue
-        path = Path(entry).expanduser()
-        if not any(is_same_folder(path, seen) for seen in checkouts):
-            checkouts.append(path)
-    return checkouts
 
 
 @dataclass(frozen=True)
@@ -294,16 +216,11 @@ class _Loaded:
 
 
 def _load() -> _Loaded:
-    """Read and check the registry.
-
-    A missing one registers nothing unless the old plain registry exists.
-    """
+    """Read and check the registry; a missing one registers nothing."""
     path = registry_path()
     try:
         text = path.read_text()
     except FileNotFoundError:
-        if old_registry_path().exists():
-            raise OldRegistryError() from None
         return _Loaded(document={}, repositories=[])
     except (OSError, UnicodeError) as error:
         raise RegistryError(f"could not read the registry {path}: {error}") from error

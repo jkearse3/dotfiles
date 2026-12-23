@@ -10,9 +10,7 @@ so only the first slash separates REPO from NAME.
 Folders keep jjx's path-based layout: ``new`` creates a worktree with ``jjx
 workspace add --name NAME``, which puts it at ``~/.worktrees/<path>/NAME``,
 where jjx derives ``<path>`` from the main checkout's path and ``jjx
-workspace path`` reports it, so this module never repeats that rule. Before
-labels used registry names, that ``<path>`` was REPO; ``repo migrate`` still
-reads it to find sessions under those path-based labels. The
+workspace path`` reports it, so this module never repeats that rule. The
 folder is named once, at creation: ``rename`` changes only the jj workspace
 name, so a renamed worktree's folder keeps its old name. Nothing is stored
 about a worktree beyond the checkout itself: its state is read from jj each
@@ -60,11 +58,6 @@ class Worktree:
     def repository_name(self) -> str:
         """REPO, the name the worktree's repository is registered under."""
         return self.label.split("/", 1)[0]
-
-
-def worktrees_root() -> Path:
-    """Return the directory new worktrees are created under, ``~/.worktrees``."""
-    return Path.home() / ".worktrees"
 
 
 @dataclass(frozen=True)
@@ -126,32 +119,6 @@ def main_checkout(cwd: Path) -> Path:
         except OSError as error:
             raise WorktreeError(f"could not read {store}: {error}") from error
     return store.resolve().parent.parent
-
-
-def path_based_repository_label(cwd: Path) -> str:
-    """Return the path-based REPO of the jj repository CWD is in.
-
-    That REPO labelled worktrees before registry names. It is the folder
-    ``jjx workspace path`` reports, relative to ``~/.worktrees``, such as
-    ``projects/x`` for ``~/projects/x``; jjx puts the repository's worktrees
-    there. Raises RepositoryNotFoundError, with jjx's message, when CWD is
-    outside a jj repository, and WorktreeError when jjx cannot run or puts the
-    repository's workspaces outside ``~/.worktrees``.
-    """
-    result = _run(["jjx", "workspace", "path"], cwd=cwd)
-    if result.returncode != 0:
-        message = result.stderr.strip().removeprefix("error: ")
-        raise RepositoryNotFoundError(
-            f"could not find this repository's worktrees: {message}"
-        )
-
-    folder = Path(result.stdout.removesuffix("\n"))
-    try:
-        return folder.relative_to(worktrees_root()).as_posix()
-    except ValueError:
-        raise WorktreeError(
-            f"jjx puts this repository's workspaces in {folder}, outside {worktrees_root()}"
-        ) from None
 
 
 @dataclass(frozen=True)

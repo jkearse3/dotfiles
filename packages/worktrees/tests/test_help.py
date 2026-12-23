@@ -25,7 +25,6 @@ class HelpTests(WorktreesTestCase):
             ("repo", "rename"),
             ("repo", "remove"),
             ("repo", "list"),
-            ("repo", "migrate"),
         ):
             with self.subTest(command=command):
                 self.assertIn(
@@ -60,7 +59,7 @@ class HelpTests(WorktreesTestCase):
             help_text,
         )
 
-    def test_repo_help_describes_names_and_migrate(self) -> None:
+    def test_repo_help_describes_names(self) -> None:
         def help_of(*command: str) -> str:
             # Wide, so argparse breaks no line inside a hyphenated word.
             return " ".join(
@@ -68,26 +67,12 @@ class HelpTests(WorktreesTestCase):
             )
 
         add = help_of("repo", "add")
-        migrate = help_of("repo", "migrate")
 
         self.assertIn("--name NAME the name to register it under", add)
         self.assertIn("(default: its main checkout's folder name)", add)
         self.assertIn(
             "When NAME is registered for a folder that no longer exists, that entry moves to this repository",
             add,
-        )
-        self.assertIn(
-            "convert the old registry to repositories.json, and relabel Rex sessions",
-            help_of("repo"),
-        )
-        self.assertIn(
-            "each named after its folder, or <parent folder>-<folder> when an earlier one took that name",
-            migrate,
-        )
-        self.assertIn("is relabelled to its label, such as x/fix, in place", migrate)
-        self.assertIn(
-            "--dry-run say what migrate would register and relabel, and do nothing",
-            migrate,
         )
         self.assertIn("--names print only the names", help_of("repo", "list"))
 

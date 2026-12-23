@@ -1,7 +1,4 @@
-"""Relabelling surfaces in place.
-
-Renaming a worktree or a repository and migrating the registry share it.
-"""
+"""Relabelling surfaces in place, which renaming a worktree or a repository shares."""
 
 from __future__ import annotations
 
