@@ -1,79 +1,34 @@
 {
-  argparse-completions,
-  git,
-  pkgs,
+  coreutils,
+  direnv,
+  go-git,
+  mkGoCli,
 }:
-let
-  inherit (pkgs) lib;
-  inherit (lib.importTOML ./pyproject.toml) project;
-in
-pkgs.python3Packages.buildPythonApplication {
-  pname = project.name;
-  inherit (project) version;
-  pyproject = true;
-
-  src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [
-      ./pyproject.toml
-      ./src
-      ./tests
-    ];
-  };
-
-  build-system = [ pkgs.python3Packages.setuptools ];
-  nativeBuildInputs = [
-    argparse-completions
-    pkgs.installShellFiles
-    pkgs.makeWrapper
+mkGoCli {
+  name = "direnv-worktree";
+  description = "Prepare direnv in new linked Git worktrees of repositories that opt in";
+  goLibraries = [ go-git ];
+  runtimeInputs = [
+    # `true`, which direnv runs to evaluate an environment.
+    coreutils
+    direnv
   ];
 
-  # Static scripts generated from direnv-worktree's own parser.
-  postInstall = ''
-    argparse-completions --out completions
-    installShellCompletion --cmd direnv-worktree \
-      --fish completions/direnv-worktree.fish \
-      --zsh completions/_direnv-worktree
-  '';
+  # Which .envrc may run is direnv's decision, so another direnv that comes first
+  # on PATH must not take the place of the pinned one. This one would allow all.
+  installCheck = ''
+    mkdir other
+    printf '#!/bin/sh\n' > other/direnv
+    chmod +x other/direnv
+    git init -q repository
+    touch repository/.envrc
 
-  postFixup = ''
-    wrapProgram "$out/bin/direnv-worktree" \
-      --set DIRENV_WORKTREE_DIRENV "${pkgs.direnv}/bin/direnv" \
-      --set DIRENV_WORKTREE_GIT "${git}/bin/git" \
-      --prefix PATH : ${
-        lib.makeBinPath [
-          pkgs.coreutils
-          pkgs.direnv
-          git
-          pkgs.python3
-        ]
-      }
+    cd repository
+    export HOME="$PWD"
+    if PATH="$PWD/../other:$PATH" direnv-worktree enable 2> errors; then
+      echo "direnv-worktree ran a direnv that is not the pinned one" >&2
+      exit 1
+    fi
+    grep "is not authorized" errors
   '';
-
-  # Python packages run their checks after fixup, so the tests drive the
-  # installed program.
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
-    pkgs.fish
-    git
-    pkgs.python3Packages.unittestCheckHook
-    pkgs.zsh
-  ];
-  unittestFlags = [
-    "-s"
-    "tests"
-  ];
-  preCheck = ''
-    export DIRENV_WORKTREE_BIN="$out/bin"
-    export DIRENV_WORKTREE_PROGRAM="$out/bin/.direnv-worktree-wrapped"
-    export PATH="$out/bin:$PATH"
-  '';
-  pythonImportsCheck = [ "direnv_worktree" ];
-
-  meta = {
-    inherit (project) description;
-    mainProgram = "direnv-worktree";
-  };
 }

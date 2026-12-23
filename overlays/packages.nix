@@ -41,7 +41,7 @@ let
         inherit argparse-completions;
       };
       direnv-worktree = final.callPackage ../packages/direnv-worktree/package.nix {
-        inherit argparse-completions;
+        inherit go-git mkGoCli;
       };
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
       go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };

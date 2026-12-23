@@ -134,7 +134,8 @@ The repository is one Go module. A Go CLI is a main package in
    - run the program where another one starts it, such as Git a hook:
      `clitest.Install` provides the one `TestMain` names with `clitest.RunAs`.
 
-   `go-cli` alone tests completion in real fish and zsh.
+   `installCheck` is only for what the finished package adds, such as a pinned
+   program. `go-cli` alone tests completion in real fish and zsh.
 
 ## Workflow Tooling
 

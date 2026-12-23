@@ -6,6 +6,8 @@
 # - `runtimeInputs`, which mk-go-library.nix describes too, come first on the PATH
 #   the CLI runs with.
 # - `checkInputs` are the programs only its tests run.
+# - `installCheck` is a shell script that tests what only the finished program can
+#   show, such as which `runtimeInputs` it runs. The program is on PATH.
 {
   go-cli,
   installShellFiles,
@@ -19,6 +21,7 @@
   goLibraries ? [ ],
   runtimeInputs ? [ ],
   checkInputs ? [ ],
+  installCheck ? "",
 }:
 let
   program = mkGoLibrary {
@@ -53,6 +56,9 @@ program.overrideAttrs (old: {
     # go-cli's tests complete with such scripts, but only this sees them installed.
     test -s "$out/share/fish/vendor_completions.d/${name}.fish"
     test -s "$out/share/zsh/site-functions/_${name}"
+
+    export PATH="$out/bin:$PATH"
+    ${installCheck}
     runHook postInstallCheck
   '';
 
