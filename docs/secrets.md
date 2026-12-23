@@ -149,9 +149,8 @@ free-tier behavior despite a stale ambient value.
 
 Pi's managed `x-api-key` reference to `EXA_API_KEY` is allowed only for
 `https://mcp.exa.ai/mcp`, regardless of registration name. File entries in
-`~/.pi/agent/mcp.json` override the extension. A legacy `exa` entry still
-requests `${EXA_API_KEY}` and can fail if it is missing. See
-[MCP server scopes and migration](mcp.md) before retiring old entries.
+`~/.pi/agent/mcp.json` override the extension; see
+[MCP server scopes](mcp.md#overlapping-registrations).
 
 For one-off testing, override the provider for a single launch (this skips the
 alias preflight):
