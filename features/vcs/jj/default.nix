@@ -10,18 +10,6 @@
       pkgs.repo.jjx
     ];
 
-    # jj 0.47 deprecates `git.sign-on-push` in favor of
-    # `revsets.git-sign-on-push`, which the vcs module's signing settings set, and
-    # warns on every command while a config still sets the old key. Earlier jjx
-    # versions wrote it into each workspace's repository config, so this rewrites
-    # it there on every switch. Delete this step and ./migrate-jj-sign-on-push
-    # once no machine's repository configs set `git.sign-on-push`, or once jj
-    # stops accepting the old name.
-    activation.migrateJjSignOnPush = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${lib.getExe (pkgs.callPackage ./migrate-jj-sign-on-push/package.nix { })} \
-        ${lib.escapeShellArg "${config.xdg.configHome}/jj/repos"}
-    '';
-
     # jjx copies git's `user.signingKey` into each workspace's repository config,
     # so configs keep whatever signing key path git had when jjx last ran. Two
     # earlier paths are repointed at the Secure Enclave git key's handle on
