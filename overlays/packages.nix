@@ -39,6 +39,7 @@ let
         inherit argparse-completions;
       };
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
+      go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };
       go-modules = final.callPackage ../packages/go-modules/package.nix { };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
