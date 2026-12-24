@@ -139,12 +139,16 @@ in
         # from the same download the CLIs build from.
         lint-go = mkLintCheck {
           name = "lint-go";
-          fileset = lib.fileset.unions [
-            ../.golangci.yml
-            ../go.mod
-            ../go.sum
-            (lib.fileset.fileFilter (file: file.hasExt "go") ../.)
-          ];
+          fileset = lib.fileset.unions (
+            [
+              ../.golangci.yml
+              ../go.mod
+              ../go.sum
+              (lib.fileset.fileFilter (file: file.hasExt "go") ../.)
+            ]
+            # With the files that Go code embeds.
+            ++ lib.catAttrs "goSources" (lib.attrValues config.packages)
+          );
           tools = [
             pkgs.go
             pkgs.golangci-lint

@@ -10,8 +10,9 @@
 #   and for every CLI that uses it, unless the CLI sets `pinRuntimeInputs = false`.
 # - `checkInputs` are the programs only its tests run.
 #
-# A build sees only its own Go files and those of its `goLibraries`, so editing
-# one package never rebuilds another that does not use it.
+# A build sees only the folders of the package and of its `goLibraries`, without their
+# recipe and README.md, so editing one package never rebuilds another that does not
+# use it. Go code can embed the other files of its folder.
 {
   buildGoModule,
   go-modules,
@@ -25,9 +26,17 @@
   checkInputs ? [ ],
 }:
 let
-  goFiles = lib.fileset.unions (
-    [ (lib.fileset.fileFilter (file: file.hasExt "go") (../packages + "/${name}")) ]
-    ++ map (library: library.goFiles) goLibraries
+  folder = ../packages + "/${name}";
+  goSources = lib.fileset.unions (
+    [
+      (lib.fileset.difference folder (
+        lib.fileset.unions [
+          (folder + "/package.nix")
+          (lib.fileset.maybeMissing (folder + "/README.md"))
+        ]
+      ))
+    ]
+    ++ map (library: library.goSources) goLibraries
   );
   allRuntimeInputs = lib.unique (
     runtimeInputs ++ lib.concatMap (library: library.runtimeInputs) goLibraries
@@ -42,7 +51,7 @@ in
     fileset = lib.fileset.unions [
       ../go.mod
       ../go.sum
-      goFiles
+      goSources
     ];
   };
   subPackages = [ "packages/${name}/..." ];
@@ -53,7 +62,7 @@ in
   nativeCheckInputs = allRuntimeInputs ++ checkInputs;
 
   passthru = {
-    inherit goFiles;
+    inherit goSources;
     runtimeInputs = allRuntimeInputs;
   };
   meta = { inherit description; };
