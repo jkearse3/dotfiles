@@ -28,7 +28,12 @@ func main() {
 
 // newCommand returns the program, which scans defaultRoots when it is given no ROOT.
 func newCommand(defaultRoots func() []string, listProcesses func() ([]process, error)) *cobra.Command {
-	s := sweep{listProcesses: listProcesses}
+	s := sweep{
+		findUsers: func() (map[fileID]process, error) {
+			processes, err := listProcesses()
+			return usersOf(processes), err
+		},
+	}
 
 	root := &cobra.Command{
 		Use: "scratch-sweep",
@@ -201,12 +206,13 @@ func temporaryRoots() []string {
 	return roots
 }
 
-// scanRoots returns those of dirs, which are absolute, that exist, without any inside
-// another. It returns their real paths, which are also how a process is listed.
+// scanRoots returns the real paths of those of dirs that exist, sorted and without
+// any inside another.
 func scanRoots(dirs []string) ([]string, error) {
-	var found []string
+	found := map[fileID]string{}
 	for _, dir := range dirs {
-		if !isDir(dir) {
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
 			continue
 		}
 
@@ -215,18 +221,20 @@ func scanRoots(dirs []string) ([]string, error) {
 			return nil, err
 		}
 
-		found = append(found, path)
+		found[idOf(info)] = path
 	}
 
-	// A directory sorts before what is in it.
-	slices.Sort(found)
-
 	var roots []string
-	for _, path := range found {
-		if !slices.ContainsFunc(roots, func(root string) bool { return isInside(path, root) }) {
+	for id, path := range found {
+		nested := slices.ContainsFunc(filesOnPath(path), func(dir fileID) bool {
+			return dir != id && found[dir] != ""
+		})
+		if !nested {
 			roots = append(roots, path)
 		}
 	}
+
+	slices.Sort(roots)
 
 	return roots, nil
 }
@@ -235,8 +243,8 @@ func scanRoots(dirs []string) ([]string, error) {
 func report(out io.Writer, dirs []buildDir, s sweep) error {
 	// One list of processes serves the whole report. No build has to wait for it, as
 	// no lock is held yet.
-	processes, err := s.listProcesses()
-	s.listProcesses = func() ([]process, error) { return processes, err }
+	users, err := s.findUsers()
+	s.findUsers = func() (map[fileID]process, error) { return users, err }
 
 	var total, removable int64
 	var count int

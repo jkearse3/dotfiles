@@ -113,8 +113,9 @@ func findBuildDirs(roots []string, kinds []kind) (dirs []buildDir, unreadable []
 // sweep is what decides whether a build directory can go.
 type sweep struct {
 	// idleFor is how long nothing may have been written to it, or 0 for any time.
-	idleFor       time.Duration
-	listProcesses func() ([]process, error)
+	idleFor time.Duration
+	// findUsers returns the files and directories in use now, as usersOf does.
+	findUsers func() (map[fileID]process, error)
 }
 
 // setAside claims dir and moves it to a hidden directory beside it, whose path it
@@ -161,15 +162,18 @@ func (s sweep) claim(dir *buildDir) (release func(), err error) {
 
 // checkProcesses fails when a process uses dir, or when that is unknown.
 func (s sweep) checkProcesses(dir string) error {
-	processes, err := s.listProcesses()
+	users, err := s.findUsers()
 	if err != nil {
 		return fmt.Errorf("cannot check running processes: %w", err)
 	}
 
-	for _, p := range processes {
-		if isInside(p.path, dir) {
-			return fmt.Errorf("in use by pid %s (%s inside)", p.pid, p.role)
-		}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return fmt.Errorf("cannot check running processes: %w", err)
+	}
+
+	if p, used := users[idOf(info)]; used {
+		return fmt.Errorf("in use by pid %s (%s inside)", p.pid, p.role)
 	}
 
 	return nil
@@ -177,10 +181,7 @@ func (s sweep) checkProcesses(dir string) error {
 
 // measure returns the usage of dir, without what it cannot read in there.
 func measure(dir string) (usage, error) {
-	type file struct {
-		device, inode uint64
-	}
-	counted := map[file]bool{}
+	counted := map[fileID]bool{}
 
 	var u usage
 	now := time.Now()
@@ -199,7 +200,7 @@ func measure(dir string) (usage, error) {
 			}
 
 			stat := info.Sys().(*syscall.Stat_t)
-			id := file{uint64(stat.Dev), stat.Ino}
+			id := idOf(info)
 			if !counted[id] {
 				u.bytes += stat.Blocks * 512
 			}

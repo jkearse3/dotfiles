@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -168,6 +169,19 @@ func TestCleanFails(t *testing.T) {
 	}
 }
 
+func TestUnknownProcesses(t *testing.T) {
+	t.Parallel()
+
+	target := tempTarget(t, 0).path
+	listProcesses := func() ([]process, error) { return nil, errors.New("no lsof") }
+	for _, command := range []string{"report", "clean"} {
+		got := run(listProcesses, command, target)
+		if !strings.Contains(got.Stdout, ": cannot check running processes: no lsof\n") || !isCargoTarget(target) {
+			t.Errorf("%s: got %+v", command, got)
+		}
+	}
+}
+
 func TestCleanSkipsWhatItCannotMove(t *testing.T) {
 	t.Parallel()
 
@@ -305,7 +319,8 @@ func TestScanRoots(t *testing.T) {
 	symlink(t, "a", filepath.Join(dir, "link"))
 
 	var dirs []string
-	for _, path := range []string{"missing", "a/inside", "a-b", "link", "file", "a"} {
+	// Where a file system tells capitals apart, A is missing too.
+	for _, path := range []string{"missing", "a/inside", "A/inside", "A", "a-b", "link", "file", "a"} {
 		dirs = append(dirs, filepath.Join(dir, path))
 	}
 	got, err := scanRoots(dirs)
@@ -358,9 +373,9 @@ func TestRootWithOtherCapitals(t *testing.T) {
 	listProcesses := func() ([]process, error) {
 		return []process{{"7", "working directory", target}}, nil
 	}
-	for _, root := range []string{".", "target"} {
+	for _, root := range []string{".", "target", "../work", filepath.Join(dir, "WORK")} {
 		got := run(listProcesses, "clean", root)
-		if !strings.HasPrefix(got.Stdout, "skip "+target+" (cargo, ") || !isCargoTarget(target) {
+		if !strings.Contains(got.Stdout, ": in use by pid 7 (working directory inside)\n") || !isCargoTarget(target) {
 			t.Errorf("%s: got %+v", root, got)
 		}
 	}

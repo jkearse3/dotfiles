@@ -240,6 +240,8 @@ func TestLock(t *testing.T) {
 // noProcesses is a list of processes that use nothing.
 func noProcesses() ([]process, error) { return nil, nil }
 
+func noUsers() (map[fileID]process, error) { return nil, nil }
+
 func TestClaim(t *testing.T) {
 	t.Parallel()
 
@@ -267,12 +269,14 @@ func TestClaim(t *testing.T) {
 			locks := []string{"debug/.cargo-lock"}
 			s := sweep{
 				idleFor: tt.idleFor,
-				listProcesses: func() ([]process, error) {
+				findUsers: func() (map[fileID]process, error) {
 					if _, err := lock(dir.path, locks); err == nil {
 						t.Error("it checks the processes without holding the locks")
 					}
 
-					return tt.listProcesses(dir.path)
+					processes, err := tt.listProcesses(dir.path)
+
+					return usersOf(processes), err
 				},
 			}
 
@@ -302,13 +306,13 @@ func TestClaimOfTheFuture(t *testing.T) {
 
 	dir := tempTarget(t, -time.Hour)
 
-	release, err := sweep{0, noProcesses}.claim(&dir)
+	release, err := sweep{0, noUsers}.claim(&dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	release()
 
-	if _, err := (sweep{time.Second, noProcesses}).claim(&dir); err == nil {
+	if _, err := (sweep{time.Second, noUsers}).claim(&dir); err == nil {
 		t.Error("it took a directory written later than now for idle")
 	}
 }
@@ -323,7 +327,7 @@ func TestClaimNeedsTheLocks(t *testing.T) {
 	}
 	defer release()
 
-	_, err = sweep{0, noProcesses}.claim(&dir)
+	_, err = sweep{0, noUsers}.claim(&dir)
 	if want := "locked: debug/.cargo-lock is held"; err == nil || err.Error() != want {
 		t.Errorf("got %v; want %s", err, want)
 	}
@@ -333,7 +337,7 @@ func TestSetAside(t *testing.T) {
 	t.Parallel()
 
 	dir := tempTarget(t, 0)
-	hidden, err := sweep{0, noProcesses}.setAside(&dir)
+	hidden, err := sweep{0, noUsers}.setAside(&dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +367,7 @@ func TestSetAsideBeforeAWaitingBuild(t *testing.T) {
 		}
 
 		found := make(chan error)
-		s := sweep{0, func() ([]process, error) {
+		s := sweep{0, func() (map[fileID]process, error) {
 			go func() {
 				err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
 				if err == nil {
