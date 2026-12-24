@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	git "github.com/jkearse3/dotfiles/packages/go-git"
@@ -85,6 +86,11 @@ func TestTellsWorktreesApart(t *testing.T) {
 			path, isBare, err := git.PrimaryWorktree(checkout)
 			if err != nil || path != primary || isBare {
 				t.Errorf("PrimaryWorktree(%q) = %q, %t, %v; want %q", checkout, path, isBare, err, primary)
+			}
+
+			paths, isBare, err := git.Worktrees(checkout)
+			if err != nil || !slices.Equal(paths, []string{primary, linked}) || isBare {
+				t.Errorf("Worktrees(%q) = %q, %t, %v; want %q and %q", checkout, paths, isBare, err, primary, linked)
 			}
 		}
 	}

@@ -1,7 +1,6 @@
 package git
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -84,18 +83,33 @@ func CommonDir(checkout string) (string, error) {
 // repository, which is the primary checkout, and whether it is bare, so that
 // the path is only a Git directory. The path may no longer exist.
 func PrimaryWorktree(checkout string) (path string, isBare bool, err error) {
-	output, err := Run(checkout, "worktree", "list", "--porcelain", "-z")
+	paths, isBare, err := Worktrees(checkout)
 	if err != nil {
 		return "", false, fmt.Errorf("could not identify the primary Git worktree: %w", err)
 	}
 
-	entry, _, _ := bytes.Cut(output, []byte{0, 0})
-	fields := strings.Split(string(entry), "\x00")
+	return paths[0], isBare, nil
+}
 
-	path, isWorktree := strings.CutPrefix(fields[0], "worktree ")
-	if !isWorktree {
-		return "", false, errors.New("could not identify the primary Git worktree")
+// Worktrees returns the path of every worktree Git lists for checkout's repository,
+// the primary checkout first, and whether that one is bare. A path may no longer
+// exist, or hold something else by now.
+func Worktrees(checkout string) (paths []string, isBare bool, err error) {
+	output, err := Run(checkout, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return nil, false, err
 	}
 
-	return path, slices.Contains(fields, "bare"), nil
+	for entry := range strings.SplitSeq(strings.TrimSuffix(string(output), "\x00\x00"), "\x00\x00") {
+		fields := strings.Split(entry, "\x00")
+		path, isWorktree := strings.CutPrefix(fields[0], "worktree ")
+		if !isWorktree {
+			return nil, false, fmt.Errorf("git worktree list printed %q", fields[0])
+		}
+
+		paths = append(paths, path)
+		isBare = isBare || slices.Contains(fields, "bare")
+	}
+
+	return paths, isBare, nil
 }
