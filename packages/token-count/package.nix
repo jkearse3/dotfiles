@@ -1,75 +1,25 @@
-{ argparse-completions, pkgs }:
-
+{
+  fetchurl,
+  mkGoCli,
+}:
 let
-  inherit (pkgs) lib;
-  inherit (lib.importTOML ./pyproject.toml) project;
-  encodingData = pkgs.fetchurl {
+  # A line for each token of o200k_base. OpenAI's tiktoken reads the same file.
+  vocabulary = fetchurl {
     url = "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken";
     hash = "sha256-RGqVOMtsNI41FhINfAiwn1fDZJXirP/+WaW/iwz7Gi0=";
   };
 in
-pkgs.python3Packages.buildPythonApplication {
-  pname = project.name;
-  inherit (project) version;
-  pyproject = true;
+mkGoCli {
+  name = "token-count";
+  description = "Count o200k_base reference tokens in text inputs";
+  variables.vocabularyPath = vocabulary;
 
-  src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [
-      ./pyproject.toml
-      ./src
-      ./tests
-    ];
-  };
-
-  build-system = [ pkgs.python3Packages.setuptools ];
-  dependencies = [ pkgs.python3Packages.tiktoken ];
-  nativeBuildInputs = [
-    argparse-completions
-    pkgs.installShellFiles
-    pkgs.makeWrapper
-  ];
-
-  # Static scripts generated from token-count's own parser.
-  postInstall = ''
-    install -Dm644 ${encodingData} \
-      "$out/share/token-count/tiktoken/fb374d419588a4632f3f557e76b4b70aebbca790"
-    argparse-completions --out completions
-    installShellCompletion --cmd token-count \
-      --fish completions/token-count.fish --zsh completions/_token-count
+  # The count is tiktoken's.
+  installCheck = ''
+    counted="$(echo "HTTPServer's reply: it isn't 1234567 €,  नमस्ते 中文 <|endoftext|>" | token-count -)"
+    if [[ $counted != "stdin: 24 reference tokens (o200k_base)" ]]; then
+      echo "token-count counted wrong: $counted" >&2
+      exit 1
+    fi
   '';
-
-  postFixup = ''
-    wrapProgram "$out/bin/token-count" \
-      --set TIKTOKEN_CACHE_DIR "$out/share/token-count/tiktoken"
-  '';
-
-  # Python packages run their checks after fixup, so the tests drive the
-  # installed, wrapped program.
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
-    pkgs.fish
-    pkgs.python3Packages.unittestCheckHook
-    pkgs.zsh
-  ];
-  unittestFlags = [
-    "-s"
-    "tests"
-  ];
-  preCheck = ''
-    export PATH="$out/bin:$PATH"
-    for test_case in stdin-equivalence multiple-inputs json-output error-cases; do
-      ${pkgs.bash}/bin/bash tests/test.sh "$out/bin/token-count" "$test_case"
-    done
-    "$out/bin/token-count" --help | grep -Fq o200k_base
-  '';
-  pythonImportsCheck = [ "token_count" ];
-
-  meta = {
-    inherit (project) description;
-    license = lib.licenses.mit;
-    mainProgram = "token-count";
-  };
 }

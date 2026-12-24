@@ -7,6 +7,9 @@
 #   the CLI runs with. `pinRuntimeInputs = false` leaves PATH alone instead, for a
 #   CLI that must run the same version of them as its user.
 # - `checkInputs` are the programs only its tests run.
+# - `variables` sets string variables of its main package, such as the path of a
+#   file it reads. They are empty in its Go tests, and Go ignores a name that the
+#   package does not declare, so `installCheck` must show that each one works.
 # - `installCheck` is a shell script that tests what only the finished program can
 #   show, such as which `runtimeInputs` it runs. The program is on PATH.
 {
@@ -23,6 +26,7 @@
   runtimeInputs ? [ ],
   pinRuntimeInputs ? true,
   checkInputs ? [ ],
+  variables ? { },
   installCheck ? "",
 }:
 let
@@ -37,6 +41,8 @@ let
   };
 in
 program.overrideAttrs (old: {
+  ldflags = old.ldflags ++ lib.mapAttrsToList (name: value: "-X main.${name}=${value}") variables;
+
   nativeBuildInputs = old.nativeBuildInputs ++ [
     installShellFiles
     makeBinaryWrapper

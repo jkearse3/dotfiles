@@ -8,7 +8,6 @@ project-includes = [
   "packages/margin",
   "packages/scratch-sweep",
   "packages/jjx",
-  "packages/token-count",
   "packages/worktrees",
 ]
 search-path = [
@@ -17,7 +16,6 @@ search-path = [
   "packages/margin/src",
   "packages/jjx/src",
   "packages/scratch-sweep/src",
-  "packages/token-count/src",
   "packages/worktrees/src",
 ]
 

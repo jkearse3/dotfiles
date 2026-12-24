@@ -81,9 +81,7 @@ let
       scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix {
         inherit argparse-completions;
       };
-      token-count = final.callPackage ../packages/token-count/package.nix {
-        inherit argparse-completions;
-      };
+      token-count = final.callPackage ../packages/token-count/package.nix { inherit mkGoCli; };
       worktree-include = final.callPackage ../packages/worktree-include/package.nix {
         inherit go-git mkGoCli;
       };
