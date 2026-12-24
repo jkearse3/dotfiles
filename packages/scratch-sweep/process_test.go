@@ -15,30 +15,6 @@ import (
 	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
-func TestParseLsof(t *testing.T) {
-	t.Parallel()
-
-	got, err := parseLsof("p102\nfcwd\nn/work\nftxt\nn/work/target/debug/my app\nftxt\nn/usr/lib/dyld\n" +
-		"p103\nfcwd\nnunknown\nf3\nn/work/notes\n" +
-		"p104\nftxt\nn/bin/zsh\n" +
-		"p105\nfcwd\nn/caf\\xc3\\xa9/a\\\\n\\nb\\t\"c\"/^A\n")
-	want := []process{
-		{"102", "working directory", "/work"},
-		{"102", "executable", "/work/target/debug/my app"},
-		{"102", "executable", "/usr/lib/dyld"},
-		{"104", "executable", "/bin/zsh"},
-		{"105", "working directory", "/café/a\\n\nb\t\"c\"/^A"},
-	}
-	if !slices.Equal(got, want) || err != nil {
-		t.Errorf("got %q, %v; want %q", got, err, want)
-	}
-
-	// A path that cannot be read may be one in a build directory.
-	if got, err := parseLsof("p102\nfcwd\nn/work/\\q\n"); err == nil {
-		t.Errorf("unknown escape: got %q", got)
-	}
-}
-
 func TestParsePs(t *testing.T) {
 	t.Parallel()
 
@@ -52,29 +28,22 @@ func TestParsePs(t *testing.T) {
 	}
 }
 
-func TestLsofFindsThisProcess(t *testing.T) {
-	dir := filepath.Join(realpath.Resolve(t.TempDir()), "ß \\ \"\n")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+func TestOpenFilesOfThisProcess(t *testing.T) {
+	dir := realpath.Resolve(t.TempDir())
 	t.Chdir(dir)
 
-	// lsof prints the letters of the user's locale as they are, and others not.
-	for _, locale := range []string{"C", "en_US.UTF-8", "en_US.ISO8859-1"} {
-		t.Setenv("LC_ALL", locale)
-		processes, err := lsof()
-		if err != nil {
-			t.Fatal(err)
-		}
+	processes, err := openFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
 
-		pid := strconv.Itoa(os.Getpid())
-		for _, want := range []process{
-			{pid, "working directory", dir},
-			{pid, "executable", realpath.Resolve(executable(t))},
-		} {
-			if !slices.Contains(processes, want) {
-				t.Errorf("%s: %q is not among the %d processes", locale, want, len(processes))
-			}
+	pid := strconv.Itoa(os.Getpid())
+	for _, want := range []process{
+		{pid, "working directory", dir},
+		{pid, "executable", realpath.Resolve(executable(t))},
+	} {
+		if !slices.Contains(processes, want) {
+			t.Errorf("%q is not among the %d processes", want, len(processes))
 		}
 	}
 }
@@ -149,23 +118,6 @@ func executable(t *testing.T) string {
 	}
 
 	return path
-}
-
-func TestOutputOf(t *testing.T) {
-	t.Parallel()
-
-	for _, script := range []string{"echo $LC_ALL", "echo $LC_ALL; exit 1"} {
-		if got, err := outputOf("C", "sh", "-c", script); got != "C\n" || err != nil {
-			t.Errorf("%s: got %q, %v", script, got, err)
-		}
-	}
-
-	if _, err := outputOf("C", "sh", "-c", "exit 1"); err == nil || err.Error() != "sh: exit status 1" {
-		t.Errorf("no output: got %v", err)
-	}
-	if _, err := outputOf("C", "/missing/lsof"); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("no program: got %v", err)
-	}
 }
 
 func TestUsersOf(t *testing.T) {

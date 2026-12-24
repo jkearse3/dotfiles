@@ -1,15 +1,15 @@
 {
+  go-lsof,
   go-realpath,
-  lsof,
   mkGoCli,
 }:
 mkGoCli {
   name = "scratch-sweep";
   description = "Report and remove idle build output left in temporary directories";
-  goLibraries = [ go-realpath ];
-  # The program reads its output, and macOS comes with another build of it. `ps` is
-  # the one of macOS, which prints the path each process was started with.
-  runtimeInputs = [ lsof ];
+  goLibraries = [
+    go-lsof
+    go-realpath
+  ];
 
   # This other lsof fails, which the report would say. A build may not run ps, so the
   # report cannot say more than that.

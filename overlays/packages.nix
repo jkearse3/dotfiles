@@ -45,6 +45,9 @@ let
       };
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
       go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };
+      go-lsof = final.callPackage ../packages/go-lsof/package.nix {
+        inherit go-realpath mkGoLibrary;
+      };
       go-modules = final.callPackage ../packages/go-modules/package.nix { };
       go-realpath = final.callPackage ../packages/go-realpath/package.nix { inherit mkGoLibrary; };
       jjx = final.callPackage ../packages/jjx/package.nix {
@@ -85,7 +88,7 @@ let
       playwright-cli = final.callPackage ../packages/playwright-cli/package.nix { };
       ports = final.callPackage ../packages/ports/package.nix { };
       scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix {
-        inherit go-realpath mkGoCli;
+        inherit go-lsof go-realpath mkGoCli;
       };
       token-count = final.callPackage ../packages/token-count/package.nix { inherit mkGoCli; };
       worktree-include = final.callPackage ../packages/worktree-include/package.nix {

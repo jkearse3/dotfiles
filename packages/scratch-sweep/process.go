@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 
+	lsof "github.com/jkearse3/dotfiles/packages/go-lsof"
 	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
@@ -24,7 +25,7 @@ type process struct {
 
 // listProcesses returns the running processes, each with every path it uses.
 func listProcesses() ([]process, error) {
-	open, err := lsof()
+	open, err := openFiles()
 	if err != nil {
 		return nil, err
 	}
@@ -42,66 +43,42 @@ func listProcesses() ([]process, error) {
 	return processes, nil
 }
 
-// lsof returns the executables, libraries, and working directories of the processes
-// it can inspect.
-func lsof() ([]process, error) {
-	// In another locale it prints some letters as they are, which unescape would not
-	// always read back.
-	output, err := outputOf("C", "lsof", "-d", "cwd,txt", "-Fpfn")
-	if err != nil {
+// openFiles returns the executables, libraries, and working directories of the processes
+// that lsof can inspect.
+func openFiles() ([]process, error) {
+	listed, err := lsof.List("cwd", "txt")
+	if err != nil && len(listed) == 0 {
 		return nil, err
 	}
 
-	return parseLsof(output)
-}
-
-// parseLsof reads the output of lsof, where each line is a field: p starts a
-// process, f a file of it, and n is the path of that file.
-func parseLsof(output string) ([]process, error) {
 	roles := map[string]string{
 		"cwd": "working directory",
 		"txt": "executable",
 	}
 
 	var processes []process
-	var pid, role string
-	for line := range strings.Lines(output) {
-		value := strings.TrimSuffix(line[1:], "\n")
-		switch line[0] {
-		case 'p':
-			pid = value
-		case 'f':
-			role = roles[value]
-		case 'n':
-			if role == "" || !filepath.IsAbs(value) {
-				continue
-			}
-
-			path, err := unescape(value)
-			if err != nil {
-				return nil, fmt.Errorf("lsof: cannot read the path %s: %w", value, err)
-			}
-
-			processes = append(processes, process{pid, role, path})
+	for _, p := range listed {
+		for _, file := range p.Files {
+			processes = append(processes, process{strconv.Itoa(p.PID), roles[file.Descriptor], file.Path})
 		}
 	}
 
 	return processes, nil
 }
 
-// unescape returns the path that lsof printed as text. In the C locale, lsof writes a
-// backslash and all that is not printable ASCII the way Go does. Only for rare control
-// characters it prints ^A and the like, which stay so, as a name can have that text.
-func unescape(text string) (string, error) {
-	return strconv.Unquote(`"` + strings.ReplaceAll(text, `"`, `\"`) + `"`)
-}
-
 // ps returns the executables of all processes, by the paths they were started with.
 // Only macOS's own ps prints these.
 func ps() ([]process, error) {
+	cmd := exec.Command("/bin/ps", "-axo", "pid=,comm=")
 	// In the C locale it prints é as M-CM-).
-	output, err := outputOf("en_US.UTF-8", "/bin/ps", "-axo", "pid=,comm=")
-	return parsePs(output), err
+	cmd.Env = append(os.Environ(), "LC_ALL=en_US.UTF-8")
+
+	output, err := cmd.Output()
+	if err != nil && len(output) == 0 {
+		return nil, fmt.Errorf("ps: %w", err)
+	}
+
+	return parsePs(string(output)), nil
 }
 
 // parsePs reads the output of ps. It leaves out relative paths, such as
@@ -117,20 +94,6 @@ func parsePs(output string) []process {
 	}
 
 	return processes
-}
-
-// outputOf returns what the program name prints in locale. Failing after it printed
-// some is fine, as lsof does when it cannot inspect every process.
-func outputOf(locale, name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
-	cmd.Env = append(os.Environ(), "LC_ALL="+locale)
-
-	output, err := cmd.Output()
-	if err != nil && len(output) == 0 {
-		return "", fmt.Errorf("%s: %w", name, err)
-	}
-
-	return string(output), nil
 }
 
 // fileID tells whether two paths lead to the same file. Their text does not, because
