@@ -19,10 +19,14 @@ even when a new workspace starts empty, so they apply when its files appear.
 Name selectors already apply across checkouts. Project config, trust,
 permissions and credentials stay untouched. Restart Codex to pick up changes.
 
+Only `[[skills.config]]` tables are edited, which is how Codex writes them. The
+commands stop at an inline `config = [...]` list, and at a table for a path that
+has anything but `path` and `enabled`.
+
 Git's global `post-checkout` hook and `jjx workspace add` automatically sync
 only the new worktree. Preparation errors produce a warning. To retry one
-worktree, run `codex-worktree prepare PATH`. Direct `jj workspace add` skips the
-hook. Later changes propagate only when you run sync.
+worktree, run `codex-worktree prepare WORKTREE`. Direct `jj workspace add` skips
+the hook. Later changes propagate only when you run sync.
 
 Prune uses JSON records under `$XDG_STATE_HOME/codex-worktree/` (default
 `~/.local/state/codex-worktree/`), separate for each main checkout and Codex

@@ -37,7 +37,7 @@ let
       agent-interactive-denied = final.callPackage ../packages/agent-interactive-denied/package.nix { };
       argparse-completions = final.callPackage ../packages/argparse-completions/package.nix { };
       codex-worktree = final.callPackage ../packages/codex-worktree/package.nix {
-        inherit argparse-completions;
+        inherit go-git mkGoCli;
       };
       commit-message = final.callPackage ../packages/commit-message/package.nix { inherit mkGoCli; };
       direnv-worktree = final.callPackage ../packages/direnv-worktree/package.nix {

@@ -4,14 +4,12 @@ project-includes = [
   "features/agents/skills/**/scripts",
   "features/hunk",
   "packages/argparse-completions",
-  "packages/codex-worktree",
   "packages/margin",
   "packages/jjx",
   "packages/worktrees",
 ]
 search-path = [
   "packages/argparse-completions/src",
-  "packages/codex-worktree/src",
   "packages/margin/src",
   "packages/jjx/src",
   "packages/worktrees/src",
