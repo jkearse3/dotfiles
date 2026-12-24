@@ -56,7 +56,7 @@ let
           ;
       };
       margin = final.callPackage ../packages/margin/package.nix {
-        inherit agent-store argparse-completions;
+        inherit agent-store go-git mkGoCli;
       };
       nix-jj-snapshot = final.callPackage ../packages/nix-jj-snapshot/package.nix { };
       pi-extension-deps = final.callPackage ../packages/pi-extension-deps/package.nix {

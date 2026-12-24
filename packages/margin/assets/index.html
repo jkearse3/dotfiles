@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documents · Margin</title>
+    <link rel="stylesheet" href="/-/assets/index.css" />
+  </head>
+  <body>
+    <header><strong>MARGIN</strong> Documents</header>
+    <main>
+      <div class="toolbar">
+        <h1>Active documents <span>{{ len .Rows }}</span></h1>
+        <a href="{{ .IndexPath }}"><span aria-hidden="true">↻</span> Refresh</a>
+      </div>
+      <ul>
+        {{ range .Rows }}
+        <li>
+          <div>
+            {{ if .URL }}<a href="{{ .URL }}">{{ .Title }}</a>{{ else }}<strong
+              >{{ .Title }}</strong
+            >
+            <span>Unavailable</span>{{ end }}
+            <code>{{ .Path }}</code>
+          </div>
+          <form action="{{ $.IndexPath }}/dismiss/{{ .Token }}" method="post">
+            <button
+              aria-label="Dismiss {{ .Path }}"
+              title="Remove this link and keep the file"
+            >
+              Dismiss
+            </button>
+          </form>
+        </li>
+        {{ else }}
+        <li class="empty">
+          <strong>No active documents</strong>
+          <p>Run <code>margin serve FILE</code> and refresh this list.</p>
+        </li>
+        {{ end }}
+      </ul>
+    </main>
+  </body>
+</html>
