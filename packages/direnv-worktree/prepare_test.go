@@ -146,6 +146,14 @@ func TestPrepareRefusesAnotherEnvironment(t *testing.T) {
 			},
 			"primary worktree .envrc is not authorized and evaluable",
 		},
+		"denied primary": {
+			func(t *testing.T, primary, _ string) {
+				t.Helper()
+
+				mustDirenv(t, "deny", envrc(primary))
+			},
+			"primary worktree .envrc is not authorized and evaluable",
+		},
 		"broken primary": {
 			func(t *testing.T, primary, _ string) {
 				t.Helper()
@@ -199,13 +207,15 @@ func TestPrepareHidesTheRepositoryOfAGitHook(t *testing.T) {
 }
 
 func TestPrepareShowsWhyDirenvFailed(t *testing.T) {
-	_, linked := newEnrolled(t)
+	primary, linked := newEnrolled(t)
 	config := t.TempDir()
 	clitest.WriteFile(t, filepath.Join(config, "direnv/direnv.toml"), "not TOML")
 	t.Setenv("XDG_CONFIG_HOME", config)
 
-	if err := prepare(linked); err == nil || !strings.Contains(err.Error(), "direnv.toml") {
-		t.Errorf("got %v; want what direnv said about direnv.toml", err)
+	for name, err := range map[string]error{"prepare": prepare(linked), "requireNotDenied": requireNotDenied(primary)} {
+		if err == nil || !strings.Contains(err.Error(), "direnv.toml") {
+			t.Errorf("%s: got %v; want what direnv said about direnv.toml", name, err)
+		}
 	}
 }
 

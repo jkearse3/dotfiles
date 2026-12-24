@@ -50,7 +50,11 @@ func requireEvaluable(primary string) error {
 		return fmt.Errorf("primary worktree has no .envrc: %s", primary)
 	}
 
-	if err := direnv("exec", primary, "true"); err != nil {
+	err := direnv("exec", primary, "true")
+	if err == nil {
+		err = requireNotDenied(primary)
+	}
+	if err != nil {
 		return fmt.Errorf("primary worktree .envrc is not authorized and evaluable: %s\n%w", primary, err)
 	}
 
