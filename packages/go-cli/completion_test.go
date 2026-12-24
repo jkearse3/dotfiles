@@ -55,6 +55,7 @@ var commands = map[string]string{
 	"fail":   "fail -- on purpose",
 	"greet":  "say hello",
 	"group":  "group commands",
+	"refuse": "fail in its own way",
 	"set-up": "fail before it runs",
 }
 

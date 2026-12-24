@@ -3,6 +3,7 @@ package cli_test
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -72,6 +73,13 @@ func newDemo() *cobra.Command {
 			},
 			RunE: func(*cobra.Command, []string) error { return nil },
 		},
+		&cobra.Command{
+			Use:   "refuse",
+			Short: "fail in its own way",
+			RunE: func(*cobra.Command, []string) error {
+				return fmt.Errorf("refused: %w", cli.WithStatus(3, errors.New("too many")))
+			},
+		},
 	)
 
 	return root
@@ -105,6 +113,10 @@ func TestRunReportsAFailure(t *testing.T) {
 		"fail": {
 			Status: 1,
 			Stderr: "demo: it broke\n",
+		},
+		"refuse": {
+			Status: 3,
+			Stderr: "demo: refused: too many\n",
 		},
 		"set-up": {
 			Status: 1,
@@ -180,6 +192,75 @@ func TestRunShowsHelp(t *testing.T) {
 		if got.Status != 0 || got.Stderr != "" || !strings.Contains(got.Stdout, want) {
 			t.Errorf("demo %s: got %+v; want %q", args, got, want)
 		}
+	}
+}
+
+// Cobra runs only the nearest PersistentPreRunE, so one may call its parent's.
+func TestWithStatusThroughAnotherHook(t *testing.T) {
+	t.Parallel()
+
+	errNoRepository := errors.New("no repository")
+	for name, tt := range map[string]struct {
+		inner error
+		outer func(error) error
+		want  int
+	}{
+		"status of the inner hook": {
+			cli.WithStatus(3, errNoRepository),
+			func(err error) error { return err },
+			3,
+		},
+		"status of the outer hook": {
+			errNoRepository,
+			func(err error) error {
+				if errors.Is(err, errNoRepository) {
+					return cli.WithStatus(3, err)
+				}
+
+				return err
+			},
+			3,
+		},
+		"error the outer hook ignores": {
+			errNoRepository,
+			func(error) error { return nil },
+			0,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			root := &cobra.Command{
+				Use:               "demo",
+				PersistentPreRunE: func(*cobra.Command, []string) error { return tt.inner },
+			}
+			root.AddCommand(&cobra.Command{
+				Use: "sub",
+				PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+					return tt.outer(root.PersistentPreRunE(cmd, args))
+				},
+				RunE: func(*cobra.Command, []string) error { return nil },
+			})
+
+			want := clitest.Result{Status: tt.want}
+			if tt.want != 0 {
+				want.Stderr = "demo: no repository\n"
+			}
+			if got := clitest.Run(root, "sub"); got != want {
+				t.Errorf("got %+v; want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestWithStatusKeepsTheError(t *testing.T) {
+	t.Parallel()
+
+	if err := cli.WithStatus(3, nil); err != nil {
+		t.Errorf("WithStatus(3, nil) = %#v; want nil", err)
+	}
+	if err := cli.WithStatus(3, fs.ErrNotExist); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("WithStatus(3, fs.ErrNotExist) = %#v, which hides the error", err)
 	}
 }
 

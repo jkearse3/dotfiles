@@ -117,9 +117,10 @@ The repository is one Go module. A Go CLI is a main package in
    `mkGoLibrary`, and name it in the `goLibraries` of each CLI that imports it.
 3. Run the Cobra command with `cli.Main` of `packages/go-cli`, which `mkGoCli`
    gives every CLI. It exits 2 for a command line the program does not accept
-   and 1 for any other failure, and prints the completion scripts `mkGoCli`
-   installs. Give an argument or option value its candidates in a completion
-   function; without one it completes to nothing.
+   and 1 for any other failure, unless the command returns its error with
+   `cli.WithStatus`, and prints the completion scripts `mkGoCli` installs. Give
+   an argument or option value its candidates in a completion function; without
+   one it completes to nothing.
 4. Read arguments and the current directory, and print, only in the command. The
    functions it calls take what they need as parameters and return results.
 5. Run Git with `packages/go-git`, which puts a pinned Git on PATH and ignores

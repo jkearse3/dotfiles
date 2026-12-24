@@ -17,9 +17,9 @@ func Main(root *cobra.Command) {
 }
 
 // Run runs root with args and returns the exit status: 0 when it succeeds, 2 when
-// it does not accept args, and 1 when a command itself fails. It prints the
-// error to stderr after root's name, below the usage when args are at fault. Root's
-// name is the program's.
+// it does not accept args, and 1 when a command itself fails, or the status
+// WithStatus gave the error. It prints the error to stderr after root's name,
+// below the usage when args are at fault. Root's name is the program's.
 //
 // Commands do their work in RunE and print to OutOrStdout. One that does nothing
 // needs a subcommand, and one without Args takes no arguments.
@@ -47,7 +47,7 @@ func Run(root *cobra.Command, args []string, stdout, stderr io.Writer) int {
 	cmd, err := root.ExecuteC()
 	if failure == nil && err != nil {
 		cmd.PrintErrln(cmd.UsageString())
-		failure = &exitError{err, 2}
+		failure = WithStatus(2, err)
 	}
 
 	return report(root, failure)
@@ -70,6 +70,16 @@ func CompleteDir(_ *cobra.Command, args []string, _ string) ([]string, cobra.She
 	}
 
 	return nil, cobra.ShellCompDirectiveFilterDirs
+}
+
+// WithStatus returns err as an error that makes the program exit with status, from
+// 1 to 255, when a command itself fails with it. It is nil when err is nil.
+func WithStatus(status int, err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return &exitError{err, status}
 }
 
 // exitError is an error and the status to exit with.
