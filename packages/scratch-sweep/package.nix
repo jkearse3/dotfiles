@@ -1,70 +1,28 @@
 {
-  argparse-completions,
-  pkgs,
+  lsof,
+  mkGoCli,
 }:
-let
-  inherit (pkgs) lib;
-  inherit (lib.importTOML ./pyproject.toml) project;
-in
-pkgs.python3Packages.buildPythonApplication {
-  pname = project.name;
-  inherit (project) version;
-  pyproject = true;
+mkGoCli {
+  name = "scratch-sweep";
+  description = "Report and remove idle build output left in temporary directories";
+  # The program reads its output, and macOS comes with another build of it. `ps` is
+  # the one of macOS, which prints the path each process was started with.
+  runtimeInputs = [ lsof ];
 
-  src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [
-      ./pyproject.toml
-      ./src
-      ./tests
-    ];
-  };
+  # This other lsof fails, which the report would say. A build may not run ps, so the
+  # report cannot say more than that.
+  installCheck = ''
+    mkdir other target
+    printf '#!/bin/sh\nexit 1\n' > other/lsof
+    chmod +x other/lsof
+    printf 'Signature: 8a477f597d28d172789f06886806bc55\n# created by cargo\n' > target/CACHEDIR.TAG
+    touch target/.rustc_info.json
 
-  build-system = [ pkgs.python3Packages.setuptools ];
-  nativeBuildInputs = [
-    argparse-completions
-    pkgs.installShellFiles
-    pkgs.makeWrapper
-  ];
-
-  # Static scripts generated from scratch-sweep's own parser.
-  postInstall = ''
-    argparse-completions --out completions
-    installShellCompletion --cmd scratch-sweep \
-      --fish completions/scratch-sweep.fish --zsh completions/_scratch-sweep
+    PATH="$PWD/other:$PATH" scratch-sweep report target | tee report
+    grep "/target (cargo, " report
+    if grep "lsof" report; then
+      echo "scratch-sweep ran an lsof that is not the pinned one" >&2
+      exit 1
+    fi
   '';
-
-  # `lsof` is pinned because the program parses its output format and macOS
-  # ships a different build. `ps` is the system one, which prints the path
-  # each process was executed with on macOS.
-  postFixup = ''
-    wrapProgram "$out/bin/scratch-sweep" \
-      --prefix PATH : ${lib.makeBinPath [ pkgs.lsof ]}
-  '';
-
-  # Python packages run their checks after fixup, so preCheck runs the
-  # installed, wrapped program and the completion tests read the scripts
-  # installed beside it; the unit tests call the program's code in-process.
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
-    pkgs.fish
-    pkgs.python3Packages.unittestCheckHook
-    pkgs.zsh
-  ];
-  unittestFlags = [
-    "-s"
-    "tests"
-  ];
-  preCheck = ''
-    export PATH="$out/bin:$PATH"
-    "$out/bin/scratch-sweep" --help >/dev/null
-  '';
-  pythonImportsCheck = [ "scratch_sweep" ];
-
-  meta = {
-    inherit (project) description;
-    mainProgram = "scratch-sweep";
-  };
 }

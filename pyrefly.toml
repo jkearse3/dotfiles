@@ -6,7 +6,6 @@ project-includes = [
   "packages/argparse-completions",
   "packages/codex-worktree",
   "packages/margin",
-  "packages/scratch-sweep",
   "packages/jjx",
   "packages/worktrees",
 ]
@@ -15,7 +14,6 @@ search-path = [
   "packages/codex-worktree/src",
   "packages/margin/src",
   "packages/jjx/src",
-  "packages/scratch-sweep/src",
   "packages/worktrees/src",
 ]
 

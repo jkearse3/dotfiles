@@ -78,9 +78,7 @@ let
       };
       playwright-cli = final.callPackage ../packages/playwright-cli/package.nix { };
       ports = final.callPackage ../packages/ports/package.nix { };
-      scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix {
-        inherit argparse-completions;
-      };
+      scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix { inherit mkGoCli; };
       token-count = final.callPackage ../packages/token-count/package.nix { inherit mkGoCli; };
       worktree-include = final.callPackage ../packages/worktree-include/package.nix {
         inherit go-git mkGoCli;
