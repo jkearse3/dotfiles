@@ -8,9 +8,11 @@
 #   stops it.
 # - `runtimeInputs` are the programs its code runs. They are on PATH in its tests
 #   and for every CLI that uses it, unless the CLI sets `pinRuntimeInputs = false`.
+# - `checkLibraries` are such packages that only its tests import. Their
+#   `runtimeInputs` are on PATH in its tests alone.
 # - `checkInputs` are the programs only its tests run.
 #
-# A build sees only the folders of the package and of its `goLibraries`, without their
+# A build sees only the folders of the package and of these libraries, without their
 # recipe and README.md, so editing one package never rebuilds another that does not
 # use it. Go code can embed the other files of its folder.
 {
@@ -23,6 +25,7 @@
   description,
   goLibraries ? [ ],
   runtimeInputs ? [ ],
+  checkLibraries ? [ ],
   checkInputs ? [ ],
 }:
 let
@@ -36,7 +39,7 @@ let
         ]
       ))
     ]
-    ++ map (library: library.goSources) goLibraries
+    ++ map (library: library.goSources) (goLibraries ++ checkLibraries)
   );
   allRuntimeInputs = lib.unique (
     runtimeInputs ++ lib.concatMap (library: library.runtimeInputs) goLibraries
@@ -58,8 +61,9 @@ in
   proxyVendor = true;
   vendorHash = go-modules.outputHash;
 
-  nativeBuildInputs = goLibraries;
-  nativeCheckInputs = allRuntimeInputs ++ checkInputs;
+  nativeBuildInputs = goLibraries ++ checkLibraries;
+  nativeCheckInputs =
+    allRuntimeInputs ++ lib.concatMap (library: library.runtimeInputs) checkLibraries ++ checkInputs;
 
   passthru = {
     inherit goSources;

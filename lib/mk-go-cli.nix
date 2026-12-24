@@ -6,7 +6,7 @@
 # - `runtimeInputs`, which mk-go-library.nix describes too, come first on the PATH
 #   the CLI runs with. `pinRuntimeInputs = false` leaves PATH alone instead, for a
 #   CLI that must run the same version of them as its user.
-# - `checkInputs` are the programs only its tests run.
+# - `checkLibraries` and `checkInputs` are what only its tests import and run.
 # - `variables` sets string variables of its main package, such as the path of a
 #   file it reads. They are empty in its Go tests, and Go ignores a name that the
 #   package does not declare, so `installCheck` must show that each one works.
@@ -25,6 +25,7 @@
   goLibraries ? [ ],
   runtimeInputs ? [ ],
   pinRuntimeInputs ? true,
+  checkLibraries ? [ ],
   checkInputs ? [ ],
   variables ? { },
   installCheck ? "",
@@ -35,6 +36,7 @@ let
       name
       description
       runtimeInputs
+      checkLibraries
       checkInputs
       ;
     goLibraries = [ go-cli ] ++ goLibraries;

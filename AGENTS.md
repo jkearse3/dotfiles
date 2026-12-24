@@ -114,7 +114,8 @@ The repository is one Go module. A Go CLI is a main package in
 2. Keep a CLI's code inside its folder; Go packages in its own `internal/` are
    closed to the other CLIs. Once a second CLI needs some of it, make that code
    a package of its own, `packages/go-<name>/`, whose `package.nix` calls
-   `mkGoLibrary`, and name it in the `goLibraries` of each CLI that imports it.
+   `mkGoLibrary`, and name it in the `goLibraries` of each CLI that imports it,
+   or in the `checkLibraries` of one that only imports it in tests.
 3. Run the Cobra command with `cli.Main` of `packages/go-cli`, which `mkGoCli`
    gives every CLI. It exits 2 for a command line the program does not accept
    and 1 for any other failure, unless the command returns its error with
