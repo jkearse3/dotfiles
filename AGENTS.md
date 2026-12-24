@@ -124,7 +124,8 @@ The repository is one Go module. A Go CLI is a main package in
 4. Read arguments and the current directory, and print, only in the command. The
    functions it calls take what they need as parameters and return results.
 5. Run Git with `packages/go-git`, which puts a pinned Git on PATH and ignores
-   the repository a calling Git hook exports.
+   the repository a calling Git hook exports. Pass `pinRuntimeInputs = false` to
+   `mkGoCli` for a CLI that must run the user's.
 6. Write every test in Go, beside the code it tests, as the first of these that
    can show the behavior:
    - call the function, in a table when many inputs take the same steps;

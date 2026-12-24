@@ -4,7 +4,8 @@
 # always one of its `goLibraries`. mk-go-library.nix describes those.
 #
 # - `runtimeInputs`, which mk-go-library.nix describes too, come first on the PATH
-#   the CLI runs with.
+#   the CLI runs with. `pinRuntimeInputs = false` leaves PATH alone instead, for a
+#   CLI that must run the same version of them as its user.
 # - `checkInputs` are the programs only its tests run.
 # - `installCheck` is a shell script that tests what only the finished program can
 #   show, such as which `runtimeInputs` it runs. The program is on PATH.
@@ -20,6 +21,7 @@
   description,
   goLibraries ? [ ],
   runtimeInputs ? [ ],
+  pinRuntimeInputs ? true,
   checkInputs ? [ ],
   installCheck ? "",
 }:
@@ -45,7 +47,7 @@ program.overrideAttrs (old: {
     done
     installShellCompletion --cmd ${name} --fish completion.fish --zsh completion.zsh
   '';
-  postFixup = lib.optionalString (program.runtimeInputs != [ ]) ''
+  postFixup = lib.optionalString (pinRuntimeInputs && program.runtimeInputs != [ ]) ''
     wrapProgram "$out/bin/${name}" \
       --prefix PATH : "${lib.makeBinPath program.runtimeInputs}"
   '';

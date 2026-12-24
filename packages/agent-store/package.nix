@@ -1,52 +1,26 @@
 {
-  git,
+  go-git,
   jujutsu,
-  pkgs,
+  mkGoCli,
 }:
-let
-  inherit (pkgs) lib;
-  inherit (lib.importTOML ./pyproject.toml) project;
-in
-pkgs.python3Packages.buildPythonApplication {
-  pname = project.name;
-  inherit (project) version;
-  pyproject = true;
+mkGoCli {
+  name = "agent-store";
+  description = "Locate and prepare a repository's ignored .agent state directories and reserve dated entries in them";
+  goLibraries = [ go-git ];
+  # The store must be resolved with the same Git and jj the user runs against the
+  # repository.
+  pinRuntimeInputs = false;
+  checkInputs = [ jujutsu ];
 
-  src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [
-      ./pyproject.toml
-      ./src
-      ./tests
-    ];
-  };
+  installCheck = ''
+    mkdir user
+    printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$PWD/asked" > user/git
+    chmod +x user/git
 
-  build-system = [ pkgs.python3Packages.setuptools ];
-
-  # Git and jj are not wrapped in: the store must be resolved with the same VCS
-  # tools the user runs against the repository.
-
-  # The suite builds real Git and jj repositories; jj reads and writes state
-  # under HOME, which the build sandbox leaves unwritable.
-  nativeCheckInputs = [
-    git
-    jujutsu
-    pkgs.python3Packages.unittestCheckHook
-  ];
-  unittestFlags = [
-    "-s"
-    "tests"
-  ];
-  preCheck = ''
-    export HOME="$TMPDIR/home"
-    mkdir -p "$HOME"
-    export AGENT_STORE_PROGRAM="$out/bin/agent-store"
+    PATH="$PWD/user:$PATH" agent-store root --workspace "$PWD" || true
+    if ! test -e asked; then
+      echo "agent-store ran a git that is not the first on PATH" >&2
+      exit 1
+    fi
   '';
-  pythonImportsCheck = [ "agent_store" ];
-
-  meta = {
-    inherit (project) description;
-    license = lib.licenses.mit;
-    mainProgram = "agent-store";
-  };
 }

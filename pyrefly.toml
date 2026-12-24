@@ -3,7 +3,6 @@ project-includes = [
   "bootstrap",
   "features/agents/skills/**/scripts",
   "features/hunk",
-  "packages/agent-store",
   "packages/argparse-completions",
   "packages/codex-worktree",
   "packages/commit-message",
@@ -14,7 +13,6 @@ project-includes = [
   "packages/worktrees",
 ]
 search-path = [
-  "packages/agent-store/src",
   "packages/argparse-completions/src",
   "packages/codex-worktree/src",
   "packages/commit-message/src",

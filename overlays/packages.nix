@@ -31,7 +31,9 @@ let
   sets = {
     # `rec` lets package recipes explicitly inject sibling repository packages.
     repo = rec {
-      agent-store = final.callPackage ../packages/agent-store/package.nix { };
+      agent-store = final.callPackage ../packages/agent-store/package.nix {
+        inherit go-git mkGoCli;
+      };
       agent-interactive-denied = final.callPackage ../packages/agent-interactive-denied/package.nix { };
       argparse-completions = final.callPackage ../packages/argparse-completions/package.nix { };
       codex-worktree = final.callPackage ../packages/codex-worktree/package.nix {

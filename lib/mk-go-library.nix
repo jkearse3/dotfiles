@@ -7,7 +7,7 @@
 #   out fails the build, unless another of them uses it, and one whose tests fail
 #   stops it.
 # - `runtimeInputs` are the programs its code runs. They are on PATH in its tests
-#   and for every CLI that uses it.
+#   and for every CLI that uses it, unless the CLI sets `pinRuntimeInputs = false`.
 # - `checkInputs` are the programs only its tests run.
 #
 # A build sees only its own Go files and those of its `goLibraries`, so editing
