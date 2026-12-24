@@ -15,11 +15,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"github.com/spf13/cobra"
 
 	cli "github.com/jkearse3/dotfiles/packages/go-cli"
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 func main() {
@@ -82,7 +82,7 @@ func newSweepCommand(
 					continue
 				}
 
-				cwd, err := currentDir()
+				cwd, err := realpath.Getwd()
 				if err != nil {
 					return err
 				}
@@ -161,34 +161,6 @@ func checkRoots(_ *cobra.Command, roots []string) error {
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
-}
-
-// currentDir returns the path of the current directory, as a process in it is listed.
-// It fails when the directory is gone.
-func currentDir() (string, error) {
-	// os.Getwd returns the shell's path, which may have other capitals.
-	path, err := syscall.Getwd()
-	if err != nil {
-		return "", err
-	}
-
-	// On macOS that is also the path of a directory that is gone, and another one may
-	// be there now.
-	here, err := os.Stat(".")
-	if err != nil {
-		return "", err
-	}
-
-	there, err := os.Stat(path)
-	if err != nil {
-		return "", err
-	}
-
-	if !os.SameFile(here, there) {
-		return "", fmt.Errorf("the current directory is no longer at %s", path)
-	}
-
-	return path, nil
 }
 
 // temporaryRoots returns the directories where agents put copies to build, whether

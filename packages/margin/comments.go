@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 // comment is one comment on a document.
@@ -100,7 +102,7 @@ func (s *commentStore) change(document string, edit func([]comment) ([]comment, 
 // locate returns the path of the file with the comments on document, and the name
 // the file gives the document. Without prepare it creates nothing.
 func (s *commentStore) locate(document string, prepare bool) (path, name string, err error) {
-	document = resolve(document)
+	document = realpath.Resolve(document)
 	repository := repositoryRoot(document)
 	if repository == "" {
 		return filepath.Join(s.stateHome, "margin", document+".json"), document, nil

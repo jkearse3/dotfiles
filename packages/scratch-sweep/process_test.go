@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 func TestParseLsof(t *testing.T) {
@@ -52,7 +53,7 @@ func TestParsePs(t *testing.T) {
 }
 
 func TestLsofFindsThisProcess(t *testing.T) {
-	dir := filepath.Join(realPath(t.TempDir()), "ß \\ \"\n")
+	dir := filepath.Join(realpath.Resolve(t.TempDir()), "ß \\ \"\n")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +70,7 @@ func TestLsofFindsThisProcess(t *testing.T) {
 		pid := strconv.Itoa(os.Getpid())
 		for _, want := range []process{
 			{pid, "working directory", dir},
-			{pid, "executable", realPath(executable(t))},
+			{pid, "executable", realpath.Resolve(executable(t))},
 		} {
 			if !slices.Contains(processes, want) {
 				t.Errorf("%s: %q is not among the %d processes", locale, want, len(processes))
@@ -115,7 +116,7 @@ func TestListProcesses(t *testing.T) {
 	}
 
 	for _, want := range []process{
-		{strconv.Itoa(os.Getpid()), "working directory", realPath(dir)},
+		{strconv.Itoa(os.Getpid()), "working directory", realpath.Resolve(dir)},
 		// Only ps lists the processes of another user.
 		{"1", "executable", "/sbin/launchd"},
 	} {
@@ -125,7 +126,7 @@ func TestListProcesses(t *testing.T) {
 	}
 
 	// ps lists this test by the path it was started with, which has a link.
-	if linked := executable(t); linked != realPath(linked) && slices.ContainsFunc(processes, func(p process) bool { return p.path == linked }) {
+	if linked := executable(t); linked != realpath.Resolve(linked) && slices.ContainsFunc(processes, func(p process) bool { return p.path == linked }) {
 		t.Errorf("%s is not a real path", linked)
 	}
 }
@@ -164,29 +165,6 @@ func TestOutputOf(t *testing.T) {
 	}
 	if _, err := outputOf("C", "/missing/lsof"); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("no program: got %v", err)
-	}
-}
-
-func TestRealPath(t *testing.T) {
-	t.Parallel()
-
-	dir := realPath(t.TempDir())
-	if err := os.Mkdir(filepath.Join(dir, "target"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("target", filepath.Join(dir, "link")); err != nil {
-		t.Fatal(err)
-	}
-
-	for path, want := range map[string]string{
-		"target":           "target",
-		"link":             "target",
-		"link/gone":        "target/gone",
-		"link/gone/deeper": "target/gone/deeper",
-	} {
-		if got := realPath(filepath.Join(dir, path)); got != filepath.Join(dir, want) {
-			t.Errorf("%s: got %s; want %s", path, got, want)
-		}
 	}
 }
 

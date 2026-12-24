@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 // serverCommand is the hidden command that a command starts the server with.
@@ -167,7 +169,7 @@ func (s *server) reply(a action, argument string) (string, error) {
 		return strings.Join(lines, "\n"), nil
 	case actionClose:
 		// The file may have become a link to another document since.
-		if !s.documents.remove(hasPath(argument)) && !s.documents.remove(hasPath(resolve(argument))) {
+		if !s.documents.remove(hasPath(argument)) && !s.documents.remove(hasPath(realpath.Resolve(argument))) {
 			return "", fmt.Errorf("not registered: %s", argument)
 		}
 

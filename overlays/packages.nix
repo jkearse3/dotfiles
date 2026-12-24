@@ -46,6 +46,7 @@ let
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
       go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };
       go-modules = final.callPackage ../packages/go-modules/package.nix { };
+      go-realpath = final.callPackage ../packages/go-realpath/package.nix { inherit mkGoLibrary; };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
           argparse-completions
@@ -56,7 +57,12 @@ let
           ;
       };
       margin = final.callPackage ../packages/margin/package.nix {
-        inherit agent-store go-git mkGoCli;
+        inherit
+          agent-store
+          go-git
+          go-realpath
+          mkGoCli
+          ;
       };
       nix-jj-snapshot = final.callPackage ../packages/nix-jj-snapshot/package.nix { };
       pi-extension-deps = final.callPackage ../packages/pi-extension-deps/package.nix {
@@ -78,7 +84,9 @@ let
       };
       playwright-cli = final.callPackage ../packages/playwright-cli/package.nix { };
       ports = final.callPackage ../packages/ports/package.nix { };
-      scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix { inherit mkGoCli; };
+      scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix {
+        inherit go-realpath mkGoCli;
+      };
       token-count = final.callPackage ../packages/token-count/package.nix { inherit mkGoCli; };
       worktree-include = final.callPackage ../packages/worktree-include/package.nix {
         inherit go-git mkGoCli;

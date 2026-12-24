@@ -2,8 +2,6 @@ package main
 
 import (
 	"crypto/rand"
-	"errors"
-	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -155,22 +153,6 @@ func repositoryRoot(path string) string {
 // pathBelow returns path, which is in the folder root or a folder below it, from there.
 func pathBelow(root, path string) string {
 	return strings.TrimPrefix(strings.TrimPrefix(path, root), "/")
-}
-
-// resolve returns the absolute path without symbolic links, as far as it exists.
-func resolve(path string) string {
-	resolved, err := filepath.EvalSymlinks(path)
-	if err == nil {
-		return resolved
-	}
-
-	// filepath.Dir would drop "..", which after a link does not lead back.
-	parent, name := filepath.Split(strings.TrimRight(path, "/"))
-	if !errors.Is(err, fs.ErrNotExist) || parent == "" {
-		return filepath.Clean(path)
-	}
-
-	return filepath.Join(resolve(parent), name)
 }
 
 func isFile(path string) bool {

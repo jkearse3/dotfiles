@@ -22,7 +22,7 @@ linters:
       forbid:
         - pattern: ^(fmt\.Print.*|s?log\..*|print|println|os\.Stdout|os\.Stderr)$
           msg: return the result, and print it from the command with cmd.OutOrStdout or cmd.ErrOrStderr
-        - pattern: ^os\.Getwd$
+        - pattern: ^(os|syscall|realpath)\.Getwd$
           msg: take the directory as a parameter, and read the current one in the command
         - pattern: \.t$
           msg: pass t to each helper that needs it instead of storing it
@@ -32,7 +32,7 @@ linters:
       # go-cli gives the command the program's real output and directory.
       - path: ^packages/go-cli/cli(_test)?\.go$
         linters: [forbidigo]
-      # The command is in main.go.
-      - path: /main\.go$
+      # The command is in main.go, and go-realpath finds the directory for it.
+      - path: /main\.go$|^packages/go-realpath/
         linters: [forbidigo]
-        text: os\.Getwd
+        text: \.Getwd

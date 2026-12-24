@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 // process is a running process and one of the paths it uses.
@@ -34,7 +36,7 @@ func listProcesses() ([]process, error) {
 
 	processes := append(started, open...)
 	for i := range processes {
-		processes[i].path = realPath(processes[i].path)
+		processes[i].path = realpath.Resolve(processes[i].path)
 	}
 
 	return processes, nil
@@ -129,22 +131,6 @@ func outputOf(locale, name string, args ...string) (string, error) {
 	}
 
 	return string(output), nil
-}
-
-// realPath returns path with its links resolved. What is gone keeps its name, and so
-// does a link to it.
-func realPath(path string) string {
-	resolved, err := filepath.EvalSymlinks(path)
-	if err == nil {
-		return resolved
-	}
-
-	dir := filepath.Dir(path)
-	if dir == path {
-		return path
-	}
-
-	return filepath.Join(realPath(dir), filepath.Base(path))
 }
 
 // fileID tells whether two paths lead to the same file. Their text does not, because

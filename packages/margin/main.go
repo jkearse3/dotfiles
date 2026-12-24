@@ -19,6 +19,7 @@ import (
 	"golang.org/x/term"
 
 	cli "github.com/jkearse3/dotfiles/packages/go-cli"
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 // mermaidPath is the script that draws Mermaid diagrams in the browser. The build
@@ -285,7 +286,7 @@ func closeDocuments(arguments []string) error {
 
 			// The file may have become a link to another document since it got its own.
 			folder, name := filepath.Split(path)
-			a, argument = actionClose, filepath.Join(resolve(folder), name)
+			a, argument = actionClose, filepath.Join(realpath.Resolve(folder), name)
 		}
 
 		if slices.Contains(closed, argument) {
@@ -324,7 +325,7 @@ func findFile(argument string) (string, error) {
 		return "", err
 	}
 
-	path = resolve(path)
+	path = realpath.Resolve(path)
 	if !isFile(path) {
 		return "", cli.WithStatus(2, fmt.Errorf("%s is not a file", argument))
 	}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 // makeTarget creates a Cargo target directory at dir, last written age ago.
@@ -40,7 +41,7 @@ func makeTarget(t *testing.T, dir string, age time.Duration) {
 func tempDir(t *testing.T) string {
 	t.Helper()
 
-	return realPath(t.TempDir())
+	return realpath.Resolve(t.TempDir())
 }
 
 // tempTarget returns a new Cargo target directory, last written age ago.

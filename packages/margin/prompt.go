@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 )
 
 // prompt returns the message about the open comments on document, or "" when none is
@@ -19,7 +21,7 @@ func (s *commentStore) prompt(document string) (string, error) {
 		return "", err
 	}
 
-	return composePrompt(resolve(document), string(source), comments), nil
+	return composePrompt(realpath.Resolve(document), string(source), comments), nil
 }
 
 // composePrompt returns a message for a coding agent that lists the open comments on

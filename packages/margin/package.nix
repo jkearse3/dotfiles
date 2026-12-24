@@ -3,6 +3,7 @@
   curl,
   fzf,
   go-git,
+  go-realpath,
   mermaid-cli,
   mkGoCli,
   nodejs,
@@ -18,6 +19,7 @@ in
 mkGoCli {
   name = "margin";
   description = "Open a local Markdown file as a rendered page, with its diagrams and attachments, and comment on it";
+  goLibraries = [ go-realpath ];
   runtimeInputs = [
     agent-store
     fzf

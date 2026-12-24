@@ -31,29 +31,6 @@ func TestRepositoryRoot(t *testing.T) {
 	}
 }
 
-func TestResolve(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	clitest.WriteFile(t, filepath.Join(dir, "folder", "sub", "a.md"), "")
-	if err := os.Symlink(filepath.Join(dir, "folder", "sub"), filepath.Join(dir, "link")); err != nil {
-		t.Fatal(err)
-	}
-
-	for path, want := range map[string]string{
-		"/link/a.md":        "/folder/sub/a.md",
-		"/link/gone.md":     "/folder/sub/gone.md",
-		"/link/gone/b.md":   "/folder/sub/gone/b.md",
-		"/link/../sub/a.md": "/folder/sub/a.md",
-		"/link/../gone.md":  "/folder/gone.md",
-		"/link/gone/":       "/folder/sub/gone",
-	} {
-		if got := resolve(dir + path); got != dir+want {
-			t.Errorf("%s: got %s; want %s", path, got, dir+want)
-		}
-	}
-}
-
 func TestRegistry(t *testing.T) {
 	t.Parallel()
 
