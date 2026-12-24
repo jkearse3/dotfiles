@@ -39,9 +39,7 @@ let
       codex-worktree = final.callPackage ../packages/codex-worktree/package.nix {
         inherit argparse-completions;
       };
-      commit-message = final.callPackage ../packages/commit-message/package.nix {
-        inherit argparse-completions;
-      };
+      commit-message = final.callPackage ../packages/commit-message/package.nix { inherit mkGoCli; };
       direnv-worktree = final.callPackage ../packages/direnv-worktree/package.nix {
         inherit go-git mkGoCli;
       };

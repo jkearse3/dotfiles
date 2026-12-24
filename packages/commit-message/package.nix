@@ -1,43 +1,9 @@
 {
-  argparse-completions,
-  pkgs,
+  git,
+  mkGoCli,
 }:
-pkgs.python3Packages.buildPythonApplication {
-  pname = "commit-message";
-  version = "0.0.0";
-  pyproject = true;
-
-  src = ./.;
-  build-system = [ pkgs.python3Packages.setuptools ];
-
-  nativeBuildInputs = [
-    argparse-completions
-    pkgs.installShellFiles
-  ];
-
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
-    pkgs.fish
-    pkgs.git
-    pkgs.zsh
-  ];
-
-  # Static scripts generated from commit-message's own parser.
-  postInstall = ''
-    argparse-completions --out completions
-    installShellCompletion --cmd commit-message \
-      --fish completions/commit-message.fish --zsh completions/_commit-message
-  '';
-
-  doInstallCheck = true;
-  installCheckPhase = ''
-    runHook preInstallCheck
-    COMMIT_MESSAGE="$out/bin/commit-message" PATH="$out/bin:$PATH" \
-      python3 -B -m unittest discover -s tests -p 'test_*.py'
-    "$out/bin/commit-message" format --help >/dev/null
-    "$out/bin/commit-message" validate --help >/dev/null
-    runHook postInstallCheck
-  '';
+mkGoCli {
+  name = "commit-message";
+  description = "Format and validate commit descriptions";
+  checkInputs = [ git ];
 }

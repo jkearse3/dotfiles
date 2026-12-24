@@ -5,7 +5,6 @@ project-includes = [
   "features/hunk",
   "packages/argparse-completions",
   "packages/codex-worktree",
-  "packages/commit-message",
   "packages/margin",
   "packages/scratch-sweep",
   "packages/jjx",
@@ -15,7 +14,6 @@ project-includes = [
 search-path = [
   "packages/argparse-completions/src",
   "packages/codex-worktree/src",
-  "packages/commit-message/src",
   "packages/margin/src",
   "packages/jjx/src",
   "packages/scratch-sweep/src",

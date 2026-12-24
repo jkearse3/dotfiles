@@ -9,9 +9,9 @@
     {
       devShells.default = pkgs.mkShell {
         packages = [
-          # First, so its python3 comes before the plain one jjx and
-          # commit-message bring onto PATH: editors' Pyrefly then resolves the
-          # third-party imports the lint check does.
+          # First, so its python3 comes before the plain one jjx brings onto
+          # PATH: editors' Pyrefly then resolves the third-party imports the lint
+          # check does.
           typeCheckingPython
 
           config.treefmt.build.wrapper
@@ -48,9 +48,9 @@
         #
         # Python's setup hook exports PYTHONPATH with the site-packages of every
         # Python package above. Nothing here needs it: typeCheckingPython finds
-        # its own modules, and jjx and commit-message are wrapped programs. Left
-        # set, it adds the installed jjx and commit-message to the import path
-        # editors' Pyrefly resolves, which the lint check does not see.
+        # its own modules, and jjx is a wrapped program. Left set, it adds the
+        # installed jjx to the import path editors' Pyrefly resolves, which the
+        # lint check does not see.
         shellHook = ''
           unset PYTHONPATH
 
