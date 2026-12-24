@@ -121,18 +121,31 @@ func serveAttachment(w http.ResponseWriter, r *http.Request, path string) {
 }
 
 // contentType returns the type of the file at path, which begins with start. Text
-// without a type of its own, such as package.nix, is plain text.
+// that browsers would download, such as a script or a CSV file, is plain text.
 func contentType(path string, start []byte) string {
-	if byName := mime.TypeByExtension(filepath.Ext(path)); byName != "" {
-		return byName
-	}
-
+	byName := mime.TypeByExtension(filepath.Ext(path))
 	byContent := http.DetectContentType(start)
-	if strings.HasPrefix(byContent, "text/") {
+	switch {
+	case strings.HasPrefix(byContent, "text/") && !isShown(byName):
 		return "text/plain; charset=utf-8"
+	case byName != "":
+		return byName
+	default:
+		return byContent
 	}
+}
 
-	return byContent
+// isShown reports whether browsers show text of the type contentType, other than
+// plain text, instead of downloading it.
+func isShown(contentType string) bool {
+	kind, _, _ := strings.Cut(contentType, ";")
+	switch kind {
+	case "text/html", "text/css", "text/javascript", "application/json",
+		"text/xml", "application/xml", "application/xhtml+xml", "image/svg+xml":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *server) servePrompt(w http.ResponseWriter, path string) {

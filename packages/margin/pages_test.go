@@ -65,6 +65,10 @@ func TestServeFiles(t *testing.T) {
 		"docs/dot.svg":     "<svg/>",
 		"docs/evil.html":   "<script>alert(1)</script>",
 		"docs/default.nix": "{ }\n",
+		"docs/run.sh":      "#!/bin/sh\n",
+		"docs/view.ts":     "<A>(a: A) => a\n",
+		"docs/table.csv":   "a,b\n",
+		"docs/print.pdf":   "%PDF-1.7\n",
 		"docs/data.json":   "{}",
 		"docs/data":        "\x00\x01",
 		"top.md":           "# Top\n",
@@ -92,6 +96,10 @@ func TestServeFiles(t *testing.T) {
 		"/docs/dot.svg":     {"image/svg+xml", "<svg/>"},
 		"/docs/data.json":   {"application/json", "{}"},
 		"/docs/default.nix": {text, "{ }\n"},
+		"/docs/run.sh":      {text, "#!/bin/sh\n"},
+		"/docs/view.ts":     {text, "<A>(a: A) => a\n"},
+		"/docs/table.csv":   {text, "a,b\n"},
+		"/docs/print.pdf":   {"application/pdf", "%PDF"},
 		"/docs/data":        {"application/octet-stream", "\x00\x01"},
 	} {
 		got := send(t, "GET", link+path, "")
@@ -133,6 +141,32 @@ func TestServeFiles(t *testing.T) {
 	} {
 		if got := send(t, "GET", url, ""); got.StatusCode != http.StatusNotFound || strings.Contains(got.body, "secret") {
 			t.Errorf("%s: got %s, %s; want it not found", url, got.Status, got.body)
+		}
+	}
+}
+
+// The machine decides which type a file's name stands for.
+func TestIsShown(t *testing.T) {
+	t.Parallel()
+
+	for contentType, want := range map[string]bool{
+		"text/html; charset=utf-8": true,
+		"text/css":                 true,
+		"text/javascript":          true,
+		"application/json":         true,
+		"text/xml; charset=utf-8":  true,
+		"application/xhtml+xml":    true,
+		"image/svg+xml":            true,
+		"text/csv; charset=utf-8":  false,
+		"text/calendar":            false,
+		"application/x-sh":         false,
+		"application/gpx+xml":      false,
+		"image/x-xpixmap":          false,
+		"video/mp2t":               false,
+		"":                         false,
+	} {
+		if got := isShown(contentType); got != want {
+			t.Errorf("%q: got %t; want %t", contentType, got, want)
 		}
 	}
 }
