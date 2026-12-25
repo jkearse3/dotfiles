@@ -10,8 +10,12 @@ import (
 
 // Exact returns the string pattern that only name matches, as jj takes it for the names of
 // bookmarks and remotes.
-func Exact(name string) string {
-	return `exact:"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `"`
+func Exact(name string) string { return "exact:" + Symbol(name) }
+
+// Symbol returns name in quotes, as jj takes it for the name of a new bookmark. Without
+// them jj refuses some names, such as fix/#12.
+func Symbol(name string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `"`
 }
 
 // Bookmark returns the revset with the revision of the local bookmark name.

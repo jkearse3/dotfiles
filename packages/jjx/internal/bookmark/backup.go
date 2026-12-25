@@ -55,7 +55,7 @@ func Backup(dir, name, remote string, now time.Time) (string, error) {
 	if target, err = duplicate(dir, local, target); err != nil {
 		return "", err
 	}
-	if _, err := run(dir, "bookmark", "create", backup, "-r", target); err != nil {
+	if _, err := run(dir, "bookmark", "create", revset.Symbol(backup), "-r", target); err != nil {
 		return "", err
 	}
 	if _, err := run(dir, "bookmark", "untrack", revset.Exact(backup), "--remote", revset.Exact(remote)); err != nil {

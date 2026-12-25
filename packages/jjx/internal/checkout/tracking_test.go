@@ -80,6 +80,21 @@ func TestAFailureToTrackIsAWarning(t *testing.T) {
 	}
 }
 
+func TestTracksABookmarkThatNeedsQuotes(t *testing.T) {
+	t.Parallel()
+
+	source, repo := newRepo(t), newRepo(t)
+	gittest.Run(t, source, "branch", "-m", "v#1")
+	gittest.Run(t, repo, "remote", "add", "fork+1", source)
+	gittest.Run(t, repo, "fetch", "-q", "fork+1")
+	gittest.Run(t, repo, "remote", "set-head", "fork+1", "v#1")
+
+	ensure(t, repo)
+	if got, want := tracked(t, repo), `"v#1"@fork+1`; got != want {
+		t.Errorf("it tracks %q; want %q", got, want)
+	}
+}
+
 // tracked returns the bookmarks that follow a remote.
 func tracked(t *testing.T, root string) string {
 	t.Helper()

@@ -23,7 +23,7 @@ func TestExactNames(t *testing.T) {
 	names := []string{`plain`, `glob*`, `sp ace`, `fix/#12`, `quo"te`, `back\slash`, `a@b`, `x|y`}
 	for _, name := range names {
 		repo.Run(t, "new", "main", "-m", name)
-		repo.Run(t, "bookmark", "create", quoted(name))
+		repo.Run(t, "bookmark", "create", revset.Symbol(name))
 	}
 
 	for _, name := range names {
@@ -32,12 +32,6 @@ func TestExactNames(t *testing.T) {
 			t.Errorf("%s: got %q, %v", name, got, err)
 		}
 	}
-}
-
-// quoted returns name as jj bookmark create takes it, which has no patterns.
-func quoted(name string) string {
-	pattern := revset.Exact(name)
-	return pattern[len("exact:"):]
 }
 
 func TestRemoteBookmark(t *testing.T) {

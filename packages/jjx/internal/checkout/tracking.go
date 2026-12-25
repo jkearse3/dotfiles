@@ -7,6 +7,7 @@ import (
 
 	git "github.com/jkearse3/dotfiles/packages/go-git"
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
+	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
 )
 
 // remoteBookmark is a bookmark on a remote.
@@ -72,7 +73,9 @@ func (c checkout) trackDefault() error {
 		return err
 	}
 
-	if _, err := jj.Run(c.root, "bookmark", "track", "--ignore-working-copy", bookmark.String()); err != nil {
+	_, err = jj.Run(c.root, "bookmark", "track", "--ignore-working-copy",
+		revset.Exact(bookmark.name), "--remote", revset.Exact(bookmark.remote))
+	if err != nil {
 		return fmt.Errorf("could not track default remote bookmark %s: %w", bookmark, err)
 	}
 

@@ -1,11 +1,13 @@
 package bookmark_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
+	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
 )
 
 var now = time.Date(2026, 1, 2, 4, 5, 6, 0, time.FixedZone("", 3600))
@@ -38,6 +40,21 @@ func TestBackupDuplicatesWhatOnlyTheRemoteHas(t *testing.T) {
 	}
 	if tracked := repo.Run(t, "bookmark", "list", "--tracked", backupOfFeature); tracked != "" {
 		t.Errorf("the backup is tracked: %s", tracked)
+	}
+}
+
+func TestBackupOfANameThatNeedsQuotes(t *testing.T) {
+	t.Parallel()
+
+	repo := jjtest.Init(t)
+	const name = `fix/#1"2`
+	repo.Run(t, "bookmark", "create", revset.Symbol(name), "-r", "main")
+	repo.Run(t, "git", "push", "--bookmark", revset.Exact(name))
+
+	got, err := bookmark.Backup(repo.Path, name, "origin", now)
+	check(t, got, err, "backup-20260102T030506Z/"+name, "")
+	if names, err := bookmark.At(repo.Path, "main"); !slices.Contains(names, got) || err != nil {
+		t.Errorf("main has the bookmarks %q, %v", names, err)
 	}
 }
 
