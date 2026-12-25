@@ -56,7 +56,7 @@ func Table(rows []Row) (header string, lines []string) {
 	for _, r := range rows {
 		task := r.Status.Task
 		if r.Err != nil {
-			task = r.Err.Error()
+			task = strings.Join(strings.Fields(r.Err.Error()), " ") // Those of jj have several lines.
 		}
 
 		cells = append(cells, []string{r.Worktree.Label(), r.State(), openIn(r.Open), task})
