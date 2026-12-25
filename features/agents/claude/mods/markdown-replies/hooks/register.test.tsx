@@ -107,6 +107,42 @@ test("a reply keeps its heading and quote marks and leaves code to the engine", 
   await ui.unmount();
 });
 
+test("reply text uses the theme roles for Tokyo Night markdown", async ($) => {
+  const reply = message(
+    "## Title\n\n**bold** and *italic* with `code` and [docs](https://a.dev).\n\n- bullet\n1. numbered\n\n> quoted",
+  );
+  // Omit the leading reply dot so the only bullet belongs to the list.
+  const ui = await $.ui.mount({
+    ...reply,
+    props: { ...reply.props, isFirstOfReply: false },
+  });
+  const style = async (text: RegExp) =>
+    (await ui.find({ type: "Text", text }))?.props;
+
+  expect(await style(/^## Title$/)).toMatchObject({
+    color: "planMode",
+    weight: "bold",
+  });
+  expect(await style(/^bold$/)).toMatchObject({
+    color: "text",
+    weight: "bold",
+  });
+  expect(await style(/^italic$/)).toMatchObject({
+    color: "text",
+    italic: true,
+  });
+  expect(await style(/^code$/)).toMatchObject({ color: "merged" });
+  expect(await style(/^docs$/)).toMatchObject({
+    color: "planMode",
+    underline: true,
+  });
+  expect(await style(/^•$/)).toMatchObject({ color: "text" });
+  expect(await style(/^1\.$/)).toMatchObject({ color: "suggestion" });
+  expect(await style(/^>$/)).toMatchObject({ color: "success" });
+  expect(await style(/^quoted$/)).toMatchObject({ color: "success" });
+  await ui.unmount();
+});
+
 test("a table is fitted to the space, and one that cannot be is declined", () => {
   const text = "| a | n |\n| --- | ---: |\n| some long words here | 1 \\| 2 |";
 
@@ -126,6 +162,10 @@ test("a table draws with rules between its rows", async ($) => {
   const ui = await $.ui.mount(
     message("| a | b |\n| - | - |\n| 1 | 2 |\n| 3 | 4 |"),
   );
+  expect((await ui.find({ type: "Text", text: /^a$/ }))?.props).toMatchObject({
+    color: "text",
+    weight: "bold",
+  });
   expect(await ui.find({ type: "Text", text: /^━ {2}━$/ })).toBeDefined();
   expect(await ui.find({ type: "Text", text: /^─ {2}─$/ })).toBeDefined();
   expect(await ui.find({ type: "Markdown" })).toBeUndefined();

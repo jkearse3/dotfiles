@@ -49,12 +49,16 @@ export const register: Register = (on, options) => {
             );
           case "strong":
             return (
-              <Text weight="bold" color={palette.strong}>
+              <Text weight="bold" color={palette.emphasis}>
                 {drawInline(node.children)}
               </Text>
             );
           case "emphasis":
-            return <Text italic>{drawInline(node.children)}</Text>;
+            return (
+              <Text italic color={palette.emphasis}>
+                {drawInline(node.children)}
+              </Text>
+            );
           case "strike":
             return <Text strikethrough>{drawInline(node.children)}</Text>;
         }
@@ -75,11 +79,14 @@ export const register: Register = (on, options) => {
             </Text>
           );
         case "item": {
-          const marker = /\d/.test(block.marker) ? block.marker : "•";
+          const ordered = /\d/.test(block.marker);
+          const marker = ordered ? block.marker : "•";
           return (
             <Box marginLeft={block.indent}>
               <Box width={marker.length + 1} flexShrink={0}>
-                <Text color={palette.marker}>{marker}</Text>
+                <Text color={ordered ? palette.number : palette.bullet}>
+                  {marker}
+                </Text>
               </Box>
               <Box flexShrink={1}>
                 <Text>{drawInline(block.content)}</Text>
@@ -154,7 +161,7 @@ export const register: Register = (on, options) => {
 
       return (
         <Box flexDirection="column">
-          {drawRow(table.header, { color: palette.strong, weight: "bold" })}
+          {drawRow(table.header, { color: palette.emphasis, weight: "bold" })}
           {drawRule("━")}
           {table.rows.map((row, index) => (
             <Box flexDirection="column">

@@ -141,8 +141,7 @@ in
         type = "command";
         command = "${lib.getExe pkgs.jq} -r -f ${./statusline.jq}";
       };
-      # `themes/terminal.json`, installed below.
-      theme = "custom:terminal";
+      theme = "custom:tokyonight";
       tui = "fullscreen";
       verbose = false;
     };
@@ -169,7 +168,11 @@ in
       recursive = true;
     };
     ".claude/mods".source = mods;
-    ".claude/themes/terminal.json".source = ./themes/terminal.json;
+    ".claude/themes/tokyonight.json".source =
+      pkgs.runCommandLocal "claude-tokyonight.json" { nativeBuildInputs = [ pkgs.jq ]; }
+        ''
+          jq -e -f ${./themes/tokyonight.jq} ${pkgs.repo.tokyonight}/palette.json > "$out"
+        '';
     ".claude/CLAUDE.md".text = config.agents.renderInstructions "Claude Code Instructions";
 
     # The sandboxed `nono-claude` wrapper inherits claude's static fish-shipped completion via
