@@ -75,12 +75,12 @@ pkgs.python3Packages.buildPythonApplication {
     export PATH="$out/bin:$PATH"
   '';
   # Each test builds its own temporary home and repositories, so the runner
-  # runs them side by side across $NIX_BUILD_CORES processes; one at a time
+  # of jjx runs them side by side across $NIX_BUILD_CORES processes; one at a time
   # they take minutes. It runs from the package root, so the tests import as
   # the `tests` package and share its `support` module.
   checkPhase = ''
     runHook preCheck
-    ${pkgs.python3Packages.python.interpreter} -m tests.run_parallel
+    ${pkgs.python3Packages.python.interpreter} ${../jjx/tests/run_parallel.py}
     runHook postCheck
   '';
   pythonImportsCheck = [ "worktrees" ];

@@ -59,9 +59,8 @@ pkgs.python3Packages.buildPythonApplication {
     runHook preInstallCheck
     export PATH="$out/bin:$PATH"
 
-    # The tests use isolated fixtures, so the worktrees runner can spread
-    # them across NIX_BUILD_CORES.
-    PYTHONDONTWRITEBYTECODE=1 python3 ${../worktrees/tests/run_parallel.py}
+    # The tests use isolated fixtures, so they can run side by side.
+    PYTHONDONTWRITEBYTECODE=1 python3 -m tests.run_parallel
     "$out/bin/jjx" --help >/dev/null
     for group in bookmark change description workspace worktree; do
       "$out/bin/jjx" "$group" --help >/dev/null

@@ -1,6 +1,6 @@
 """Run a unittest suite in parallel, each test in its own Python process.
 
-The worktrees tests spend most of their time waiting on jj, git, and shells, and
+The jjx tests spend most of their time waiting on jj, git, and shells, and
 each builds its own temporary home and repository, so they can run side by
 side. Run from the directory tests import from:
 
