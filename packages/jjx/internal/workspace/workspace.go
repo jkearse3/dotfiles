@@ -61,15 +61,11 @@ func Add(dir string, args []string, streams terminal.Streams, warn func(error)) 
 	added := slices.DeleteFunc(after, func(w jj.Workspace) bool {
 		return slices.ContainsFunc(before, func(old jj.Workspace) bool { return old.Name == w.Name })
 	})
-	if len(added) != 1 {
+	if len(added) != 1 || added[0].Root == "" {
 		return "", errors.New("jj workspace add succeeded, but the new workspace could not be identified; prepare it manually")
 	}
 
-	name := added[0].Name
-	root, err := jj.Path(dir, "workspace", "root", "--ignore-working-copy", "--name", name)
-	if err != nil {
-		return "", err
-	}
+	name, root := added[0].Name, added[0].Root
 	if !isWorktree(root) {
 		return "", fmt.Errorf("created workspace %s at %s, but it has no Git worktree of its own; "+
 			"jjx supports only colocated workspaces; remove it with: %s",

@@ -17,7 +17,8 @@ func TestWorkspaces(t *testing.T) {
 
 	repo := jjtest.Init(t)
 	side := repo.Add(t, "side")
-	want := []jj.Workspace{{"default", repo.Path}, {"side", side}}
+	named := repo.Add(t, `a "name" #1`) // jj prints this one in quotes.
+	want := []jj.Workspace{{`a "name" #1`, named}, {"default", repo.Path}, {"side", side}}
 
 	inside := filepath.Join(side, "folder")
 	if err := os.Mkdir(inside, 0o755); err != nil {

@@ -55,7 +55,7 @@ func TestCreate(t *testing.T) {
 	repository := worktree.Repository{Name: "repo", Checkout: repo.Path}
 	repo.Run(t, "describe", "-m", "work")
 
-	created, err := worktree.Create(repository, "a1", "@", repo.Path, t.Output())
+	created, err := worktree.Create(repository, "with space", "@", repo.Path, t.Output())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,10 +146,10 @@ func TestRenameAndDelete(t *testing.T) {
 		t.Errorf("a name that is taken: got %v", err)
 	}
 
-	if err := worktree.Rename(w, "nice"); err != nil {
+	if err := worktree.Rename(w, "nice #1"); err != nil {
 		t.Fatal(err)
 	}
-	renamed := worktree.Worktree{Repository: "repo", Name: "nice", Path: side}
+	renamed := worktree.Worktree{Repository: "repo", Name: "nice #1", Path: side}
 	if listed, err := worktree.List(repository); !slices.Contains(listed, renamed) || err != nil {
 		t.Errorf("got %+v, %v; want %+v", listed, err, renamed)
 	}

@@ -12,6 +12,7 @@ import (
 
 // Workspace is a workspace of a repository.
 type Workspace struct {
+	// Name is as jj takes it in an argument, without the quotes that it prints some with.
 	Name string
 	// Root is the path of its folder, which may be gone, or "" when jj has none.
 	Root string
@@ -20,15 +21,19 @@ type Workspace struct {
 // Workspaces returns the workspaces of the repository that the folder dir is in. It takes
 // no snapshot of any.
 func Workspaces(dir string) ([]Workspace, error) {
-	output, err := Run(dir, "workspace", "list", "--ignore-working-copy", "-T", `name ++ "\0" ++ if(root, root) ++ "\0"`)
+	output, err := Run(dir, "workspace", "list", "--ignore-working-copy",
+		"-T", `"[" ++ json(name) ++ "," ++ if(root, json(root), '""') ++ "]\n"`)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := Decode[[2]string](output)
 	if err != nil {
 		return nil, err
 	}
 
-	fields := strings.Split(output, "\x00")
-	var workspaces []Workspace
-	for i := 0; i+1 < len(fields); i += 2 {
-		workspaces = append(workspaces, Workspace{fields[i], fields[i+1]})
+	workspaces := make([]Workspace, len(rows))
+	for i, row := range rows {
+		workspaces[i] = Workspace{row[0], row[1]}
 	}
 
 	return workspaces, nil

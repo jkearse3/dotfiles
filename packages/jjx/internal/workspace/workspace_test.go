@@ -95,11 +95,11 @@ func TestAddRunsAllPreparations(t *testing.T) {
 	t.Parallel()
 
 	repo := jjtest.Init(t)
-	path := filepath.Join(t.TempDir(), "codex-worktree+worktree-include")
+	path := filepath.Join(t.TempDir(), "codex-worktree and worktree-include")
 
 	root, _, err := add(repo, path)
 	check(t, root, err, path, "created workspace at "+path+", but preparation failed; after fixing the cause, rerun: "+
-		"codex-worktree prepare "+path+"; worktree-include "+path)
+		"codex-worktree prepare '"+path+"'; worktree-include '"+path+"'")
 	if prepared, err := os.ReadFile(filepath.Join(path, "prepared")); strings.Count(string(prepared), "\n") != 3 || err != nil {
 		t.Errorf("got %q, %v", prepared, err)
 	}
@@ -151,7 +151,7 @@ func TestAddRefusesAWorkspaceWithoutAGitWorktree(t *testing.T) {
 	}
 
 	repo := jjtest.Init(t)
-	path := filepath.Join(t.TempDir(), "w")
+	path := filepath.Join(t.TempDir(), "w 1")
 
 	// This jj does not know the option.
 	bin := t.TempDir()
@@ -162,8 +162,8 @@ func TestAddRefusesAWorkspaceWithoutAGitWorktree(t *testing.T) {
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
 	root, _, err := add(repo, path)
-	check(t, root, err, "", "created workspace w at "+path+", but it has no Git worktree of its own; "+
-		"jjx supports only colocated workspaces; remove it with: jj workspace remove w")
+	check(t, root, err, "", "created workspace w 1 at "+path+", but it has no Git worktree of its own; "+
+		"jjx supports only colocated workspaces; remove it with: jj workspace remove 'w 1'")
 	if _, err := os.Stat(filepath.Join(path, "prepared")); err == nil {
 		t.Error("the workspace was prepared")
 	}
@@ -243,17 +243,18 @@ func TestRemove(t *testing.T) {
 	t.Parallel()
 
 	repo := jjtest.Init(t)
-	path := repo.Add(t, "w")
+	const added = "with #1"
+	path := repo.Add(t, added)
 	clitest.WriteFile(t, filepath.Join(path, "new"), "unsaved")
 
 	name, err := workspace.Remove(path, true, terminal.Streams{})
-	check(t, name, err, "w", "")
+	check(t, name, err, added, "")
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("a dry run: %v", err)
 	}
 
 	name, err = workspace.Remove(path, false, terminal.Streams{})
-	check(t, name, err, "w", "")
+	check(t, name, err, added, "")
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("the folder is still there: %v", err)
 	}
