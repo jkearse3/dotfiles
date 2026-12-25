@@ -3,6 +3,7 @@
   go-git,
   go-lsof,
   go-realpath,
+  go-shell,
   jjx,
   jujutsu,
   mkGoCli,
@@ -13,6 +14,7 @@
   goLibraries = [
     go-lsof
     go-realpath
+    go-shell
   ];
   # Rex installs itself outside of Nix, so `rex` is the one of the caller.
   runtimeInputs = [

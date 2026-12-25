@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/shell"
+	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/surface"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )

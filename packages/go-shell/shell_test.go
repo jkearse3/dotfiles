@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/shell"
+	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 )
 
 func TestCommand(t *testing.T) {

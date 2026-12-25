@@ -13,7 +13,7 @@ import (
 	"syscall"
 
 	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/shell"
+	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 )
 
 // ErrNoRepository is the error of MainCheckout for a folder outside of any jj

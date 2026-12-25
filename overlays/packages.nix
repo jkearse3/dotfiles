@@ -50,6 +50,7 @@ let
       };
       go-modules = final.callPackage ../packages/go-modules/package.nix { };
       go-realpath = final.callPackage ../packages/go-realpath/package.nix { inherit mkGoLibrary; };
+      go-shell = final.callPackage ../packages/go-shell/package.nix { inherit mkGoLibrary; };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
           argparse-completions
@@ -99,6 +100,7 @@ let
           go-git
           go-lsof
           go-realpath
+          go-shell
           jjx
           mkGoCli
           ;

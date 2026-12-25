@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
+	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/english"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/process"
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/shell"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/surface"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )
