@@ -80,6 +80,7 @@ let
         inherit go-lsof go-realpath mkGoCli;
       };
       token-count = final.callPackage ../packages/token-count/package.nix { inherit mkGoCli; };
+      tokyonight = final.callPackage ../packages/tokyonight/package.nix { };
       worktree-include = final.callPackage ../packages/worktree-include/package.nix {
         inherit go-git mkGoCli;
       };

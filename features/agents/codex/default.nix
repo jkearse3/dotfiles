@@ -22,8 +22,7 @@ in
     codexLaunchers.nonoLauncher
   ];
 
-  home.file.".codex/themes/tokyonight.tmTheme".source =
-    "${pkgs.vimPlugins.tokyonight-nvim}/extras/sublime/tokyonight_night.tmTheme";
+  home.file.".codex/themes/tokyonight.tmTheme".source = "${pkgs.repo.tokyonight}/tokyonight.tmTheme";
 
   programs.codex = {
     enable = true;
