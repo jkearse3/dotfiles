@@ -6,16 +6,8 @@
     "sessionUrl": false
   },
   "permissions": {
-    "allow": [
-      "Read",
-      "Grep",
-      "Glob",
-      "Bash(jj git push --help)",
-      "Bash(jj git push --bookmark *)",
-      "Bash(jj git push --remote * --bookmark *)"
-    ],
+    "allow": ["Read", "Grep", "Glob"],
     "deny": ["AskUserQuestion", "EnterPlanMode", "Agent(Plan)"],
-    "ask": ["Bash(jj git push *--config*)"],
     "defaultMode": "auto"
   }
 }
