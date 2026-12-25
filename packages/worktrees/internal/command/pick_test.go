@@ -116,7 +116,7 @@ func TestPickNone(t *testing.T) {
 	t.Setenv("PATH", pathWith(t, "fzf", "exit 130\n"))
 	d.succeed(t, "remove")
 	t.Setenv("PATH", pathWith(t, "fzf", "exit 2\n"))
-	d.refuse(t, []string{"remove"}, "worktrees: fzf: exit status 2\n")
+	d.refuse(t, []string{"remove"}, "worktrees: fzf failed: exit status 2\n")
 	if !isThere(side.Path) {
 		t.Error("the folder is gone")
 	}
@@ -140,7 +140,7 @@ func TestPickWithoutFzfOrWorktrees(t *testing.T) {
 	t.Setenv("PATH", bin)
 
 	got := d.run("remove")
-	const want = "worktrees: no WORKTREE given, and fzf could not run to pick one: exec: \"fzf\": executable file not found in $PATH; give a WORKTREE instead\n"
+	const want = "worktrees: no WORKTREE given, and could not run fzf: exec: \"fzf\": executable file not found in $PATH; give a WORKTREE instead\n"
 	if got.Status != 2 || !strings.HasPrefix(got.Stderr, "Usage:\n  worktrees remove [WORKTREE] [flags]\n") || !strings.HasSuffix(got.Stderr, want) {
 		t.Errorf("got %+v; want %s", got, want)
 	}

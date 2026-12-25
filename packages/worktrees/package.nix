@@ -1,5 +1,5 @@
 {
-  fzf,
+  go-fzf,
   go-git,
   go-jj,
   go-lsof,
@@ -12,16 +12,14 @@
   name = "worktrees";
   description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions";
   goLibraries = [
+    go-fzf
     go-jj
     go-lsof
     go-realpath
     go-shell
   ];
   # Rex installs itself outside of Nix, so `rex` is the one of the caller.
-  runtimeInputs = [
-    fzf
-    jjx
-  ];
+  runtimeInputs = [ jjx ];
   checkLibraries = [ go-git ];
 
   # The other programs fail, for which `reset` would print nothing: from fzf, their

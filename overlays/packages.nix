@@ -43,6 +43,7 @@ let
         inherit go-git mkGoCli;
       };
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
+      go-fzf = final.callPackage ../packages/go-fzf/package.nix { inherit mkGoLibrary; };
       go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };
       go-jj = final.callPackage ../packages/go-jj/package.nix {
         inherit go-git go-realpath mkGoLibrary;
@@ -58,6 +59,7 @@ let
           codex-worktree
           commit-message
           direnv-worktree
+          go-fzf
           go-git
           go-jj
           go-realpath
@@ -69,6 +71,7 @@ let
       margin = final.callPackage ../packages/margin/package.nix {
         inherit
           agent-store
+          go-fzf
           go-git
           go-realpath
           mkGoCli
@@ -103,6 +106,7 @@ let
       };
       worktrees = final.callPackage ../packages/worktrees/package.nix {
         inherit
+          go-fzf
           go-git
           go-jj
           go-lsof

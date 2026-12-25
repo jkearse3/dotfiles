@@ -2,7 +2,7 @@
   codex-worktree,
   commit-message,
   direnv-worktree,
-  fzf,
+  go-fzf,
   go-git,
   go-jj,
   go-realpath,
@@ -14,6 +14,7 @@ mkGoCli {
   name = "jjx";
   description = "Additional commands for Jujutsu workflows";
   goLibraries = [
+    go-fzf
     go-git
     go-jj
     go-realpath
@@ -23,7 +24,6 @@ mkGoCli {
     codex-worktree
     commit-message
     direnv-worktree
-    fzf
     worktree-include
   ];
 

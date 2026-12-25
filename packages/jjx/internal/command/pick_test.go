@@ -2,7 +2,7 @@ package command_test
 
 import (
 	"errors"
-	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,43 +10,7 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/command"
 )
-
-// With --filter, fzf needs no terminal.
-func TestPick(t *testing.T) {
-	t.Parallel()
-
-	var stderr strings.Builder
-	for _, test := range []struct {
-		option, want, problem string
-	}{
-		{"--filter=b", "bar\nbaz\n", ""},
-		{"--filter=x", "", ""},
-		{"--no-such-option", "", "fzf failed: exit status 2"},
-	} {
-		got, err := command.Pick(&stderr, "foo\nbar\nbaz\n", "--no-sort", test.option)
-		if got != test.want || (err == nil) != (test.problem == "") || err != nil && err.Error() != test.problem {
-			t.Errorf("%s: got %q, %v", test.option, got, err)
-		}
-	}
-	if !strings.Contains(stderr.String(), "no-such-option") {
-		t.Errorf("fzf's error is missing in %q", stderr.String())
-	}
-}
-
-// A user who presses Ctrl-C picks nothing.
-func TestPickIsInterrupted(t *testing.T) {
-	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "fzf"), []byte("#!/bin/sh\nexit 130\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-
-	if got, err := command.Pick(t.Output(), "foo\n"); got != "" || err != nil {
-		t.Errorf("got %q, %v", got, err)
-	}
-}
 
 func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 	t.Parallel()
@@ -67,6 +31,11 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 
 	d.picks = []string{"main\n"}
 	d.fail(t, 1, "no terminal\n", "bookmark", "rebase") // It fails for the second pick.
+
+	d.pickError = exec.Command("sh", "-c", "exit 2").Run()
+	for _, args := range [][]string{{"change", "select"}, {"worktree", "select"}} {
+		d.fail(t, 2, "exit status 2\n", args...)
+	}
 }
 
 func (d *desk) checkOffers(t *testing.T, want ...string) {

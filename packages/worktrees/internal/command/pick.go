@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	cli "github.com/jkearse3/dotfiles/packages/go-cli"
+	fzf "github.com/jkearse3/dotfiles/packages/go-fzf"
 	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/listing"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
@@ -40,29 +41,20 @@ func (r *run) pick(worktrees []worktree.Worktree) (w worktree.Worktree, ok bool,
 	}
 
 	command := r.Result.Command
-	fzf := exec.Command("fzf", "--delimiter=\t", "--with-nth=2..", "--header="+header,
+	picked, err := fzf.Pick(r.cmd.ErrOrStderr(), choices.String(), "--delimiter=\t", "--with-nth=2..", "--header="+header,
 		"--prompt="+strings.ToUpper(command[:1])+command[1:]+" worktree> ")
-	fzf.Stdin = strings.NewReader(choices.String())
-	fzf.Stderr = r.cmd.ErrOrStderr()
-
-	output, err := fzf.Output()
-	if exit, isExit := errors.AsType[*exec.ExitError](err); isExit {
-		// Nothing matched, or the user left with Esc or Ctrl-C.
-		if exit.ExitCode() == 1 || exit.ExitCode() == 130 {
-			return w, false, nil
-		}
-		return w, false, fmt.Errorf("fzf: %w", err)
-	}
-	if err != nil {
+	if _, hasRun := errors.AsType[*exec.ExitError](err); err != nil && !hasRun {
 		r.cmd.PrintErrln(r.cmd.UsageString())
-		return w, false, cli.WithStatus(2, fmt.Errorf(
-			"no WORKTREE given, and fzf could not run to pick one: %w; give a WORKTREE instead", err))
+		return w, false, cli.WithStatus(2, fmt.Errorf("no WORKTREE given, and %w; give a WORKTREE instead", err))
+	}
+	if picked == "" || err != nil {
+		return w, false, err
 	}
 
-	label, _, _ := strings.Cut(string(output), "\t")
+	label, _, _ := strings.Cut(picked, "\t")
 	i := slices.IndexFunc(worktrees, func(w worktree.Worktree) bool { return w.Label() == label })
 	if i < 0 {
-		return w, false, fmt.Errorf("fzf returned %q, which is no worktree", output)
+		return w, false, fmt.Errorf("fzf returned %q, which is no worktree", picked)
 	}
 
 	return worktrees[i], true, nil

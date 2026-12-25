@@ -20,7 +20,7 @@ type Env struct {
 	Dir func() (string, error)
 	// WorkspaceRoot is that of the workspace jj util exec runs jjx for, or "".
 	WorkspaceRoot string
-	// Pick has the user pick from input, as the function Pick does.
+	// Pick has the user pick from input, as fzf.Pick does.
 	Pick func(stderr io.Writer, input string, options ...string) (string, error)
 	// Now returns the current time.
 	Now func() time.Time

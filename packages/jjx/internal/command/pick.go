@@ -3,7 +3,7 @@ package command
 import (
 	"errors"
 	"fmt"
-	"io"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,28 +11,20 @@ import (
 
 	"github.com/spf13/cobra"
 
+	cli "github.com/jkearse3/dotfiles/packages/go-cli"
 	git "github.com/jkearse3/dotfiles/packages/go-git"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/terminal"
 )
 
-// Pick runs fzf with the options on input, and returns what it prints. That is "" when
-// the user picks nothing.
-func Pick(stderr io.Writer, input string, options ...string) (string, error) {
-	var output strings.Builder
-	fzf := terminal.Streams{
-		In:  strings.NewReader(input),
-		Out: &output,
-		Err: stderr,
+// pick is Pick, and has jjx exit with the status of an fzf that fails.
+func (e Env) pick(cmd *cobra.Command, input string, options ...string) (string, error) {
+	output, err := e.Pick(cmd.ErrOrStderr(), input, options...)
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		err = cli.WithStatus(max(exit.ExitCode(), 1), err)
 	}
 
-	err := fzf.Run("", append([]string{"fzf"}, options...)...)
-	if exit, ok := errors.AsType[*terminal.ExitError](err); ok && (exit.Status() == 1 || exit.Status() == 130) {
-		return "", nil
-	}
-
-	return output.String(), err
+	return output, err
 }
 
 // pickLines has the user pick from lines, and returns the picked ones.
@@ -41,9 +33,9 @@ func (e Env) pickLines(cmd *cobra.Command, lines []string, options ...string) ([
 		return nil, nil
 	}
 
-	output, err := e.Pick(cmd.ErrOrStderr(), strings.Join(lines, "\n")+"\n", options...)
+	output, err := e.pick(cmd, strings.Join(lines, "\n")+"\n", options...)
 
-	return nonEmptyLines(output), passStatus(err)
+	return nonEmptyLines(output), err
 }
 
 func nonEmptyLines(text string) []string {
@@ -268,10 +260,10 @@ func newSelectWorktree(env Env) *cobra.Command {
 			}
 
 			// A path can have line breaks.
-			picked, err := env.Pick(cmd.ErrOrStderr(), strings.Join(paths, "\x00")+"\x00",
+			picked, err := env.pick(cmd, strings.Join(paths, "\x00")+"\x00",
 				"--read0", "--prompt=Worktree> ", "--select-1", "--exit-0")
 			if picked == "" || err != nil {
-				return passStatus(err)
+				return err
 			}
 
 			return printLines(cmd, strings.TrimSuffix(picked, "\n"))

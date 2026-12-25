@@ -125,5 +125,5 @@ $ go test ./packages/jjx/...
 $ nix build .#jjx
 ```
 
-`go test` needs `jj`, `git`, `fzf`, and the programs that prepare a workspace or
-format a description on `PATH`, such as those that Home Manager installs.
+`go test` needs `jj`, `git`, and the programs that prepare a workspace or format
+a description on `PATH`, such as those that Home Manager installs.

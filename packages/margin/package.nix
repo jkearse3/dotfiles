@@ -1,7 +1,7 @@
 {
   agent-store,
   curl,
-  fzf,
+  go-fzf,
   go-git,
   go-realpath,
   mermaid-cli,
@@ -19,11 +19,11 @@ in
 mkGoCli {
   name = "margin";
   description = "Open a local Markdown file as a rendered page, with its diagrams and attachments, and comment on it";
-  goLibraries = [ go-realpath ];
-  runtimeInputs = [
-    agent-store
-    fzf
+  goLibraries = [
+    go-fzf
+    go-realpath
   ];
+  runtimeInputs = [ agent-store ];
   checkLibraries = [ go-git ];
   # Node runs the page's anchor.js.
   checkInputs = [
