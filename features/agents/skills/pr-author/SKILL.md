@@ -31,8 +31,9 @@ Interpret authority as follows:
 
 - “Draft,” “prepare,” or “write” a PR title or description authorizes preview
   only.
-- “Open” or “create” a PR authorizes the necessary non-force push of the
-  finalized task head and creation of a draft PR.
+- “Open” or “create” a PR authorizes pushing the finalized task head, by force
+  when its remote branch holds revisions since rewritten, and creation of a
+  draft PR.
 - “Open” or “create” a ready PR additionally authorizes ready-for-review state.
 - “Update,” “revise,” or “refresh” an existing PR authorizes changing only the
   requested presentation fields. It does not authorize pushing commits or
@@ -224,8 +225,9 @@ rather than blindly regenerating it:
     held before the rewrite according to Git's reflog or jj's operation log.
     When a remote commit is neither in the local head nor rewritten by it, stop
     and report those commits.
-  - Without approval to force-push that branch, stop and report that the branch
-    was rewritten.
+  - Authority to push the branch covers forcing it, except over a commit by
+    someone other than the configured user: without approval to overwrite that
+    commit, stop and report it.
   - Push through `jj git push`, which refuses when the remote bookmark moved
     from its last fetched position or the local bookmark is conflicted, or Git's
     `--force-with-lease=<branch>:<remote-head-oid>` with that inspected remote

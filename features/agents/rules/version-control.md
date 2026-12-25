@@ -13,6 +13,7 @@
 - Undo your jj operations with `jj op revert <id>`, never `jj op restore`.
 - To continue a remote branch, run `jj bookmark track <name> --remote <remote>`,
   then check it with `jj bookmark list --all <name>`.
-- Force pushes, including pushes of rewritten revisions, need their own
-  approval.
+- A request to push the task's bookmark covers force-pushing it.
+- Rewriting trunk on a remote, or overwriting commits someone else pushed, needs
+  its own approval.
 - Never credit an agent in commits or PRs.
