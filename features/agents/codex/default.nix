@@ -38,18 +38,20 @@ in
       approval_policy = "on-request";
       approvals_reviewer = "auto_review";
       sandbox_mode = "workspace-write";
-      tui.theme = "tokyonight";
-      tui.status_line = [
-        "current-dir"
-        "thread-name"
-        "weekly-limit"
-        "model-with-reasoning"
-        "context-used"
-        "used-tokens"
-        "total-input-tokens"
-        "total-output-tokens"
-      ];
-      tui.status_line_use_colors = true;
+      tui = {
+        theme = "tokyonight";
+        status_line = [
+          "current-dir"
+          "thread-name"
+          "weekly-limit"
+          "model-with-reasoning"
+          "context-used"
+          "used-tokens"
+          "total-input-tokens"
+          "total-output-tokens"
+        ];
+        status_line_use_colors = true;
+      };
     };
 
     # Codex discovers the shared ~/.agents/skills tree directly.
