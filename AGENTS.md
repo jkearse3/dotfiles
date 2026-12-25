@@ -91,18 +91,24 @@ The repository is one Go module. A Go CLI is a main package in
    a package of its own, `packages/go-<name>/`, whose `package.nix` calls
    `mkGoLibrary`, and name it in the `goLibraries` of each CLI that imports it,
    or in the `checkLibraries` of one that only imports it in tests.
-3. Run the Cobra command with `cli.Main` of `packages/go-cli`, which `mkGoCli`
+3. Keep a CLI flat, in package `main`, while it is about one thing. Once its
+   code covers several topics that would each make sense alone, give each a
+   package `internal/<topic>/` that exports only what the others use, with the
+   commands in `internal/command/` and a `main.go` that only starts them, with
+   what tests replace, such as `os.Getwd`. `packages/margin` is the example to
+   follow.
+4. Run the Cobra command with `cli.Main` of `packages/go-cli`, which `mkGoCli`
    gives every CLI. It exits 2 for a command line the program does not accept
    and 1 for any other failure, unless the command returns its error with
    `cli.WithStatus`, and prints the completion scripts `mkGoCli` installs. Give
    an argument or option value its candidates in a completion function; without
    one it completes to nothing.
-4. Read arguments and the current directory, and print, only in the command. The
+5. Read arguments and the current directory, and print, only in the command. The
    functions it calls take what they need as parameters and return results.
-5. Run Git with `packages/go-git`, which puts a pinned Git on PATH and ignores
+6. Run Git with `packages/go-git`, which puts a pinned Git on PATH and ignores
    the repository a calling Git hook exports, and jj with `packages/go-jj`. Pass
    `pinRuntimeInputs = false` to `mkGoCli` for a CLI that must run the user's.
-6. Write every test in Go, beside the code it tests, as the first of these that
+7. Write every test in Go, beside the code it tests, as the first of these that
    can show the behavior:
    - call the function, in a table when many inputs take the same steps;
    - call the function against the real Git, jj, or direnv in a temporary
