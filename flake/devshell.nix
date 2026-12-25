@@ -9,9 +9,8 @@
     {
       devShells.default = pkgs.mkShell {
         packages = [
-          # First, so its python3 comes before the plain one jjx brings onto
-          # PATH: editors' Pyrefly then resolves the third-party imports the lint
-          # check does.
+          # Editors' Pyrefly resolves the same third-party imports with it as the
+          # lint check.
           typeCheckingPython
 
           config.treefmt.build.wrapper
@@ -45,15 +44,7 @@
         # `node_modules`; this separate link cannot be confused with packages npm
         # owns. The link is replaced whenever the shell starts so a Pi version
         # bump cannot leave editors pinned to stale declarations.
-        #
-        # Python's setup hook exports PYTHONPATH with the site-packages of every
-        # Python package above. Nothing here needs it: typeCheckingPython finds
-        # its own modules, and jjx is a wrapped program. Left set, it adds the
-        # installed jjx to the import path editors' Pyrefly resolves, which the
-        # lint check does not see.
         shellHook = ''
-          unset PYTHONPATH
-
           piRepoRoot="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
           if [ -z "$piRepoRoot" ]; then
             echo "devshell: pi extension types not linked; not inside a git worktree" >&2

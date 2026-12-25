@@ -63,7 +63,7 @@ $ jjx ensure /path/to/checkout
 ```
 
 The path defaults to the current directory. See [ensure.md](ensure.md) for
-checkout setup, linked-worktree safety, and development instructions.
+checkout setup and linked-worktree safety.
 
 ## Workspaces
 
@@ -112,3 +112,18 @@ deletes its Git worktree and directory, including ignored files. It refuses
 anything `jjx ensure` does not recognize as a workspace created by
 `jj workspace add`, such as the primary checkout or a Git worktree with
 independent jj state. `--dry-run` reports what would be removed.
+
+## Development
+
+`jjx` is a Go CLI; see "Go CLIs" in the repository's `AGENTS.md`. `main.go` runs
+the command tree in `internal/command`, which calls one package for each thing
+that jjx works on, such as `internal/bookmark`. Its tests use real repositories,
+and the build runs them too:
+
+```console
+$ go test ./packages/jjx/...
+$ nix build .#jjx
+```
+
+`go test` needs `jj`, `git`, `fzf`, and the programs that prepare a workspace or
+format a description on `PATH`, such as those that Home Manager installs.

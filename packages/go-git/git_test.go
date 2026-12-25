@@ -2,6 +2,7 @@ package git_test
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,10 +22,25 @@ func TestRunReportsHowGitFailed(t *testing.T) {
 
 	dir := t.TempDir()
 
-	_, err := git.Run(dir, "config", "--bogus")
+	for _, args := range [][]string{
+		{"config", "--bogus"},
+		{"--no-pager", "config", "--bogus"},
+	} {
+		_, err := git.Run(dir, args...)
+		exit, ok := errors.AsType[*git.ExitError](err)
+		if !ok || exit.Code != 129 || exit.Stderr == "" || !strings.HasPrefix(err.Error(), "git config failed in "+dir+": ") {
+			t.Errorf("%q: got %#v", args, err)
+		}
+	}
+}
+
+func TestRunReturnsTheOutputOfAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	output, err := git.Run(t.TempDir(), "diff", "--no-index", "--name-only", os.DevNull, os.Args[0])
 	exit, ok := errors.AsType[*git.ExitError](err)
-	if !ok || exit.Code != 129 || exit.Stderr == "" || !strings.HasPrefix(err.Error(), "git config failed in "+dir+": ") {
-		t.Errorf("got %#v", err)
+	if !ok || exit.Code != 1 || string(output) != os.Args[0]+"\n" {
+		t.Errorf("got %q, %v", output, err)
 	}
 }
 

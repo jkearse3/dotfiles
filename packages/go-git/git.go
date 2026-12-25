@@ -14,8 +14,9 @@ import (
 	"strings"
 )
 
-// Run runs git in dir and returns its standard output. When git exits non-zero the
-// error is an *ExitError.
+// Run runs git in dir and returns its standard output. When git exits non-zero, which
+// some commands do to answer, the error is an *ExitError. An option of git itself, before
+// the subcommand, has to be one argument, such as --git-dir=DIR.
 func Run(dir string, args ...string) ([]byte, error) {
 	return RunWithInput(dir, nil, args...)
 }
@@ -32,8 +33,8 @@ func RunWithInput(dir string, input []byte, args ...string) ([]byte, error) {
 
 	err := cmd.Run()
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		return nil, &ExitError{
-			Subcommand: args[0],
+		return stdout.Bytes(), &ExitError{
+			Subcommand: subcommandOf(args),
 			Dir:        dir,
 			Code:       exit.ExitCode(),
 			Stderr:     strings.TrimSpace(stderr.String()),
@@ -48,6 +49,16 @@ func RunWithInput(dir string, input []byte, args ...string) ([]byte, error) {
 func Path(dir string, args ...string) (string, error) {
 	output, err := Run(dir, args...)
 	return strings.TrimSuffix(string(output), "\n"), err
+}
+
+// subcommandOf returns the first of args that is no option of git itself.
+func subcommandOf(args []string) string {
+	i := slices.IndexFunc(args, func(arg string) bool { return !strings.HasPrefix(arg, "-") })
+	if i < 0 {
+		return args[0]
+	}
+
+	return args[i]
 }
 
 // ExitError is a git command that ran and exited non-zero.

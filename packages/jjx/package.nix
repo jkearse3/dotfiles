@@ -1,71 +1,47 @@
 {
-  argparse-completions,
   codex-worktree,
   commit-message,
   direnv-worktree,
-  jujutsu,
-  pkgs,
+  fzf,
+  go-git,
+  go-jj,
+  go-realpath,
+  go-shell,
+  mkGoCli,
   worktree-include,
 }:
-let
-  runtimePath = pkgs.lib.makeBinPath [
-    pkgs.fzf
-    pkgs.git
+mkGoCli {
+  name = "jjx";
+  description = "Additional commands for Jujutsu workflows";
+  goLibraries = [
+    go-git
+    go-jj
+    go-realpath
+    go-shell
+  ];
+  runtimeInputs = [
     codex-worktree
     commit-message
     direnv-worktree
-    jujutsu
+    fzf
     worktree-include
   ];
-in
-pkgs.python3Packages.buildPythonApplication {
-  pname = "jjx";
-  version = "0.0.0";
-  pyproject = true;
 
-  src = ./.;
-  build-system = [ pkgs.python3Packages.setuptools ];
-  nativeBuildInputs = [
-    argparse-completions
-    pkgs.installShellFiles
-    pkgs.makeWrapper
-  ];
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
-    codex-worktree
-    commit-message
-    jujutsu
-    pkgs.fish
-    pkgs.fzf
-    pkgs.git
-    pkgs.zsh
-  ];
-
-  # Static scripts generated from the parsers of jjx's commands.
-  postInstall = ''
-    argparse-completions --out completions
-    installShellCompletion --cmd jjx \
-      --fish completions/jjx.fish --zsh completions/_jjx
-  '';
-
-  postFixup = ''
-    wrapProgram "$out/bin/jjx" --prefix PATH : "${runtimePath}"
-  '';
-
-  doInstallCheck = true;
-  installCheckPhase = ''
-    runHook preInstallCheck
-    export PATH="$out/bin:$PATH"
-
-    # The tests use isolated fixtures, so they can run side by side.
-    PYTHONDONTWRITEBYTECODE=1 python3 -m tests.run_parallel
-    "$out/bin/jjx" --help >/dev/null
-    for group in bookmark change description workspace worktree; do
-      "$out/bin/jjx" "$group" --help >/dev/null
+  # The programs of the caller fail.
+  installCheck = ''
+    export HOME="$PWD/home"
+    mkdir other "$HOME"
+    for program in codex-worktree commit-message direnv-worktree fzf git jj worktree-include; do
+      printf '#!/bin/sh\nexit 1\n' > "other/$program"
+      chmod +x "other/$program"
     done
+    jj git init --colocate repo
+    cd repo
+    jj describe -m $'subject\n\ntwo\nlines'
+    export PATH="$NIX_BUILD_TOP/$sourceRoot/other:$PATH"
 
-    runHook postInstallCheck
+    test "$(jjx worktree select)" = "$PWD"
+    test "$(jjx description format)" = "reformatted description of @"
+    test "$(jjx workspace add ../side)" = "''${PWD%/*}/side"
   '';
 }

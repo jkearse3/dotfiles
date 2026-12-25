@@ -81,6 +81,49 @@ func (c Checkout) Add(t *testing.T, name string) string {
 	return path
 }
 
+// Clone clones the remote of the repository, for someone else who works on it.
+func (c Checkout) Clone(t *testing.T) Checkout {
+	t.Helper()
+
+	clone := Checkout{filepath.Join(t.TempDir(), "clone")}
+	c.Run(t, "git", "clone", filepath.Join(filepath.Dir(c.Path), "remote.git"), clone.Path)
+
+	return clone
+}
+
+// Publish creates a change on parent with the message, and with a file of that name. It
+// pushes the bookmark, which it moves to the change.
+func (c Checkout) Publish(t *testing.T, bookmark, message, parent string) {
+	t.Helper()
+
+	c.Run(t, "new", parent, "-m", message)
+	if err := os.WriteFile(filepath.Join(c.Path, message), []byte(message), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.Run(t, "bookmark", "set", "--allow-backwards", bookmark, "-r", "@")
+	c.Run(t, "git", "push", "--bookmark", bookmark)
+}
+
+// Intercept returns a PATH whose jj runs script first, for what the real one does not do
+// when asked, such as to fail. The script, for sh, has the arguments of jj, and can run the
+// real one as "$jj".
+func Intercept(t *testing.T, script string) string {
+	t.Helper()
+
+	jj, err := exec.LookPath("jj")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bin := t.TempDir()
+	content := "#!/bin/sh\njj='" + jj + "'\n" + script + "\nexec \"$jj\" \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "jj"), []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	return bin + ":" + os.Getenv("PATH")
+}
+
 // CommitID returns the ID of the commit that revision names in the checkout.
 func (c Checkout) CommitID(t *testing.T, revision string) string {
 	t.Helper()

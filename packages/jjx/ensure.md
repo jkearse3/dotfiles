@@ -14,9 +14,9 @@ $ jjx ensure [PATH] [--dry-run]
 
 `PATH` defaults to the current directory and may be anywhere inside the
 checkout. On success the command prints the canonical Git worktree root; on
-failure it prints one concise `error:` line to stderr and exits nonzero.
-`--dry-run` runs all discovery and pre-mutation safety checks, then describes
-the single action execution would take without modifying anything.
+failure it prints why to stderr and exits nonzero. `--dry-run` runs all
+discovery and pre-mutation safety checks, then describes the single action
+execution would take without modifying anything.
 
 ## What it does
 
@@ -67,11 +67,10 @@ Retest `jjx ensure` after jj upgrades.
 When a linked workspace is initialized (or a compatible legacy one is enrolled),
 `jjx ensure` writes a marker file, `jj-ensure-target`, into the worktree's
 private Git directory. It records the authenticated attachment target — the
-private Git directory itself, as raw filesystem bytes. The marker is created
-exclusively (an existing marker is never overwritten) and advances only after a
-successful relocation repair. Its purpose is to let a later run prove that a
-stale jj target belongs to this workspace rather than to some unrelated
-repository.
+private Git directory itself, as raw filesystem bytes. A marker for another path
+is never overwritten, and advances only after a successful relocation repair.
+Its purpose is to let a later run prove that a stale jj target belongs to this
+workspace rather than to some unrelated repository.
 
 ## Shared workspaces
 
@@ -121,7 +120,7 @@ sits under Git's currently discovered common directory. A target that still
 exists points somewhere real but incompatible — that is not evidence of
 relocation and is never rewritten.
 
-The write is atomic (staged in the same directory, then `os.replace`d). After
+The write is atomic (staged in the same directory, then renamed). After
 rewriting, the repaired repository is re-validated against both jj and a fresh
 Git discovery; only then does the identity marker advance. If validation fails,
 the stale target is restored, and a rollback failure is reported alongside the
@@ -169,8 +168,8 @@ without an `origin` — tracks nothing rather than guessing.
 Tracking is a convenience, never a gate. It runs only on fresh initialization,
 so a bookmark you later `jj bookmark untrack` is not re-tracked on the next run.
 A missing or ambiguous default is a silent no-op, and a detection or
-`jj bookmark track` failure is reported as a `warning:` on stderr while the
-ensure still succeeds — the validated workspace stays usable and you can track
+`jj bookmark track` failure is reported as a warning on stderr while the ensure
+still succeeds — the validated workspace stays usable and you can track
 manually.
 
 ## Safety properties
@@ -191,42 +190,6 @@ manually.
   root or Git backend does not match the checkout, fails validation instead of
   being replaced.
 - A failed initialization removes only the `.jj` state that invocation created;
-  a failed marker write removes only the marker so a later run can retry.
+  a failed marker write leaves no marker, so a later run can retry.
 - Read-only jj queries run with `--ignore-working-copy`, so inspection never
   snapshots the working copy or creates jj operations.
-
-## Package layout
-
-- `src/jjx/commands/ensure.py` — the implementation; its module docstring is the
-  authoritative behavioral summary.
-- `tests/jj_ensure/test_jj_ensure.py` — behavior and safety tests against real
-  `git` and `jj` binaries in temporary repositories.
-- `src/jjx/cli.py` `completion_parser()` — the command tree the build turns into
-  fish and zsh completions with `argparse-completions`; the scripts are
-  generated, not checked in.
-- `package.nix` — Nix build (`buildPythonApplication`); generates and installs
-  the completions, wraps the binary so the tools it runs (`git`, `jj`, `fzf`,
-  `codex-worktree`, `commit-message`, `direnv-worktree`, and `worktree-include`)
-  are on `PATH`, and runs the test suites plus a `--help` smoke test as install
-  checks.
-
-## Development
-
-Run the tests directly (`git`, `jj`, `fzf`, `fish`, `zsh`, `commit-message`, and
-a `jjx` with its completion scripts must be on `PATH`; `PYTHONPATH` imports the
-working tree and the `argparse_completions.testing` module the completion tests
-drive the shells with):
-
-```console
-$ PYTHONPATH=src:../argparse-completions/src \
-    python3 -B -m unittest discover -s tests -t . -p 'test_*.py'
-```
-
-The completion tests, `tests/jjx/test_completion.py`, complete with the scripts
-installed beside the `jjx` on `PATH`, so they check the working tree only in the
-build, where that `jjx` is the one just built. Build the package, which runs
-every test as an install check:
-
-```console
-$ nix build .#jjx
-```
