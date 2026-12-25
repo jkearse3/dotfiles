@@ -2,17 +2,12 @@
   perSystem =
     {
       config,
-      typeCheckingPython,
       pkgs,
       ...
     }:
     {
       devShells.default = pkgs.mkShell {
         packages = [
-          # Editors' Pyrefly resolves the same third-party imports with it as the
-          # lint check.
-          typeCheckingPython
-
           config.treefmt.build.wrapper
           config.packages.commit-message
           config.packages.jjx
@@ -31,6 +26,7 @@
           pkgs.nodejs
           pkgs.nvd
           pkgs.perl
+          pkgs.python3 # Editors' Pyrefly reads its version, as the lint check does.
           pkgs.secretspec
           pkgs.shellcheck
           pkgs.statix

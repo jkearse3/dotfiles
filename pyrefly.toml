@@ -1,6 +1,2 @@
 preset = "all"
-project-includes = [
-  "bootstrap",
-  "features/agents/skills/**/scripts",
-  "features/hunk",
-]
+project-includes = ["bootstrap", "features/agents/skills/**/scripts"]

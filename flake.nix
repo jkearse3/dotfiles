@@ -71,7 +71,6 @@
           ./flake/features.nix
           ./flake/nixpkgs.nix
           ./flake/packages.nix
-          ./flake/python.nix
           ./flake/repo-files.nix
           ./flake/treefmt.nix
         ];
