@@ -125,6 +125,9 @@ in
     mutableSettings = true;
     settings = {
       agentPushNotifEnabled = true;
+      # An unanswered question closes after this long and Claude goes on without
+      # an answer, so an unattended session does not wait on one.
+      askUserQuestionTimeout = "5m";
       autoCompactWindow = 400000;
       autoMemoryEnabled = false;
       disableAgentView = true;

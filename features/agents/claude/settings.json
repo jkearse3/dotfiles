@@ -6,7 +6,7 @@
     "sessionUrl": false
   },
   "permissions": {
-    "deny": ["AskUserQuestion", "EnterPlanMode", "Agent(Plan)"],
+    "deny": ["EnterPlanMode", "Agent(Plan)"],
     "defaultMode": "auto"
   }
 }
