@@ -25,10 +25,8 @@ Run every command from the repository root.
 - Check (standalone tests, formatting, and lint): `nix flake check`
 - Lint: `nix build --no-link .#lint` (builds only the lint flake checks and pi
   extension checks: Nix via statix/deadnix, tracked `.sh` and `.bash` files via
-  shellcheck, tracked Go files via golangci-lint, and tracked Python files via
-  Pyrefly (`all` preset) and Ruff's default rules plus a limit of 88 columns on
-  docstring and standalone comment lines, and files under `features/` via the
-  ast-grep rules in `flake/lint/features`)
+  shellcheck, tracked Go files via golangci-lint, and files under `features/`
+  via the ast-grep rules in `flake/lint/features`)
 
 Routine commands select the blueprint from
 `$XDG_CONFIG_HOME/dotfiles/blueprint-id`, defaulting the config root to
@@ -82,6 +80,11 @@ To build against a local checkout of the `dotfiles-private` input, set
 The repository is one Go module. A Go CLI is a main package in
 `packages/<name>/`, beside a `package.nix` that calls `mkGoCli` with that name.
 `packages/worktree-include` is the example to follow.
+
+`bootstrap/secure-enclave-keys/` is the exception. It has to run on a Mac with
+only Nix, before the flake's private input can be fetched, so it imports only
+the standard library, uses neither `mkGoCli` nor `go-cli`, and is tested by
+`bootstrap/check.nix`.
 
 1. After changing what Go code imports, run `packages/go-modules/update.sh`,
    which tidies the root `go.mod` and `go.sum` and pins their Nix hash;

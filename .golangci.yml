@@ -32,6 +32,10 @@ linters:
       # go-cli gives the command the program's real output and directory.
       - path: ^packages/go-cli/cli(_test)?\.go$
         linters: [forbidigo]
+      # The bootstrap program does without go-cli, and the stand-ins its tests run
+      # are programs of their own.
+      - path: ^bootstrap/secure-enclave-keys/(main|standin_test|wrapper_test)\.go$
+        linters: [forbidigo]
       # The command is in main.go, and go-realpath finds the directory for it.
       - path: /main\.go$|^packages/go-realpath/
         linters: [forbidigo]

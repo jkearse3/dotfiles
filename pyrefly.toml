@@ -1,2 +1,0 @@
-preset = "all"
-project-includes = ["bootstrap", "features/agents/skills/**/scripts"]

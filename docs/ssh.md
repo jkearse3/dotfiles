@@ -81,10 +81,11 @@ those releases expose could then be `hosts` rather than `git`. Until the Mac
 runs macOS 27, SSH to hosts other than GitHub has no key and fails.
 
 `bootstrap/secure-enclave-keys.sh` gives a Mac its keys; it takes no arguments.
-It needs only Nix: it runs `bootstrap/secure_enclave_keys.py` with the Python
-that `flake.lock` pins, through `nix run --inputs-from`, which fetches nixpkgs
-without evaluating the flake or fetching `dotfiles-private`, and the script runs
-macOS's own `sc_auth` and `ssh-keygen`:
+It needs only Nix: it builds the program in `bootstrap/secure-enclave-keys/`
+with the Go that `flake.lock` pins, through `nix run --inputs-from`, which
+fetches nixpkgs without evaluating the flake or fetching `dotfiles-private`. The
+program imports only Go's standard library, so the build downloads nothing else,
+and it runs macOS's own `sc_auth` and `ssh-keygen`:
 
 1. It creates whichever of the Secure Enclave identities labeled `git` and
    `hosts` the Mac lacks, only `git` before macOS 27, and reuses the ones it

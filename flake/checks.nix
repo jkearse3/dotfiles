@@ -159,34 +159,6 @@ in
             golangci-lint run ./...
           '';
         };
-
-        # `pyrefly.toml` selects the checked directories and import roots, so
-        # the fileset carries every Python source rather than repeating those lists;
-        # Ruff lints every Python file in it.
-        lint-python = mkLintCheck {
-          name = "lint-python";
-          fileset = lib.fileset.unions [
-            ../pyrefly.toml
-            ../ruff.toml
-            (lib.fileset.fileFilter (file: file.hasExt "py" || file.hasExt "pyi") ../.)
-          ];
-          # Pyrefly queries the interpreter for the Python version and
-          # platform; without one it falls back to defaults that report
-          # different diagnostics than an editor or shell with Python does. The
-          # development shell puts the same interpreter on PATH for editors.
-          tools = [
-            pkgs.pyrefly
-            pkgs.ruff
-            pkgs.python3
-          ];
-          # The source copy is read-only, so Ruff keeps no cache.
-          command = ''
-            echo "Checking Python types..."
-            pyrefly check --min-severity warn
-            echo "Linting Python..."
-            ruff check --no-cache
-          '';
-        };
       };
     in
     {
@@ -205,11 +177,12 @@ in
         config.packages
         // lintChecks
         // {
-          # Runs `bootstrap/secure_enclave_keys.py` against stand-ins for macOS's
-          # `sc_auth` and `ssh-keygen`.
+          # Runs the tests of `bootstrap/secure-enclave-keys/` against stand-ins
+          # for macOS's `sc_auth` and `ssh-keygen`.
           secure-enclave-keys-bootstrap = pkgs.callPackage ../bootstrap/check.nix {
-            handleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.ssh.keyHandles.git;
-            hostsHandleRelative = lib.removePrefix "${gitKeyHomeConfig.home.homeDirectory}/" gitKeyHomeConfig.ssh.keyHandles.hosts;
+            home = gitKeyHomeConfig.home.homeDirectory;
+            gitHandle = gitKeyHomeConfig.ssh.keyHandles.git;
+            hostsHandle = gitKeyHomeConfig.ssh.keyHandles.hosts;
           };
 
           # Runs the `nix` wrapper that snapshots jj against stub jj and Nix,

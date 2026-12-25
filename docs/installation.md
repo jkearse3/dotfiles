@@ -56,9 +56,9 @@ to other hosts:
 bootstrap/secure-enclave-keys.sh
 ```
 
-The script needs only Nix, installed above: it runs with the Python that this
-repository's `flake.lock` pins and does not fetch `dotfiles-private`. It prints
-the `git` public key and two entries to add at
+The script needs only Nix, installed above: it builds a small program with the
+Go that this repository's `flake.lock` pins and does not fetch
+`dotfiles-private`. It prints the `git` public key and two entries to add at
 <https://github.com/settings/ssh/new>, signed in to the GitHub account: the same
 key once as an `Authentication Key` and once as a `Signing Key`, each with a
 title you choose for this Mac. It also prints the `hosts` key, which goes into

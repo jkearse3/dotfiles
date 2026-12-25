@@ -126,11 +126,11 @@ checks that span features or need a blueprint's configuration, such as
 `secret-wrappers` and `neovim-startup`.
 
 Lint runs as flake checks too, so `nix flake check` gates it. `lint-nix`,
-`lint-shell`, `lint-go`, and `lint-python` run statix and deadnix, shellcheck,
-golangci-lint, and Pyrefly plus Ruff in the sandbox over the files in the flake
-source; untracked files are not linted. The `lint` package depends on those
-checks and `pi-extensions-checked`, so `nix build --no-link .#lint` is the fast
-subset that builds only lint.
+`lint-shell`, and `lint-go` run statix and deadnix, shellcheck, and
+golangci-lint in the sandbox over the files in the flake source; untracked files
+are not linted. The `lint` package depends on those checks and
+`pi-extensions-checked`, so `nix build --no-link .#lint` is the fast subset that
+builds only lint.
 
 ## Commands
 
