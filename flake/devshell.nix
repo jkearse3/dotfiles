@@ -13,7 +13,6 @@
           config.packages.jjx
 
           pkgs.bash
-          pkgs.pyrefly
           pkgs.coreutils
           pkgs.deadnix
           pkgs.git
@@ -26,7 +25,6 @@
           pkgs.nodejs
           pkgs.nvd
           pkgs.perl
-          pkgs.python3 # Editors' Pyrefly reads its version, as the lint check does.
           pkgs.secretspec
           pkgs.shellcheck
           pkgs.statix

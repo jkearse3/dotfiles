@@ -12,7 +12,6 @@
         };
         taplo.enable = true;
         prettier.enable = true;
-        ruff-format.enable = true;
       };
     };
   };
