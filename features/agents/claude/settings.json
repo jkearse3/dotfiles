@@ -15,17 +15,7 @@
       "Bash(jj git push --remote * --bookmark *)"
     ],
     "deny": ["AskUserQuestion", "EnterPlanMode", "Agent(Plan)"],
-    "ask": [
-      "Bash(git commit:*)",
-      "Bash(git push:*)",
-      "Bash(git reset:*)",
-      "Bash(git rebase:*)",
-      "Bash(git merge:*)",
-      "Bash(git revert:*)",
-      "Bash(git cherry-pick:*)",
-      "Bash(git rm:*)",
-      "Bash(jj git push *--config*)"
-    ],
+    "ask": ["Bash(jj git push *--config*)"],
     "defaultMode": "auto"
   }
 }
