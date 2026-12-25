@@ -1,92 +1,48 @@
 {
-  argparse-completions,
   fzf,
+  go-git,
+  go-lsof,
+  go-realpath,
   jjx,
   jujutsu,
-  lsof,
-  pkgs,
+  mkGoCli,
 }:
-let
-  inherit (pkgs) lib;
-  # The name, version, and description are pyproject.toml's, so they are
-  # stated once.
-  inherit (lib.importTOML ./pyproject.toml) project;
-in
-pkgs.python3Packages.buildPythonApplication {
-  pname = project.name;
-  inherit (project) version;
-  pyproject = true;
-
-  src = lib.fileset.toSource {
-    root = ./.;
-    fileset = lib.fileset.unions [
-      ./pyproject.toml
-      ./src
-      ./tests
-    ];
-  };
-
-  build-system = [ pkgs.python3Packages.setuptools ];
-  nativeBuildInputs = [
-    argparse-completions
-    pkgs.installShellFiles
-    pkgs.makeWrapper
+(mkGoCli {
+  name = "worktrees";
+  description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions";
+  goLibraries = [
+    go-lsof
+    go-realpath
   ];
-
-  # Static scripts generated from worktrees' own parser: Tab runs worktrees
-  # only to list worktree and repository names.
-  postInstall = ''
-    argparse-completions --out completions
-    installShellCompletion --cmd worktrees \
-      --fish completions/worktrees.fish --zsh completions/_worktrees
-    install -Dm444 ${./skills/worktrees/SKILL.md} "$out/share/skills/worktrees/SKILL.md"
-  '';
-
-  # Rex installs itself outside Nix, so `rex` comes from the caller's PATH.
-  # Tests replace fzf and lsof through $WORKTREES_FZF_PATH and
-  # $WORKTREES_LSOF_PATH, and rex with a fake on PATH.
-  postFixup = ''
-    wrapProgram "$out/bin/worktrees" \
-      --set-default WORKTREES_FZF_PATH "${lib.getExe fzf}" \
-      --set-default WORKTREES_LSOF_PATH "${lib.getExe lsof}" \
-      --prefix PATH : "${
-        lib.makeBinPath [
-          jjx
-          jujutsu
-        ]
-      }"
-  '';
-
-  # Python packages run their checks after fixup, so the tests drive the
-  # installed, wrapped worktrees: $WORKTREES_CLI names it, and the completion
-  # tests call it by name from PATH, as an interactive shell would.
-  nativeCheckInputs = [
-    # argparse_completions.testing, which the completion tests drive the
-    # shells with.
-    argparse-completions
+  # Rex installs itself outside of Nix, so `rex` is the one of the caller.
+  runtimeInputs = [
+    fzf
     jjx
     jujutsu
-    pkgs.fish
-    pkgs.git
-    pkgs.zsh
   ];
-  preCheck = ''
-    export WORKTREES_CLI="$out/bin/worktrees"
-    export PATH="$out/bin:$PATH"
-  '';
-  # Each test builds its own temporary home and repositories, so the runner
-  # of jjx runs them side by side across $NIX_BUILD_CORES processes; one at a time
-  # they take minutes. It runs from the package root, so the tests import as
-  # the `tests` package and share its `support` module.
-  checkPhase = ''
-    runHook preCheck
-    ${pkgs.python3Packages.python.interpreter} ${../jjx/tests/run_parallel.py}
-    runHook postCheck
-  '';
-  pythonImportsCheck = [ "worktrees" ];
+  checkLibraries = [ go-git ];
 
-  meta = {
-    inherit (project) description;
-    mainProgram = "worktrees";
-  };
-}
+  # The other programs fail, for which `reset` would print nothing: from fzf, their
+  # status means that the user picked nothing. The real one picks the only worktree.
+  installCheck = ''
+    export HOME="$PWD/home"
+    mkdir other "$HOME"
+    for program in fzf jj jjx lsof; do
+      printf '#!/bin/sh\nexit 1\n' > "other/$program"
+      chmod +x "other/$program"
+    done
+    jj git init repo
+    cd repo
+    export PATH="$NIX_BUILD_TOP/$sourceRoot/other:$PATH"
+
+    worktrees new a1
+    worktrees list --json | tee list.json
+    grep '"process_error": null' list.json
+    FZF_DEFAULT_OPTS=--select-1 worktrees reset --dry-run | grep 'Reset repo/a1: '
+  '';
+}).overrideAttrs
+  (old: {
+    postInstall = old.postInstall + ''
+      install -Dm444 packages/worktrees/skills/worktrees/SKILL.md "$out/share/skills/worktrees/SKILL.md"
+    '';
+  })

@@ -100,7 +100,7 @@ reads:
 4. Test the completions in real fish and zsh with
    `argparse_completions.testing`, in a `test_completion.py` under `tests/`.
 
-`packages/worktrees` does all four.
+`packages/jjx` does all four.
 
 ## Go CLIs
 

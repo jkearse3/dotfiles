@@ -96,8 +96,11 @@ let
       };
       worktrees = final.callPackage ../packages/worktrees/package.nix {
         inherit
-          argparse-completions
+          go-git
+          go-lsof
+          go-realpath
           jjx
+          mkGoCli
           ;
       };
     };

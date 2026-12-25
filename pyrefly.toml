@@ -5,13 +5,8 @@ project-includes = [
   "features/hunk",
   "packages/argparse-completions",
   "packages/jjx",
-  "packages/worktrees",
 ]
-search-path = [
-  "packages/argparse-completions/src",
-  "packages/jjx/src",
-  "packages/worktrees/src",
-]
+search-path = ["packages/argparse-completions/src", "packages/jjx/src"]
 
 # A unittest fixture declares its attributes on the class and assigns them in
 # `setUp`, which runs before every test; this rule does not count assignments
