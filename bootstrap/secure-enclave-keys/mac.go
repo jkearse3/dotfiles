@@ -18,6 +18,7 @@ type mac struct {
 	tempRoot string // The directory for temporary files.
 
 	scAuth, sshKeygen, swVers string   // The tools' paths.
+	provider                  string   // The library ssh-keygen reaches the Secure Enclave through.
 	environ                   []string // The environment the tools run in.
 
 	exportLimit time.Duration // How long an export of the handles may take.
@@ -32,6 +33,7 @@ func thisMac() mac {
 		scAuth:      "/usr/sbin/sc_auth",
 		sshKeygen:   "/usr/bin/ssh-keygen",
 		swVers:      "/usr/bin/sw_vers",
+		provider:    provider,
 		environ:     append(os.Environ(), "PATH=/usr/bin:/bin:/usr/sbin:/sbin"),
 		exportLimit: 30 * time.Second,
 	}

@@ -89,7 +89,10 @@ and it runs macOS's own `sc_auth` and `ssh-keygen`:
 
 1. It creates whichever of the Secure Enclave identities labeled `git` and
    `hosts` the Mac lacks, only `git` before macOS 27, and reuses the ones it
-   has.
+   has. Before it creates one, it checks that `ssh-keygen` and, on macOS 27 or
+   later, the library it needs are there, that it can read the fingerprints of
+   the identities the Mac has, and that it can write its temporary files and to
+   `~/.ssh`. When a check fails, it creates nothing.
 2. With the screen unlocked, it exports the handle of each key whose handle is
    missing or stale, with the public key beside it.
 3. It prints each public key with where it goes, and an

@@ -69,7 +69,7 @@ func giveKeys(ctx context.Context, m mac) (string, error) {
 		return "", err
 	}
 
-	identities, err = m.createMissing(ctx, labels, identities)
+	identities, err = m.createMissing(ctx, labels, identities, version)
 	if err != nil {
 		return "", err
 	}
@@ -131,19 +131,22 @@ func labelsToGive(identities []identity, version macosVersion) ([]string, error)
 	return []string{gitLabel}, nil
 }
 
-// createMissing creates an identity for each of labels that identities lacks, and
-// returns the identities the Mac then has.
-func (m mac) createMissing(ctx context.Context, labels []string, identities []identity) ([]identity, error) {
+// createMissing creates an identity for each of labels that identities lacks, once
+// preflight passes, and returns the identities the Mac then has.
+func (m mac) createMissing(
+	ctx context.Context, labels []string, identities []identity, version macosVersion,
+) ([]identity, error) {
 	found := identityLabels(identities)
-	if len(found) == len(labels) {
+	missing := slices.DeleteFunc(slices.Clone(labels), func(label string) bool { return slices.Contains(found, label) })
+	if len(missing) == 0 {
 		return identities, nil
 	}
 
-	for _, label := range labels {
-		if slices.Contains(found, label) {
-			continue
-		}
+	if err := m.preflight(ctx, missing, identities, version); err != nil {
+		return nil, err
+	}
 
+	for _, label := range missing {
 		if err := m.createIdentity(ctx, label); err != nil {
 			return nil, err
 		}

@@ -72,6 +72,7 @@ type fakeMac struct {
 	ListFails, CreateFails bool
 	CreateIsLost           bool // Creating an identity succeeds without one.
 	HasNoFingerprints      bool // sc_auth lists other hashes with -t ssh.
+	HasNoFingerprintsYet   bool // sc_auth fails with -t ssh when there is no identity.
 
 	ExportIsLocked  bool // Exporting fails, as with a locked screen.
 	ExportHangs     bool // Exporting takes a minute more once it saved the files.
@@ -179,6 +180,8 @@ func standInSCAuth(args []string) error {
 
 	switch command := strings.Join(args, " "); {
 	case strings.HasPrefix(command, "list-ctk-identities") && fake.ListFails:
+		return errTool
+	case command == "list-ctk-identities -t ssh" && fake.HasNoFingerprintsYet && len(fake.Identities) == 0:
 		return errTool
 	case command == "list-ctk-identities":
 		return printOut(fake.table(func(id fakeIdentity) string { return id.Hash }))
@@ -296,7 +299,8 @@ func handleOf(k fakeKey) string {
 // asks for a PIN, and for a passphrase unless -N gives one. It also refuses one that
 // would reach an SSH agent.
 func requireUnattended(args []string) error {
-	if !slices.Equal(args, []string{"-w", "/usr/lib/ssh-keychain.dylib", "-K", "-N", ""}) {
+	// The log shows the tests which provider follows -w.
+	if len(args) != 5 || args[0] != "-w" || !slices.Equal(args[2:], []string{"-K", "-N", ""}) {
 		return errors.New("unsupported arguments")
 	}
 

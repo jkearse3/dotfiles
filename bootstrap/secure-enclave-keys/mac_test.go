@@ -25,6 +25,9 @@ func TestThisMacRunsMacOSTools(t *testing.T) {
 		t.Errorf("the tools' PATH is %q, %v", path, err)
 	}
 
+	if m.provider != "/usr/lib/ssh-keychain.dylib" {
+		t.Errorf("the provider is %s", m.provider)
+	}
 	for _, tool := range []string{m.scAuth, m.sshKeygen, m.swVers} {
 		if info, err := os.Stat(tool); err != nil || info.Mode()&0o111 == 0 {
 			t.Errorf("%s is not a program of this Mac: %v", tool, err)

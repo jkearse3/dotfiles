@@ -11,6 +11,10 @@
 // identities and, when the handles already match them, only prints. It never
 // contacts GitHub or any host.
 //
+// Creating an identity is its first change, so it first checks what it can of the
+// steps that follow. An export can still fail then, such as with the screen locked, and
+// a rerun continues from there.
+//
 // The hosts key needs macOS 27 or later, whose `ssh-keygen -K` saves each key to
 // id_ecdsa_sk_rk_<label>. Earlier releases expose only one Secure Enclave key to
 // OpenSSH, saved unnamed as id_ecdsa_sk_rk, so there the program gives the Mac only

@@ -92,7 +92,7 @@ func (m mac) exportHandles(ctx context.Context, dir, askpass string) error {
 	ctx, cancel := context.WithTimeout(ctx, m.exportLimit)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, m.sshKeygen, "-w", provider, "-K", "-N", "")
+	cmd := exec.CommandContext(ctx, m.sshKeygen, "-w", m.provider, "-K", "-N", "")
 	cmd.Dir = dir
 	cmd.Env = slices.DeleteFunc(slices.Clone(m.environ), func(variable string) bool {
 		return strings.HasPrefix(variable, "SSH_AUTH_SOCK=")
@@ -109,11 +109,8 @@ func (m mac) exportHandles(ctx context.Context, dir, askpass string) error {
 // half written. The public key comes last: a run takes a handle for current by the
 // public key beside it, so one that stopped in between is repaired by the next.
 func install(exported, handle string) error {
-	dir := filepath.Dir(handle)
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		if err := os.Mkdir(dir, 0o700); err != nil {
-			return fmt.Errorf("cannot create %s (%w); make %s a directory you can write to, then rerun", dir, err, dir)
-		}
+	if _, err := createDir(filepath.Dir(handle)); err != nil {
+		return err
 	}
 
 	err := stage(publicKeyFile(exported), publicKeyFile(handle), 0o644)
@@ -127,15 +124,38 @@ func install(exported, handle string) error {
 		err = os.Rename(staged(publicKeyFile(handle)), publicKeyFile(handle))
 	}
 	if err != nil {
-		return fmt.Errorf("cannot install the handle at %s (%w); make %s writable, then rerun", handle, err, dir)
+		return installError(handle, err)
 	}
 
 	return nil
 }
 
+func installError(handle string, err error) error {
+	return fmt.Errorf("cannot install the handle at %s (%w); make %s writable, then rerun", handle, err, filepath.Dir(handle))
+}
+
+// createDir creates dir, the user's ~/.ssh, unless it exists, and reports whether it
+// did.
+func createDir(dir string) (isNew bool, err error) {
+	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		return false, nil
+	}
+
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return false, fmt.Errorf("cannot create %s (%w); make %s a directory you can write to, then rerun", dir, err, dir)
+	}
+
+	return true, nil
+}
+
 // staged returns the file that destination is written to before it is replaced.
 func staged(destination string) string {
 	return destination + ".new"
+}
+
+// openStaged opens the staged file of destination, empty, and follows no symlink.
+func openStaged(destination string, mode os.FileMode) (*os.File, error) {
+	return os.OpenFile(staged(destination), os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, mode)
 }
 
 // stage copies source to the staged file of destination, with mode.
@@ -145,7 +165,7 @@ func stage(source, destination string, mode os.FileMode) error {
 		return err
 	}
 
-	file, err := os.OpenFile(staged(destination), os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, mode)
+	file, err := openStaged(destination, mode)
 	if err != nil {
 		return err
 	}

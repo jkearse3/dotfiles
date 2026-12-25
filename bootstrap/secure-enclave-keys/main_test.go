@@ -30,6 +30,7 @@ func macOf(dir, tools string) mac {
 		scAuth:    filepath.Join(tools, "sc_auth"),
 		sshKeygen: filepath.Join(tools, "ssh-keygen"),
 		swVers:    filepath.Join(tools, "sw_vers"),
+		provider:  filepath.Join(tools, "ssh-keychain.dylib"),
 		environ: append(os.Environ(), fakeMacVariable+"="+dir,
 			"SSH_AUTH_SOCK=/not/used", "SSH_ASKPASS=/not/used", "SSH_ASKPASS_REQUIRE=never"),
 		exportLimit: 30 * time.Second,
@@ -42,6 +43,7 @@ func newFixture(t *testing.T, fake fakeMac) fixture {
 	dir := t.TempDir()
 	tools := installStandIns(t, "sc_auth", "secure-enclave-keys", "ssh-keygen", "sw_vers")
 	f := fixture{macOf(dir, tools), dir, tools}
+	write(t, f.provider, "")
 	for _, dir := range []string{f.home, f.tempRoot} {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatal(err)
@@ -145,7 +147,7 @@ func (f fixture) ran(t *testing.T) []string {
 func (f fixture) hasExported(t *testing.T) bool {
 	t.Helper()
 
-	return slices.Contains(f.ran(t), "ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ")
+	return slices.Contains(f.ran(t), "ssh-keygen -w "+f.provider+" -K -N ")
 }
 
 // checkInstalled checks the handle installed under label and its public key.
@@ -273,7 +275,7 @@ func TestGivesAFreshMacBothKeys(t *testing.T) {
 		"sc_auth create-ctk-identity -l hosts -k p-256-ne -t none",
 		"sc_auth list-ctk-identities",
 		"sc_auth list-ctk-identities -t ssh",
-		"ssh-keygen -w /usr/lib/ssh-keychain.dylib -K -N ",
+		"ssh-keygen -w " + f.provider + " -K -N ",
 	}; !slices.Equal(f.ran(t), want) {
 		t.Errorf("ran %q; want %q", f.ran(t), want)
 	}
