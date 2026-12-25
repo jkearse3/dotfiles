@@ -162,16 +162,14 @@ in
         };
 
         # `pyrefly.toml` selects the checked directories and import roots, so
-        # the fileset carries every Python source and project file rather than
-        # repeating those lists; Ruff lints every Python file in it.
+        # the fileset carries every Python source rather than repeating those lists;
+        # Ruff lints every Python file in it.
         lint-python = mkLintCheck {
           name = "lint-python";
           fileset = lib.fileset.unions [
             ../pyrefly.toml
             ../ruff.toml
-            (lib.fileset.fileFilter (
-              file: file.hasExt "py" || file.hasExt "pyi" || file.name == "pyproject.toml"
-            ) ../.)
+            (lib.fileset.fileFilter (file: file.hasExt "py" || file.hasExt "pyi") ../.)
           ];
           # Pyrefly queries the interpreter for the Python version and
           # platform; without one it falls back to defaults that report

@@ -77,29 +77,6 @@ To build against a local checkout of the `dotfiles-private` input, set
   paths; it takes packages from `pkgs` (`overlays/packages.nix`) and other flake
   values from the `dotfiles.*` options in `flake/blueprints/flake-values.nix`.
 
-## Completions
-
-Every argparse program a package in `packages/` installs ships fish and zsh
-completions generated at build time by `argparse-completions`. Scripts run only
-as activation helpers are exempt.
-
-Each such program is a standard Python project, which `argparse-completions`
-reads:
-
-1. Declare each command in `pyproject.toml` under `[project.scripts]`, keep the
-   code under `src/`, and build it with `buildPythonApplication`.
-2. In the module each script's entry point names, add a `completion_parser()`
-   function that returns a fresh parser from the same function the program
-   parses with, and attach `complete_with` sources to arguments whose values the
-   shell cannot guess. Import `argparse_completions` only inside that function,
-   so the program never loads it when it runs.
-3. In its `package.nix`, add `argparse-completions` and `installShellFiles` to
-   `nativeBuildInputs`, and in `postInstall` run
-   `argparse-completions --out completions` and install each script's pair with
-   `installShellCompletion`. Never check the generated scripts in.
-4. Test the completions in real fish and zsh with
-   `argparse_completions.testing`, in a `test_completion.py` under `tests/`.
-
 ## Go CLIs
 
 The repository is one Go module. A Go CLI is a main package in
