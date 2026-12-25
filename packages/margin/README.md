@@ -28,8 +28,8 @@ starts it in the background, and it runs until `margin stop`.
   access to every file in the document's repository, or in its folder outside of
   one, and to no other file.
 - Its folder is `$XDG_STATE_HOME/margin/run`. Commands talk to it through
-  `server.sock`; `protocol.go` describes the messages. It keeps `server.lock`
-  locked while it runs, so there is never a second one.
+  `server.sock`; `internal/server/protocol.go` describes the messages. It keeps
+  `server.lock` locked while it runs, so there is never a second one.
 - Raw HTML in a document shows as text. Other files show as they are, and the
   browser runs no script in them.
 
@@ -71,3 +71,19 @@ source. The last two hold up to 32 characters, and `line_hint` is the line of
 the source on which the passage's block started, or null. With them the page and
 `margin prompt` find the passage again after the document has changed. White
 space may differ. `status` is `open` or `resolved`.
+
+## Development
+
+`margin` is a Go CLI; see "Go CLIs" in the repository's `AGENTS.md`. `main.go`
+runs the commands in `internal/command`. They ask the server in
+`internal/server`, except that `prompt` reads the comments on a file itself. The
+server shows the documents of `internal/document`, which `internal/markdown`
+renders with the pages and scripts in `internal/assets`, and their comments,
+which `internal/comment` keeps. The build runs the tests too:
+
+```console
+$ go test ./packages/margin/...
+$ nix build .#margin
+```
+
+`go test` needs `git`, `node`, and `agent-store` on `PATH`.
