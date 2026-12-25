@@ -6,7 +6,6 @@
     "sessionUrl": false
   },
   "permissions": {
-    "allow": ["Read", "Grep", "Glob"],
     "deny": ["AskUserQuestion", "EnterPlanMode", "Agent(Plan)"],
     "defaultMode": "auto"
   }

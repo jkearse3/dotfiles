@@ -132,7 +132,6 @@ in
       idleCompaction = false;
       outputStyle = "Concise";
       promptSuggestionEnabled = false;
-      skipAutoPermissionPrompt = true;
       # Claude Code runs this in a shell at each update, with the session as
       # JSON on stdin, and draws what it prints under the prompt.
       statusLine = {
