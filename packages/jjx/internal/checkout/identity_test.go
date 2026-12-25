@@ -45,7 +45,7 @@ func TestIdentity(t *testing.T) {
 	gittest.Run(t, repo, "config", "user.signingKey", "~/.ssh/key.pub")
 	checkDescribed(t, repo, "compatible jj workspace at "+repo+"; would mirror jj commit identity tess@example.com (signing enabled)")
 	ensure(t, repo)
-	checkSettings(t, repo, `user.name = 'Tess "T" Ter'
+	checkSettings(t, repo, `user.name = "Tess \"T\" Ter"
 user.email = "tess@example.com"
 revsets.git-sign-on-push = "~signed() & mine()"
 signing.backend = "ssh"
@@ -60,6 +60,22 @@ signing.key = "~/.ssh/key.pub"
 	ensure(t, repo)
 	if got := settings(t, repo); !strings.Contains(got, unsigned[:strings.Index(unsigned, "\n")]) || !strings.Contains(got, `signing.backend = "none"`) {
 		t.Errorf("with openpgp the settings are\n%s", got)
+	}
+}
+
+// Without quotes, jj takes some of these for a value of another type, and refuses others.
+func TestIdentityIsAlwaysText(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"true", "1984", `"Tess"`, `"T" Ter`, `[tess]`, "tess[bot]", `back\slash`, "Tëss & Co"} {
+		repo := newRepo(t)
+		gittest.Run(t, repo, "config", "user.name", name)
+		ensure(t, repo)
+
+		if author := author(t, repo); author != name+" <tess@example.com>" {
+			t.Errorf("%s: the working copy is by %q", name, author)
+		}
+		checkDescribed(t, repo, "no changes: compatible jj workspace at "+repo)
 	}
 }
 

@@ -1,6 +1,7 @@
 package checkout
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -113,7 +114,12 @@ func (c checkout) mirrorIdentity(isNew bool) error {
 		return err
 	}
 	for _, s := range missing {
-		if _, err := jj.Run(c.root, "config", "set", "--ignore-working-copy", "--repo", s.name, s.value); err != nil {
+		// jj reads the value as TOML, where true is no text. A JSON string always is.
+		value, err := json.Marshal(s.value)
+		if err != nil {
+			return fmt.Errorf("could not write %s: %w", s.name, err)
+		}
+		if _, err := jj.Run(c.root, "config", "set", "--ignore-working-copy", "--repo", s.name, string(value)); err != nil {
 			return err
 		}
 	}
