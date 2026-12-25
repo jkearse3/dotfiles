@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
 	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/english"
@@ -171,7 +172,7 @@ func (d driver) Create(w worktree.Worktree) (surface.Surface, error) {
 
 // Place moves created just below the session of the main checkout.
 func (d driver) Place(created surface.Surface, w worktree.Worktree) error {
-	checkout, err := worktree.MainCheckout(w.Path)
+	checkout, err := jj.MainCheckout(w.Path)
 	if err != nil {
 		return err
 	}

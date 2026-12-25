@@ -1,17 +1,18 @@
 {
   fzf,
   go-git,
+  go-jj,
   go-lsof,
   go-realpath,
   go-shell,
   jjx,
-  jujutsu,
   mkGoCli,
 }:
 (mkGoCli {
   name = "worktrees";
   description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions";
   goLibraries = [
+    go-jj
     go-lsof
     go-realpath
     go-shell
@@ -20,7 +21,6 @@
   runtimeInputs = [
     fzf
     jjx
-    jujutsu
   ];
   checkLibraries = [ go-git ];
 

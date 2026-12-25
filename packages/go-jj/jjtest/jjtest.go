@@ -39,7 +39,10 @@ func Init(t *testing.T) Checkout {
 		t.Fatal(err)
 	}
 
-	return Checkout{filepath.Join(dir, "repo")}
+	c := Checkout{filepath.Join(dir, "repo")}
+	c.Run(t, "root") // The first jj warns that this is a copy.
+
+	return c
 }
 
 var template struct {

@@ -1,12 +1,12 @@
 package command
 
 import (
-	"os/exec"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/registry"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )
@@ -73,10 +73,9 @@ func (e Env) completeRevision(*cobra.Command, []string, string) ([]string, cobra
 	}
 
 	if dir, err := e.Dir(); err == nil {
-		jj := exec.Command("jj", "bookmark", "list", "--ignore-working-copy", "-T", `if(!remote && present, name ++ "\n")`)
-		jj.Dir = dir
-		bookmarks, _ := jj.Output() // Outside of a repository there are none.
-		revisions = append(revisions, strings.Fields(string(bookmarks))...)
+		// Outside of a repository there are none.
+		bookmarks, _ := jj.Run(dir, "bookmark", "list", "--ignore-working-copy", "-T", `if(!remote && present, name ++ "\n")`)
+		revisions = append(revisions, strings.Fields(bookmarks)...)
 	}
 
 	return revisions, cobra.ShellCompDirectiveNoFileComp

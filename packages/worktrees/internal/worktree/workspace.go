@@ -12,40 +12,9 @@ import (
 	"strings"
 	"syscall"
 
-	realpath "github.com/jkearse3/dotfiles/packages/go-realpath"
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 )
-
-// ErrNoRepository is the error of MainCheckout for a folder outside of any jj
-// repository.
-var ErrNoRepository = errors.New("not in a jj repository")
-
-// MainCheckout returns the real path of the main checkout of the jj repository that
-// the folder dir is in.
-func MainCheckout(dir string) (string, error) {
-	root, err := jj(dir, "--ignore-working-copy", "workspace", "root")
-	if failure, ok := errors.AsType[jjError](err); ok {
-		return "", fmt.Errorf("%s is %w: %s", dir, ErrNoRepository, strings.TrimPrefix(string(failure), "Error: "))
-	}
-	if err != nil {
-		return "", err
-	}
-
-	// The main checkout has the store of the repository, and the others have a file with
-	// the path to it.
-	folder := filepath.Join(strings.TrimSuffix(root, "\n"), ".jj")
-	store := filepath.Join(folder, "repo")
-	if contentsOf(filepath.Dir(folder)) == addedWorkspace {
-		link, err := os.ReadFile(store)
-		if err != nil {
-			return "", err
-		}
-
-		store = From(folder, strings.TrimSuffix(string(link), "\n"))
-	}
-
-	return filepath.Dir(filepath.Dir(realpath.Resolve(store))), nil
-}
 
 // Unreadable is a repository whose worktrees cannot be listed, and why.
 type Unreadable struct {
@@ -82,43 +51,23 @@ func List(repository Repository) ([]Worktree, error) {
 		return nil, errors.New("it is not a jj repository")
 	}
 
-	workspaces, err := listWorkspaces(repository.Checkout)
+	workspaces, err := jj.Workspaces(repository.Checkout)
 	if err != nil {
 		return nil, err
 	}
 
 	var worktrees []Worktree
 	for _, w := range workspaces {
-		if contentsOf(w.root) == addedWorkspace {
+		if contentsOf(w.Root) == addedWorkspace {
 			worktrees = append(worktrees, Worktree{
 				Repository: repository.Name,
-				Name:       w.name,
-				Path:       w.root,
+				Name:       w.Name,
+				Path:       w.Root,
 			})
 		}
 	}
 
 	return worktrees, nil
-}
-
-// workspace is a jj workspace, and the root that jj has for it, or "" when it has none.
-type workspace struct {
-	name, root string
-}
-
-func listWorkspaces(dir string) ([]workspace, error) {
-	output, err := jj(dir, "--ignore-working-copy", "workspace", "list", "-T", `name ++ "\0" ++ if(root, root) ++ "\0"`)
-	if err != nil {
-		return nil, fmt.Errorf("jj workspace list failed: %w", err)
-	}
-
-	fields := strings.Split(output, "\x00")
-	var workspaces []workspace
-	for i := 0; i+1 < len(fields); i += 2 {
-		workspaces = append(workspaces, workspace{fields[i], fields[i+1]})
-	}
-
-	return workspaces, nil
 }
 
 // contents is what the root of a workspace has.
@@ -186,17 +135,17 @@ func Create(repository Repository, name, base, dir string, progress io.Writer) (
 // CheckNameIsFree fails when a workspace of repository has the name, even one whose
 // folder is gone.
 func CheckNameIsFree(repository Repository, name string) error {
-	workspaces, err := listWorkspaces(repository.Checkout)
+	workspaces, err := jj.Workspaces(repository.Checkout)
 	if err != nil {
 		return err
 	}
 
-	i := slices.IndexFunc(workspaces, func(w workspace) bool { return w.name == name })
+	i := slices.IndexFunc(workspaces, func(w jj.Workspace) bool { return w.Name == name })
 	if i < 0 {
 		return nil
 	}
 
-	switch root := workspaces[i].root; contentsOf(root) {
+	switch root := workspaces[i].Root; contentsOf(root) {
 	case mainCheckout:
 		return fmt.Errorf("%s names this repository's main checkout; choose another name", name)
 	case addedWorkspace:
@@ -259,35 +208,16 @@ func Delete(w Worktree, dryRun bool, progress io.Writer) error {
 
 // jjIn runs jj in the checkout of w and returns what it prints.
 func jjIn(w Worktree, args ...string) (string, error) {
-	output, err := jj(w.Path, args...)
+	output, err := jj.Run(w.Path, args...)
+	if exit, ok := errors.AsType[*jj.ExitError](err); ok {
+		return "", fmt.Errorf("%s: %s", w.Label(), exit.Message)
+	}
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", w.Label(), err)
 	}
 
 	return output, nil
 }
-
-// jj runs jj in the folder dir and returns what it prints. The error is a jjError when
-// jj fails.
-func jj(dir string, args ...string) (string, error) {
-	cmd := exec.Command("jj", append([]string{"--color=never"}, args...)...)
-	cmd.Dir = dir
-
-	output, err := cmd.Output()
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		return "", jjError(cmp.Or(strings.TrimSpace(string(exit.Stderr)), "jj: "+exit.Error()))
-	}
-	if err != nil {
-		return "", fmt.Errorf("could not run jj: %w", err)
-	}
-
-	return string(output), nil
-}
-
-// jjError is what jj says when it fails.
-type jjError string
-
-func (e jjError) Error() string { return string(e) }
 
 // jjx runs jjx in the folder dir, with its messages going to progress, and returns what
 // it prints.

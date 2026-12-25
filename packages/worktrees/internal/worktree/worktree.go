@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 )
 
 // Repository is a registered jj repository.
@@ -81,7 +83,7 @@ func Find(reference, dir string, worktrees []Worktree, repositories []Repository
 	label := reference
 	if len(parts) == 1 {
 		repository, err := CurrentRepository(dir, repositories)
-		if errors.Is(err, ErrNoRepository) {
+		if errors.Is(err, jj.ErrNoRepository) {
 			return Worktree{}, fmt.Errorf("%w; outside a repository, give REPO/NAME", err)
 		}
 		if err != nil {
@@ -101,7 +103,7 @@ func Find(reference, dir string, worktrees []Worktree, repositories []Repository
 
 // CurrentRepository returns the one of repositories that dir is in.
 func CurrentRepository(dir string, repositories []Repository) (Repository, error) {
-	checkout, err := MainCheckout(dir)
+	checkout, err := jj.MainCheckout(dir)
 	if err != nil {
 		return Repository{}, err
 	}

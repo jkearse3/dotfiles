@@ -10,7 +10,7 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/jjtest"
+	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )
 

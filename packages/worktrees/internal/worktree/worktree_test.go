@@ -2,13 +2,11 @@ package worktree_test
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/jjtest"
+	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )
 
@@ -27,32 +25,6 @@ func TestIsName(t *testing.T) {
 		if got := worktree.IsName(name); got != want {
 			t.Errorf("%q: got %t; want %t", name, got, want)
 		}
-	}
-}
-
-func TestMainCheckout(t *testing.T) {
-	t.Parallel()
-
-	repo := jjtest.Init(t)
-	side := repo.Add(t, "side")
-	inside := filepath.Join(side, "deep", "folder")
-	if err := os.MkdirAll(inside, 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, dir := range []string{repo.Path, side, inside} {
-		if got, err := worktree.MainCheckout(dir); got != repo.Path || err != nil {
-			t.Errorf("%s: got %s, %v; want %s", dir, got, err, repo.Path)
-		}
-	}
-
-	outside := t.TempDir()
-	_, err := worktree.MainCheckout(outside)
-	if !errors.Is(err, worktree.ErrNoRepository) || !strings.HasPrefix(err.Error(), outside+" is not in a jj repository: There is no jj repo in ") {
-		t.Errorf("outside a repository: got %v", err)
-	}
-	if _, err := worktree.MainCheckout(filepath.Join(outside, "gone")); err == nil || errors.Is(err, worktree.ErrNoRepository) {
-		t.Errorf("in no folder: got %v", err)
 	}
 }
 

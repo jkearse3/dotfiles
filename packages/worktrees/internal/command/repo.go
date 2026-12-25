@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/registry"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/surface"
@@ -150,8 +151,8 @@ func (r *run) addRepository(args []string, name string) error {
 		}
 	}
 
-	checkout, err := worktree.MainCheckout(folder)
-	if errors.Is(err, worktree.ErrNoRepository) {
+	checkout, err := jj.MainCheckout(folder)
+	if errors.Is(err, jj.ErrNoRepository) {
 		return fmt.Errorf("%s is not in a jj repository; run worktrees repo add inside the repository, or give its path",
 			worktree.DisplayPath(folder))
 	}
@@ -396,8 +397,8 @@ func (r *run) removeRepository(args []string) error {
 // in it.
 func (r *run) findRepository(args []string) (worktree.Repository, error) {
 	if len(args) == 0 {
-		checkout, err := worktree.MainCheckout(r.dir)
-		if errors.Is(err, worktree.ErrNoRepository) {
+		checkout, err := jj.MainCheckout(r.dir)
+		if errors.Is(err, jj.ErrNoRepository) {
 			err = errors.New("not in a jj repository; give the name of a registered repository, as worktrees repo list prints it")
 		}
 		if err != nil {
@@ -426,7 +427,7 @@ func (r *run) findRepository(args []string) (worktree.Repository, error) {
 		return worktree.Repository{}, fmt.Errorf("no repository is registered as %s; see the registered repositories with: worktrees repo list", reference)
 	}
 
-	if checkout, checkoutErr := worktree.MainCheckout(path); checkoutErr == nil {
+	if checkout, checkoutErr := jj.MainCheckout(path); checkoutErr == nil {
 		if repository, ok := worktree.RepositoryAt(checkout, r.repositories); ok {
 			return repository, nil
 		}

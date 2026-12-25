@@ -45,6 +45,9 @@ let
       };
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
       go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };
+      go-jj = final.callPackage ../packages/go-jj/package.nix {
+        inherit go-git go-realpath mkGoLibrary;
+      };
       go-lsof = final.callPackage ../packages/go-lsof/package.nix {
         inherit go-realpath mkGoLibrary;
       };
@@ -98,6 +101,7 @@ let
       worktrees = final.callPackage ../packages/worktrees/package.nix {
         inherit
           go-git
+          go-jj
           go-lsof
           go-realpath
           go-shell

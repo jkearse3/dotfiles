@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/surface"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
@@ -73,8 +74,8 @@ func (r *run) create(name, base string) (worktree.Worktree, error) {
 		return worktree.Worktree{}, err
 	}
 
-	checkout, err := worktree.MainCheckout(r.dir)
-	if errors.Is(err, worktree.ErrNoRepository) {
+	checkout, err := jj.MainCheckout(r.dir)
+	if errors.Is(err, jj.ErrNoRepository) {
 		err = fmt.Errorf("%w; run worktrees new inside the repository the worktree belongs to", err)
 	}
 	if err != nil {

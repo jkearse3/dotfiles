@@ -16,8 +16,8 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
+	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/command"
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/jjtest"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/operation"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/process"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/rex/rextest"

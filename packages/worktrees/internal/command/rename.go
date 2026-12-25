@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/surface"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )
@@ -59,7 +60,7 @@ func (r *run) rename(w worktree.Worktree, name string) error {
 		return nil
 	}
 
-	checkout, err := worktree.MainCheckout(w.Path)
+	checkout, err := jj.MainCheckout(w.Path)
 	if err != nil {
 		return err
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jkearse3/dotfiles/packages/worktrees/internal/jjtest"
+	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/registry"
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/rex/rextest"
 )
