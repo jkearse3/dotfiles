@@ -22,6 +22,9 @@ in
     codexLaunchers.nonoLauncher
   ];
 
+  home.file.".codex/themes/tokyonight.tmTheme".source =
+    "${pkgs.vimPlugins.tokyonight-nvim}/extras/sublime/tokyonight_night.tmTheme";
+
   programs.codex = {
     enable = true;
     package = null; # Keep the direct and sandboxed launchers on PATH.
@@ -35,6 +38,7 @@ in
       approval_policy = "on-request";
       approvals_reviewer = "auto_review";
       sandbox_mode = "workspace-write";
+      tui.theme = "tokyonight";
       tui.status_line = [
         "current-dir"
         "thread-name"
