@@ -380,6 +380,35 @@ func TestInstallsOverWhatAnEarlierRunLeft(t *testing.T) {
 	f.checkInstalled(t, "git", gitKey)
 }
 
+// A public key that is installed without its handle would make the handle look current
+// to the next run.
+func TestReplacesAHandleAnEarlierRunCouldNot(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t, both)
+	f.installOld(t, "git", otherKey)
+	f.installOld(t, "hosts", hostsKey)
+	handle := f.keyFor("git").handle
+
+	// The handle can be read but not replaced.
+	chflags(t, "uchg", handle)
+	t.Cleanup(func() { chflags(t, "nouchg", handle) })
+	f.refuse(t, "cannot install the handle at "+handle+" (")
+
+	chflags(t, "nouchg", handle)
+	f.give(t)
+	f.checkInstalled(t, "git", gitKey)
+}
+
+// chflags changes the flags of the file at path, such as uchg, which locks it.
+func chflags(t *testing.T, flags, path string) {
+	t.Helper()
+
+	if output, err := exec.Command("/usr/bin/chflags", flags, path).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+}
+
 func TestWritesThroughNoSymlink(t *testing.T) {
 	t.Parallel()
 

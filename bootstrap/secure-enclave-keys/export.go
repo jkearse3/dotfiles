@@ -106,7 +106,8 @@ func (m mac) exportHandles(ctx context.Context, dir, askpass string) error {
 // ~/.ssh when missing.
 //
 // Each file is written beside its destination and renamed over it, so neither is ever
-// half written.
+// half written. The public key comes last: a run takes a handle for current by the
+// public key beside it, so one that stopped in between is repaired by the next.
 func install(exported, handle string) error {
 	dir := filepath.Dir(handle)
 	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
@@ -120,10 +121,10 @@ func install(exported, handle string) error {
 		err = stage(exported, handle, 0o600)
 	}
 	if err == nil {
-		err = os.Rename(staged(publicKeyFile(handle)), publicKeyFile(handle))
+		err = os.Rename(staged(handle), handle)
 	}
 	if err == nil {
-		err = os.Rename(staged(handle), handle)
+		err = os.Rename(staged(publicKeyFile(handle)), publicKeyFile(handle))
 	}
 	if err != nil {
 		return fmt.Errorf("cannot install the handle at %s (%w); make %s writable, then rerun", handle, err, dir)
