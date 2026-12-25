@@ -84,8 +84,8 @@ let
         "$agent_launch_root" >/dev/null 2>&1 </dev/null &
 
       # Status 130, an agent's death by SIGINT, ends the launcher by SIGINT
-      # too, so a calling shell sees the interrupt and stops, say, a loop of
-      # `pi -p` runs. Other statuses stay plain exits: agents also exit 129 and
+      # too, so a calling shell sees the interrupt and stops its loop.
+      # Other statuses stay plain exits: agents also exit 129 and
       # 143 from their own HUP and TERM handlers, and bash does not stop a loop
       # when a child dies by SIGQUIT. When SIGINT was ignored on entry, as for
       # a background job of a non-interactive shell, the kill has no effect

@@ -246,18 +246,10 @@ lib.runTests {
   testRepositoryManifest = {
     expr = evaluate (builtins.readFile repositoryManifest);
     expected = {
-      scopeNames = [
-        "opencode"
-        "pi"
-      ];
+      scopeNames = [ "opencode" ];
       allSecretNames = [ "EXA_API_KEY" ];
       scopes = {
         opencode = {
-          secretNames = [ "EXA_API_KEY" ];
-          activeSecretNames = [ "EXA_API_KEY" ];
-          requiresProvider = false;
-        };
-        pi = {
           secretNames = [ "EXA_API_KEY" ];
           activeSecretNames = [ "EXA_API_KEY" ];
           requiresProvider = false;

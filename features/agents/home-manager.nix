@@ -8,7 +8,6 @@
     ./claude
     ./codex
     ./opencode
-    ./pi
   ];
 
   _module.args.mcpConfigs = import ./mcp.nix { inherit lib; };

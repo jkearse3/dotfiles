@@ -1,6 +1,5 @@
 # Use the same shell for model-issued commands across frontends. Claude Code
-# and OpenCode fall back to zsh when the login shell is fish, and Pi defaults
-# to /bin/bash, which is bash 3.2 on macOS.
+# and OpenCode fall back to zsh when the login shell is fish.
 {
   config,
   lib,
@@ -43,19 +42,12 @@ in
     type = lib.types.str;
     readOnly = true;
     default = "${config.home.profileDirectory}/bin/zsh";
-    description = ''
-      Absolute path of the zsh that agent frontends run shell commands in.
-
-      It points into the home profile rather than the Nix store so frontends
-      that persist it in their own mutable settings, such as pi, keep a path
-      that survives garbage collection across generations.
-    '';
+    description = "Absolute path of the zsh that agent frontends run shell commands in.";
   };
 
   config = {
     assertions = [
       {
-        # Pi's system prompt names no OS, so rules/environment.md states it.
         assertion = pkgs.stdenv.hostPlatform.isDarwin;
         message = "the agent environment rule says the machine runs macOS; make it name this blueprint's OS";
       }

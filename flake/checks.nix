@@ -162,14 +162,7 @@ in
       };
     in
     {
-      # Builds every lint check and the pi extension checks, so `nix build .#lint`
-      # runs all lint without the slower tests.
-      packages.lint = pkgs.linkFarm "lint" (
-        lintChecks
-        // {
-          inherit (config.packages) pi-extensions-checked;
-        }
-      );
+      packages.lint = pkgs.linkFarm "lint" lintChecks;
 
       # treefmt-nix contributes the `treefmt` check; the module system merges it
       # with these.
@@ -189,15 +182,14 @@ in
           # built with the same nixpkgs as the wrapper the home profile installs.
           nix-jj-snapshot-behavior = pkgs.callPackage ../packages/nix-jj-snapshot/check.nix { };
 
-          # Runs the secrets feature's wrappers, and the pi and opencode
-          # launchers built on them, against a stand-in SecretSpec. It spans
+          # Runs the secrets feature's wrappers and the OpenCode launchers
+          # built on them against a stand-in SecretSpec. It spans
           # features, so it is registered here rather than in either one.
           secret-wrappers = pkgs.callPackage ../features/secrets/lib/check.nix {
             test = "secret-wrappers";
             repositoryManifest = repoFiles.secretspec;
             consumerModules = {
               mkAgentLaunchers = ../features/agents/launch/mkAgentLaunchers.nix;
-              pi = ../features/agents/pi/default.nix;
               opencode = ../features/agents/opencode/default.nix;
             };
           };

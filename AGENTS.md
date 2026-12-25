@@ -23,8 +23,8 @@ Run every command from the repository root.
   nothing)
 - Format: `nix fmt` (all file types via treefmt)
 - Check (standalone tests, formatting, and lint): `nix flake check`
-- Lint: `nix build --no-link .#lint` (builds only the lint flake checks and pi
-  extension checks: Nix via statix/deadnix, tracked `.sh` and `.bash` files via
+- Lint: `nix build --no-link .#lint` (builds only the lint flake checks,
+  covering Nix via statix/deadnix, tracked `.sh` and `.bash` files via
   shellcheck, tracked Go files via golangci-lint, and files under `features/`
   via the ast-grep rules in `flake/lint/features`)
 

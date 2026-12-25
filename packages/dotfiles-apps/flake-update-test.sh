@@ -87,7 +87,7 @@ STUB_PIN_VERSION=1.0 "$update_repo/packages/stub/update.sh"
 # Fake configurations: each holds the closure of its `home-path` or `sw`, one
 # store path per line in `refs`. Besides plain version changes, the closures
 # hold a wrapper without a version, named like its package, that only the new
-# closure has (pi); a library at two versions of which one changes (nixlib);
+# closure has (opencode); a library at two versions of which one changes (nixlib);
 # toolchain components named with the blueprint's own target triple that move
 # together (cargo, rustc); a component for another target (rust-std for
 # wasm32); and versions whose text order differs from their numeric order
@@ -100,13 +100,13 @@ for generation in old-home old-system new-home new-system; do
 	ln -s "$store/$generation-packages" "$store/$generation/$link"
 done
 printf '%s\n' /nix/store/a-curl-8.23.0-bin /nix/store/b-jujutsu-0.46.0 /nix/store/c-legacy-2.0 \
-	/nix/store/k-jujutsu-0.46.0-fish-completions /nix/store/n-pi-1.5.1 \
+	/nix/store/k-jujutsu-0.46.0-fish-completions /nix/store/n-opencode-1.5.1 \
 	/nix/store/o-nixlib-2.34.9 /nix/store/p-nixlib-2.35.3 \
 	"/nix/store/q-cargo-1.99.1-$blueprint_rust_target" "/nix/store/r-rustc-1.99.1-$blueprint_rust_target" \
 	/nix/store/s-rust-std-1.99.1-wasm32-unknown-unknown /nix/store/t-multi-0.9 \
 	>"$store/old-home-packages/refs"
 printf '%s\n' /nix/store/d-curl-8.23.0-bin /nix/store/e-jujutsu-0.47.1 /nix/store/f-ruff-0.17.5 \
-	/nix/store/l-jujutsu-0.47.1-fish-completions /nix/store/u-pi /nix/store/v-pi-1.5.2 \
+	/nix/store/l-jujutsu-0.47.1-fish-completions /nix/store/u-opencode /nix/store/v-opencode-1.5.2 \
 	/nix/store/o-nixlib-2.34.9 /nix/store/w-nixlib-2.35.6 \
 	"/nix/store/x-cargo-1.100.0-$blueprint_rust_target" "/nix/store/y-rustc-1.100.0-$blueprint_rust_target" \
 	/nix/store/z-rust-std-1.100.0-wasm32-unknown-unknown /nix/store/0-multi-1.10.0 /nix/store/1-multi-1.9.0 \
@@ -277,7 +277,7 @@ Package versions in the $blueprint_id blueprint ($blueprint_platform):
 - legacy: removed 2.0
 - multi: 0.9 -> 1.9.0, 1.10.0
 - nixlib: 2.35.3 -> 2.35.6
-- pi: 1.5.1 -> 1.5.2
+- opencode: 1.5.1 -> 1.5.2
 - ruff: added 0.17.5
 - rust-std: 1.99.1-wasm32-unknown-unknown ->
   1.100.0-wasm32-unknown-unknown

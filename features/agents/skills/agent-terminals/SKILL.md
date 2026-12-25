@@ -57,7 +57,6 @@ that override it.
   directory's `.envrc`; run the project's commands through `direnv exec .`, and
   when direnv reports the `.envrc` blocked, ask the user to allow it rather than
   running `direnv allow`.
-- Start agents with their plain CLI (`claude`, `pi`, `opencode`), not a
-  sandboxed launcher such as `nono-claude`, which cannot write to your temporary
-  directory. opencode reads a bare argument as a directory; pass its task with
-  `--prompt`.
+- Start agents with their plain CLI (`claude`, `opencode`). Sandboxed launchers
+  such as `nono-claude` cannot write to your temporary directory. OpenCode reads
+  a bare argument as a directory. Pass its task with `--prompt`.

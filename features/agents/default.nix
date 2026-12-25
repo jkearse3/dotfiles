@@ -1,4 +1,4 @@
-# The coding agents: Claude Code, Codex, OpenCode, and pi, their launchers, sandbox,
+# The coding agents: Claude Code, Codex, and OpenCode, their launchers, sandbox,
 # shared rules and skills, and the shell setup agents run with.
 {
   # The launchers wrap each agent in nono's sandbox and resolve its secrets,

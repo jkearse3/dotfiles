@@ -11,10 +11,6 @@ final: prev:
 let
   inherit (final.stdenv.hostPlatform) system;
 
-  # The pi module delivers this directory to pi; the packages below build its
-  # npm dependencies, check its sources, and assemble its extension root.
-  piExtensions = ../features/agents/pi/extensions;
-
   llmAgents = inputs.llm-agents.packages.${system};
 
   # Build the Go packages in `packages/<name>/`: a library or a CLI. They are
@@ -78,23 +74,6 @@ let
           ;
       };
       nix-jj-snapshot = final.callPackage ../packages/nix-jj-snapshot/package.nix { };
-      pi-extension-deps = final.callPackage ../packages/pi-extension-deps/package.nix {
-        extensions = piExtensions;
-      };
-      # The types must come from the same pi the home modules install, so this
-      # takes the llm-agents package rather than the nixpkgs pi-coding-agent.
-      pi-extension-types = final.callPackage ../packages/pi-extension-types/package.nix {
-        inherit (final.llm-agents) pi;
-      };
-      pi-extensions-checked = final.callPackage ../packages/pi-extensions-checked/package.nix {
-        inherit (final.llm-agents) pi;
-        inherit pi-extension-deps pi-extension-types;
-        extensions = piExtensions;
-      };
-      pi-extension-root = final.callPackage ../packages/pi-extension-root/package.nix {
-        inherit pi-extension-deps pi-extensions-checked;
-        extensions = piExtensions;
-      };
       playwright-cli = final.callPackage ../packages/playwright-cli/package.nix { };
       ports = final.callPackage ../packages/ports/package.nix { };
       scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix {

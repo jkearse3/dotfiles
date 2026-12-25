@@ -1,9 +1,7 @@
 result*
 .direnv/
-# Matches generated dependency directories and the dev shell's type symlink
-# for Pi extensions; trailing-slash patterns would not cover symlinks with
-# these names.
 node_modules
-.pi-types
+# Older dev shells left this Nix store symlink in existing checkouts.
+/features/agents/pi/extensions/.pi-types
 __pycache__/
 *.py[cod]

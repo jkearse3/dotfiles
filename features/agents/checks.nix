@@ -8,7 +8,7 @@ let
       everyone = { inherit url; };
       only = {
         inherit url;
-        allow = [ "pi" ];
+        allow = [ "opencode" ];
       };
       except = {
         inherit url;

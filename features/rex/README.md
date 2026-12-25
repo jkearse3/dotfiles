@@ -183,7 +183,7 @@ gives `{"exit_code":N}`, with `error` when N is nonzero.
 
 ## Agents' status reports
 
-Claude Code, pi, and opencode report their state with OSC 7501 escape sequences,
+Claude Code and opencode report their state with OSC 7501 escape sequences,
 which `program_status` returns as `records`, each with `state`, `updated_at`,
 and optionally `id`, `kind`, `msg`, and `app`; the root record, with no `id`,
 comes first. Each agent below was started with
@@ -204,19 +204,16 @@ $ prev=; for i in $(seq 1 60); do
   command, it reported `blocked` with `kind` `permission` and the command in
   `msg`. While it runs built-in subagents, each adds a record with an `id` after
   the root record. Its records were empty once it exited.
-- pi (`pi --session-id <stem> --name <stem> "<task>"`): `[]`, then `idle`, then
-  `working`, then `done`.
 - opencode (`opencode --session ses_<stem> --prompt "<task>"`): `[]`, then
   `idle`, then `working` (a root record and one whose `id` is the session), then
   `idle` again at the turn's end, with no `done`. Its final `idle` kept the same
   `updated_at` for over a minute.
 
-Because pi and opencode report `idle` both at startup and, for opencode, at a
-turn's end, a watcher that reads their status has to ignore the first `idle` it
-sees and read a later one as a turn's end: after `working` or `blocked`, or when
-its `updated_at` is newer than the earlier `idle`'s. A trivial opencode reply
-went from `working` to `idle` in about two seconds, so a watcher checking every
-few seconds can miss `working` entirely.
+Because opencode reports `idle` both at startup and at a turn's end, a watcher
+has to ignore the first `idle` it sees. A later `idle` marks a turn's end after
+`working` or `blocked`, or when its `updated_at` is newer than the earlier
+`idle`'s. A trivial opencode reply went from `working` to `idle` in about two
+seconds, so a watcher checking every few seconds can miss `working` entirely.
 
 ## Known limitations
 
@@ -224,12 +221,12 @@ Agents working in Rex live with these gaps.
 
 - **Rex cannot wake an agent.** Claude Code's Monitor tool turns the output of a
   command watching a helper into notifications, so a Claude parent ends its turn
-  and still hears of the helper at once. pi and opencode have no such tool, so
-  they learn of a finished helper only at their next turn.
+  and still hears of the helper at once. An opencode parent learns of a finished
+  helper only at its next turn.
 - **opencode's turn end looks like its startup.** Claude Code reports `done` at
-  a turn's end and pi does too, but opencode reports `idle`, which it also
-  reports at startup and, per the Program Status Protocol, when interrupted. A
-  helper's result file avoids reading the turn's end from status at all.
+  a turn's end. OpenCode reports `idle`, which it also reports at startup and,
+  per the Program Status Protocol, when interrupted. A helper's result file
+  avoids reading the turn's end from status at all.
 - **Status alone cannot count turns.** `done` followed by `done` reads the same
   as a re-sent report.
 - **Sandboxed parents cannot use Rex.** A parent under a `nono` profile that
@@ -237,11 +234,6 @@ Agents working in Rex live with these gaps.
 - **Rex is a preview.** These entries hold for the versions named at the top and
   need rechecking after each Rex update.
 
-Possible improvements, none built:
-
-- A `rex do` Lua script that handles `terminal.program_status_changed` and
-  `terminal.child_exited` events could wake a parent when a helper's turn ends,
-  with nothing polling.
-- A small pi extension that steers a watching command's output lines into the
-  session as new turns, the way Monitor does for Claude Code, would let pi
-  parents hear of a helper without waiting for their next turn.
+A `rex do` Lua script that handles `terminal.program_status_changed` and
+`terminal.child_exited` events could wake a parent when a helper's turn ends,
+with nothing polling.

@@ -1,5 +1,5 @@
-# Import the consumer modules themselves, replacing only external dependencies.
-# Their launcher/secret/sandbox composition remains the production composition.
+# Import the OpenCode module with its real launcher, secret and sandbox
+# composition, replacing only external dependencies.
 {
   consumerModules,
   lib,
@@ -8,17 +8,15 @@
   stub,
 }:
 let
-  child =
-    name:
-    pkgs.writeShellApplication {
-      inherit name;
-      text = ''
-        printf '%s\n' child >> "$CONSUMER_TRACE"
-        env > "$TEST_ROOT/environment"
-        printf '%s\0' "$@" > "$TEST_ROOT/argv"
-        exit "''${CHILD_STATUS:-0}"
-      '';
-    };
+  child = pkgs.writeShellApplication {
+    name = "opencode";
+    text = ''
+      printf '%s\n' child >> "$CONSUMER_TRACE"
+      env > "$TEST_ROOT/environment"
+      printf '%s\0' "$@" > "$TEST_ROOT/argv"
+      exit "''${CHILD_STATUS:-0}"
+    '';
+  };
   consumerPackages =
     manifest:
     let
@@ -47,10 +45,7 @@ let
       args = {
         inherit lib;
         pkgs = pkgs // {
-          llm-agents = {
-            pi = child "pi";
-            opencode = child "opencode";
-          };
+          llm-agents.opencode = child;
         };
         config.agents.shellPath = "${pkgs.bash}/bin/bash";
         mcpConfigs = { };
@@ -72,10 +67,9 @@ let
             '';
         };
       };
-      pi = (import consumerModules.pi args).config.home.packages;
       opencode = (import consumerModules.opencode args).config.home.packages;
     in
-    map lib.getExe (pi ++ opencode);
+    map lib.getExe opencode;
   requiredManifest = pkgs.writeText "required-consumers.toml" (
     builtins.replaceStrings [ "required = false" ] [ "required = true" ] (
       builtins.readFile repositoryManifest

@@ -45,9 +45,9 @@ commands can do with them.
 Mapping the `dotfiles` alias is machine-local, not managed by Home Manager, and
 repeated on every new machine. It affects only commands that request the alias,
 not a machine-wide default. Until it is done, a launcher with any required
-active secret fails with guidance instead of running without secrets. Optional
-consumers, including both Pi and OpenCode (normal and sandbox variants), start
-without commissioning; they retain admitted ambient credentials.
+active secret fails with guidance instead of running without secrets. Both
+OpenCode launchers start without commissioning and retain admitted ambient
+credentials.
 
 ```sh
 # In the dev shell (nix develop), which supplies secretspec.
@@ -114,12 +114,11 @@ is lost, re-run commissioning and re-store each consumer's secrets.
 Each consumer resolves one SecretSpec scope. The mechanism above is identical
 for all of them; only the scope, its secrets, and their handling differ.
 
-### OpenCode and Pi (`EXA_API_KEY`)
+### OpenCode (`EXA_API_KEY`)
 
-OpenCode and Pi resolve their respective `opencode` and `pi` scopes, whose only
-secret is the optional `EXA_API_KEY` — an [Exa](https://exa.ai) search key. On
-macOS, create the item first as described in
-[macOS Keychain without prompts](#macos-keychain-without-prompts);
+The `opencode` scope contains only the optional `EXA_API_KEY`, an
+[Exa](https://exa.ai) search key. On macOS, create the item first as described
+in [macOS Keychain without prompts](#macos-keychain-without-prompts);
 `secretspec set` then keeps its access list. Run these from the repository root
 to store, inspect, rotate, or remove it:
 
@@ -131,8 +130,6 @@ secretspec set --file secretspec.toml \
 # Check resolution without printing any value.
 secretspec check --file secretspec.toml \
   --provider dotfiles --profile default --scope opencode --explain
-secretspec check --file secretspec.toml \
-  --provider dotfiles --profile default --scope pi --explain
 
 # Remove it (free tier resumes).
 secretspec delete --file secretspec.toml \
@@ -141,21 +138,13 @@ secretspec delete --file secretspec.toml \
 
 `EXA_API_KEY` is `required = false`, so it is not needed to commission a
 machine. OpenCode calls Exa's hosted endpoint and adds the key only when one is
-set. Pi's `shared-mcp` extension omits the `x-api-key` header when the key is
-missing or empty. The key raises quota; it does not gate search. A stored
-provider value wins over an ambient `EXA_API_KEY`; with no stored value, an
-ambient one survives into either client. Unset it in your shell to force
-free-tier behavior despite a stale ambient value.
-
-Pi's managed `x-api-key` reference to `EXA_API_KEY` is allowed only for
-`https://mcp.exa.ai/mcp`, regardless of registration name. File entries in
-`~/.pi/agent/mcp.json` override the extension; see
-[MCP server scopes](mcp.md#overlapping-registrations).
+set. The key raises the search quota. A stored provider value takes precedence
+over an ambient `EXA_API_KEY`. With no stored value, OpenCode inherits the
+ambient key. Unset it in your shell to use the free tier.
 
 For one-off testing, override the provider for a single launch (this skips the
 alias preflight):
 
 ```sh
 SECRETSPEC_PROVIDER="dotenv://.env.local" opencode
-SECRETSPEC_PROVIDER="dotenv://.env.local" pi
 ```

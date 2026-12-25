@@ -1,62 +1,24 @@
 {
   lib,
   # Global HTTPS servers. Omit allow/deny to register in every client.
-  servers ? {
-    exa = {
-      url = "https://mcp.exa.ai/mcp";
-      allow = [ "pi" ];
-      pi = {
-        timeout = 60;
-        exposure = "hidden";
-        toolExposure.web_search_exa = "direct";
-        optionalHeaders.x-api-key = "EXA_API_KEY";
-      };
-    };
-  },
+  servers ? { },
 }:
 let
-  # Bind secret references to their destination, independently of server names.
-  allowedHeaders = {
-    "https://mcp.exa.ai/mcp".x-api-key = "EXA_API_KEY";
-  };
-
   inherit (lib) mkOption types;
   clients = [
     "claude"
     "codex"
     "opencode"
-    "pi"
   ];
-  optional =
-    type:
-    mkOption {
-      type = types.nullOr type;
-      default = null;
-    };
-  selector = types.listOf (types.enum clients);
-  exposure = types.enum [
-    "codemode"
-    "deferred"
-    "direct"
-    "hidden"
-  ];
-  piOptions = types.submodule {
-    options = {
-      timeout = optional types.ints.positive; # seconds
-      exposure = optional exposure;
-      toolExposure = optional (types.attrsOf exposure);
-      optionalHeaders = optional (types.attrsOf types.str);
-    };
+  selector = mkOption {
+    type = types.nullOr (types.listOf (types.enum clients));
+    default = null;
   };
   serverType = types.submodule {
     options = {
       url = mkOption { type = types.strMatching "https://[^{}[:space:]]+"; };
-      allow = optional selector;
-      deny = optional selector;
-      pi = mkOption {
-        type = piOptions;
-        default = { };
-      };
+      allow = selector;
+      deny = selector;
     };
   };
   registry =
@@ -72,17 +34,10 @@ let
 
   validate =
     name: server:
-    let
-      headers = if server.pi.optionalHeaders == null then { } else server.pi.optionalHeaders;
-      allowed = allowedHeaders.${server.url} or { };
-    in
     assert lib.assertMsg (builtins.match "[A-Za-z0-9_-]+" name != null) "Invalid MCP name ${name}";
     assert lib.assertMsg (
       server.allow == null || server.deny == null
     ) "MCP server ${name} specifies both allow and deny";
-    assert lib.assertMsg (
-      allowed // headers == allowed
-    ) "Unapproved MCP credential destination for ${name}";
     server;
 
   # Force nested option checks even for excluded servers and unused clients.
@@ -97,9 +52,7 @@ let
     in
     assert lib.assertMsg (lib.elem client clients) "Unknown MCP client ${client}";
     assert lib.assertMsg (lib.allUnique names) "MCP name collision for ${client}";
-    lib.mapAttrs (
-      _: s: { inherit (s) url; } // lib.filterAttrs (_: value: value != null) (s.${client} or { })
-    ) selected;
+    lib.mapAttrs (_: s: { inherit (s) url; }) selected;
 in
 {
   claude = {
@@ -111,5 +64,4 @@ in
   };
   codex.mcp_servers = forClient "codex";
   opencode = lib.mapAttrs (_: server: server // { type = "remote"; }) (forClient "opencode");
-  pi = forClient "pi";
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Execute Pi/OpenCode's real module-generated wrappers with disposable substitutes.
+# Execute OpenCode's real module-generated wrappers with disposable substitutes.
 set -euo pipefail
 mkdir -p "$TEST_ROOT"
 export HOME="$TEST_ROOT/home" XDG_CONFIG_HOME="$TEST_ROOT/config"
@@ -22,7 +22,7 @@ run_status() {
 
 # Store paths have no whitespace; the list comes only from the Nix fixture.
 read -r -a wrappers <<<"$CONSUMER_WRAPPERS"
-[[ ${#wrappers[@]} == 4 ]] || fail 'missing consumer variants'
+[[ ${#wrappers[@]} == 2 ]] || fail 'missing consumer variants'
 for wrapper in "${wrappers[@]}"; do
 	run_status 23 env CHILD_STATUS=23 "$wrapper" '' 'two words' '--flag'
 	printf '%s\n' launcher inspect >"$TEST_ROOT/expected-trace"
@@ -35,11 +35,9 @@ for wrapper in "${wrappers[@]}"; do
 	grep -qxF UNRELATED=preserved "$TEST_ROOT/environment"
 	grep -qxF TEST_INTERACTIVE_POLICY=applied "$TEST_ROOT/environment"
 	if grep -q '^EXCLUDED=' "$TEST_ROOT/environment"; then fail 'excluded inherited secret'; fi
-	if [[ ${wrapper##*/} == *opencode ]]; then
-		grep -qxF OPENCODE_DISABLE_AUTOUPDATE=1 "$TEST_ROOT/environment"
-		if grep -qE '^OPENCODE_(ENABLE_EXA|DISABLE_CLAUDE_CODE_SKILLS|DISABLE_EXTERNAL_SKILLS|DISABLE_LSP_DOWNLOAD)=' "$TEST_ROOT/environment"; then
-			fail 'OpenCode wrapper sets a dropped variable'
-		fi
+	grep -qxF OPENCODE_DISABLE_AUTOUPDATE=1 "$TEST_ROOT/environment"
+	if grep -qE '^OPENCODE_(ENABLE_EXA|DISABLE_CLAUDE_CODE_SKILLS|DISABLE_EXTERNAL_SKILLS|DISABLE_LSP_DOWNLOAD)=' "$TEST_ROOT/environment"; then
+		fail 'OpenCode wrapper sets a dropped variable'
 	fi
 	printf '%s\0' '' 'two words' '--flag' >"$TEST_ROOT/expected-argv"
 	cmp "$TEST_ROOT/expected-argv" "$TEST_ROOT/argv"
@@ -51,10 +49,10 @@ for wrapper in "${wrappers[@]}"; do
 	run_status 1 env INSPECT_STATUS=9 "$wrapper"
 	cmp "$TEST_ROOT/expected-trace" "$CONSUMER_TRACE"
 done
-printf '%s\n' 'ok - Pi/OpenCode normal and sandbox wrappers preserve order, environment, argv and status'
+printf '%s\n' 'ok - OpenCode normal and sandbox wrappers preserve order, environment, argv and status'
 
 read -r -a wrappers <<<"$REQUIRED_CONSUMER_WRAPPERS"
-[[ ${#wrappers[@]} == 4 ]] || fail 'missing required consumer variants'
+[[ ${#wrappers[@]} == 2 ]] || fail 'missing required consumer variants'
 for wrapper in "${wrappers[@]}"; do
 	run_status 1 "$wrapper"
 	grep -qF 'not commissioned' "$TEST_ROOT/stderr"
