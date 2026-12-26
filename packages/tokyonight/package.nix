@@ -1,8 +1,7 @@
-# Use Tokyo Night's own exports where available. Other clients can read the
-# named colors from palette.json without loading Neovim at runtime.
+# Tokyo Night's OpenCode export lists the named colors separately from the
+# UI roles. Claude, Codex and tmux use those colors with their own roles.
 {
   jq,
-  neovim-unwrapped,
   runCommandLocal,
   vimPlugins,
 }:
@@ -13,10 +12,7 @@ let
 in
 runCommandLocal "tokyonight-${style}"
   {
-    nativeBuildInputs = [
-      jq
-      neovim-unwrapped
-    ];
+    nativeBuildInputs = [ jq ];
     passthru.ghosttyName = name;
   }
   ''
@@ -26,7 +22,5 @@ runCommandLocal "tokyonight-${style}"
     test -s "$out/ghostty"
     test -s "$out/tokyonight.tmTheme"
 
-    export HOME="$TMPDIR"
-    nvim -u NONE -i NONE -l ${./palette.lua} ${theme} ${style} |
-      jq -Se . > "$out/palette.json"
+    jq -Se '.defs' ${theme}/extras/opencode/${name}.json > "$out/palette.json"
   ''
