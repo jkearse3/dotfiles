@@ -104,7 +104,7 @@ local function resolve(repo, source, run)
 		return require("lib.jj_file_history").trace(source.path, run)
 	end
 	if source.kind == "bookmarks" then
-		return diff.list_bookmarks(repo, run)
+		return diff.list_bookmark_choices(repo, run)
 	end
 	if source.kind == "bookmark" then
 		local bookmarks, err = diff.list_bookmarks(repo, run)

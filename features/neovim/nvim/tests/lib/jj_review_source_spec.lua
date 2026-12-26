@@ -395,6 +395,48 @@ describe("unified JJ review sources", function()
 		end
 	)
 
+	it("puts every nearest descendant bookmark before older and farther bookmarks", function()
+		jj("new", middle, "-m", "other branch")
+		jj("bookmark", "create", '"z,topic"', "side", "-r", "@")
+		jj("new", "-m", "farther")
+		jj("bookmark", "create", "ahead", "-r", "@")
+		jj("edit", middle)
+		local before = operation()
+		local choices = assert(resolve({ kind = "bookmarks" }))
+		assert.are.same(
+			{ "feature", "side", "z,topic", "ahead", "alias", "base" },
+			vim.tbl_map(function(choice)
+				return choice.name
+			end, choices)
+		)
+		assert.are.equal(before, operation())
+	end)
+
+	it("falls back to bookmarks on the nearest ancestor above a finished stack", function()
+		jj("new")
+		local choices = assert(resolve({ kind = "bookmarks" }))
+		assert.are.same(
+			{ "feature", "alias", "base" },
+			vim.tbl_map(function(choice)
+				return choice.name
+			end, choices)
+		)
+	end)
+
+	it("still opens the picker for a single bookmark", function()
+		jj("bookmark", "delete", "alias", "base")
+		local entries
+		fzf.fzf_exec = function(items)
+			entries = items
+		end
+		sources.pick_bookmark()
+		assert.is_true(vim.wait(5000, function()
+			return entries ~= nil
+		end))
+		assert.are.equal(1, #entries)
+		assert.matches("\tfeature", entries[1], 1, true)
+	end)
+
 	it("uses bookmark picker entry identity and never displays a patch in its picker", function()
 		local entries, options
 		fzf.fzf_exec = function(items, opts)
@@ -411,12 +453,8 @@ describe("unified JJ review sources", function()
 		local previous = vim.api.nvim_get_current_buf()
 		options.actions().enter({ "not an entry" })
 		assert.are.equal(previous, vim.api.nvim_get_current_buf())
-		for _, item in ipairs(entries) do
-			if item:find("\tfeature", 1, true) then
-				options.actions().enter({ item })
-				break
-			end
-		end
+		assert.matches("\tfeature", entries[1], 1, true)
+		options.actions().enter({ entries[1] })
 		wait_for("changed files")
 		assert.matches("alias,base..feature", text(), 1, true)
 	end)

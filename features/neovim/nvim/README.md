@@ -56,6 +56,10 @@ file. There is no mandatory file-scope picker.
 | `<leader>jc` | Changes with review comments; Enter reviews one, Ctrl-X deletes its comments.                                                                         |
 | `<leader>jx` | Cancel pending source lookup and outstanding review requests, including from a source-file buffer.                                                    |
 
+`<leader>jb` puts bookmarks on `@` or the nearest bookmarked descendants first.
+If there are none, it puts the nearest bookmarked ancestors first. Both groups
+stay alphabetical. Even a single candidate opens in the picker for confirmation.
+
 Use `:JjReview <id>` to review a revision against its parents without a bookmark
 or a history search. A unique prefix works. With a change ID, `R` follows
 rewrites. With a commit ID, it keeps that exact version. An invalid or ambiguous

@@ -36,7 +36,10 @@ local jj_id = require("lib.jj_id")
 ---@field name string
 ---@field target any[] Targets reported by JJ; normal bookmarks have exactly one commit ID.
 ---@field remote? boolean
----@field display? string Picker label added by `list_bookmarks`.
+
+---@class lib.jj_diff.BookmarkChoice
+---@field name string Original local bookmark name for range resolution.
+---@field display string Single-line name for the picker.
 
 ---@class lib.jj_diff.Location
 ---@field path string Root-relative working-copy path.
@@ -214,19 +217,15 @@ function M.annotate_line(repo, path, line, runner)
 	return attribution
 end
 
---- Lists local bookmarks with at least one target and adds picker labels.
----@param repo string Repository root.
----@param runner lib.jj_diff.Runner Read-only query runner.
----@return lib.jj_diff.Bookmark[]? bookmarks
----@return string? error
-function M.list_bookmarks(repo, runner)
+--- Both the picker and range lookup start with JJ's alphabetical bookmark order.
+local function bookmark_rows(repo, runner, template)
 	local output, err = runner({
 		"bookmark",
 		"list",
 		"--sort",
 		"name",
 		"-T",
-		'json(self) ++ "\\n"',
+		template,
 		"--color",
 		"never",
 	}, repo)
@@ -234,8 +233,16 @@ function M.list_bookmarks(repo, runner)
 		return nil, err
 	end
 
-	local refs
-	refs, err = json_lines(output)
+	return json_lines(output)
+end
+
+--- Lists local bookmarks with at least one target for range resolution.
+---@param repo string Repository root.
+---@param runner lib.jj_diff.Runner Read-only query runner.
+---@return lib.jj_diff.Bookmark[]? bookmarks
+---@return string? error
+function M.list_bookmarks(repo, runner)
+	local refs, err = bookmark_rows(repo, runner, 'json(self) ++ "\\n"')
 	if not refs then
 		return nil, err
 	end
@@ -252,11 +259,42 @@ function M.list_bookmarks(repo, runner)
 		end
 		local target = bookmark.target and bookmark.target[1]
 		if not bookmark.remote and target ~= nil and target ~= vim.NIL then
-			bookmark.display = display_text(bookmark.name)
 			table.insert(bookmarks, bookmark)
 		end
 	end
 	return bookmarks
+end
+
+--- Lists local bookmarks on @ or the nearest bookmarked descendants first, falling
+--- back to the nearest bookmarked ancestors. Both groups retain JJ's name order.
+---@param repo string Repository root.
+---@param runner lib.jj_diff.Runner Read-only query runner.
+---@return lib.jj_diff.BookmarkChoice[]? choices
+---@return string? error
+function M.list_bookmark_choices(repo, runner)
+	local template = [[
+		if(!remote && present, json({
+			"name" => name.substr(0),
+			"nearest" => if(normal_target, normal_target.contained_in(
+				"coalesce(roots(@:: & bookmarks()), heads(::@ & bookmarks()))"
+			), false),
+		}) ++ "\n")
+	]]
+	local rows, err = bookmark_rows(repo, runner, template)
+	if not rows then
+		return nil, err
+	end
+	local nearest, others = {}, {}
+	for _, row in ipairs(rows) do
+		if type(row.name) ~= "string" or row.name == "" or type(row.nearest) ~= "boolean" then
+			return nil, "JJ returned invalid bookmark choice"
+		end
+		table.insert(row.nearest and nearest or others, {
+			name = row.name,
+			display = display_text(row.name),
+		})
+	end
+	return vim.list_extend(nearest, others)
 end
 
 --- Finds sorted normal bookmark names that point to a commit.
