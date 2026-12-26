@@ -6,10 +6,7 @@
 let
   jj-starship-prompt = pkgs.writeShellApplication {
     name = "jj-starship-prompt";
-    runtimeInputs = [
-      pkgs.jujutsu
-      pkgs.repo.jjx
-    ];
+    runtimeInputs = [ pkgs.jujutsu ];
     text = builtins.readFile ./jj-starship-prompt.sh;
   };
 in
@@ -26,7 +23,7 @@ in
       format = lib.concatStrings [
         "$username$hostname$directory"
         "$git_branch$git_commit$git_state"
-        "$git_status\${custom.jj}$cmd_duration"
+        "$git_status$vcs$cmd_duration"
         "$line_break"
         "$character"
         "$line_break"
@@ -41,9 +38,16 @@ in
         show_milliseconds = true;
         min_time = 0;
       };
+      # Keep Git visible in colocated checkouts. Let Starship detect jj
+      # instead of starting a shell and running jj root on every prompt.
+      vcs = {
+        order = [ "jj" ];
+        jj_modules = "\${custom.jj}";
+      };
       custom.jj = {
         command = "jj-starship-prompt";
-        when = "jj root 2>/dev/null";
+        when = true;
+        shell = [ "${pkgs.bash}/bin/sh" ];
         format = "$output ";
         unsafe_no_escape = true;
         description = "Combined jj status with per-segment ANSI colors";

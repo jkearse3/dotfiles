@@ -3,4 +3,5 @@
 {
   homeManager = ./home-manager.nix;
   darwin = ./darwin.nix;
+  checks = ./checks.nix;
 }
