@@ -453,13 +453,22 @@ describe("unified JJ review sources", function()
 		return entries, options
 	end
 
+	local function bookmark_rows(entries)
+		return vim.tbl_map(function(entry)
+			local plain = fzf.utils.strip_ansi_coloring(entry)
+			local fields = vim.split(plain, "\t", { plain = true })
+			assert.are.equal(4, #fields)
+			return { vim.trim(fields[2]), fields[3], vim.trim(fields[4]) }
+		end, entries)
+	end
+
 	local function filter_bookmarks(entries, options, query)
 		local args = { "fzf", "--filter", query }
 		for flag, value in pairs(options.fzf_opts) do
 			args[#args + 1] = value == true and flag or (flag .. "=" .. value)
 		end
 		local result = vim.system(args, { stdin = entries, text = true }):wait()
-		assert.are.equal(0, result.code, result.stderr)
+		assert.is_true(result.code == 0 or result.code == 1, result.stderr)
 		return vim.split(result.stdout, "\n", { plain = true, trimempty = true })
 	end
 
@@ -471,33 +480,54 @@ describe("unified JJ review sources", function()
 		jj("edit", middle)
 		local entries, options = pick_bookmark()
 		assert.are.same({
-			"001\tfeature\tfeature",
-			"002\tcurrent\tmiddle",
-			"003\talias\tbase",
-			"004\tbase\tbase",
-			"005\tanother\telsewhere",
-		}, entries)
+			{ "above", "feature", "feature" },
+			{ "here", "current", "middle" },
+			{ "trunk", "alias", "base" },
+			{ "trunk", "base", "base" },
+			{ "other", "another", "elsewhere" },
+		}, bookmark_rows(entries))
 		assert.are.equal("pos(2)", options.keymap.fzf.load)
-		options.actions().enter({ entries[2] })
+		assert.are.same({}, filter_bookmarks(entries, options, "here"))
+		options.actions().enter(filter_bookmarks(entries, options, "current"))
 		wait_for("alias,base..current")
 	end)
+
+	it(
+		"highlights the nearest bookmark without marking an unbookmarked revision as here",
+		function()
+			jj("new", "-m", "farther")
+			jj("bookmark", "create", "tip", "-r", "@")
+			jj("edit", middle)
+			local entries, options = pick_bookmark()
+			assert.are.equal("pos(2)", options.keymap.fzf.load)
+			assert.are.same({
+				{ "above", "tip", "farther" },
+				{ "above", "feature", "feature" },
+				{ "below", "alias", "base" },
+				{ "below", "base", "base" },
+			}, bookmark_rows(entries))
+			assert.matches(fzf.utils.ansi_from_hl("Comment", "above "), entries[1], 1, true)
+			assert.matches(fzf.utils.ansi_from_hl("Special", "above "), entries[2], 1, true)
+		end
+	)
 
 	it("still opens the picker for one bookmark without a description", function()
 		jj("bookmark", "delete", "alias", "base")
 		jj("describe", "-m", "")
 		local entries = pick_bookmark()
-		assert.are.same({ "001\tfeature\t" }, entries)
+		assert.are.same({ { "here", "feature", "" } }, bookmark_rows(entries))
 	end)
 
 	it("shows one safe subject line and matches only the bookmark name in fzf", function()
 		jj("describe", "-m", "base\tchanges\n\nbody")
 		local entries, options = pick_bookmark()
 		assert.are.same({
-			"001\tfeature\tbase changes",
-			"002\talias\tbase",
-			"003\tbase\tbase",
-		}, entries)
-		assert.are.same({ entries[3] }, filter_bookmarks(entries, options, "base"))
+			{ "here", "feature", "base changes" },
+			{ "below", "alias", "base" },
+			{ "below", "base", "base" },
+		}, bookmark_rows(entries))
+		local matches = filter_bookmarks(entries, options, "base")
+		assert.are.same({ { "below", "base", "base" } }, bookmark_rows(matches))
 	end)
 
 	it("keeps the nearest bookmark first when name scores tie and its subject is longer", function()
@@ -506,9 +536,9 @@ describe("unified JJ review sources", function()
 		jj("describe", "-m", "longer subject")
 		local entries, options = pick_bookmark()
 		assert.are.same({
-			"002\ttopic-a\tlonger subject",
-			"005\ttopic-b\tbase",
-		}, filter_bookmarks(entries, options, "topic"))
+			{ "here", "topic-a", "longer subject" },
+			{ "below", "topic-b", "base" },
+		}, bookmark_rows(filter_bookmarks(entries, options, "topic")))
 	end)
 
 	it("uses bookmark picker entry identity and never displays a patch in its picker", function()
@@ -518,6 +548,7 @@ describe("unified JJ review sources", function()
 		table.sort(keys)
 		assert.are.same({ "ctrl-l", "enter" }, keys)
 		local previous = vim.api.nvim_get_current_buf()
+		options.actions().enter({})
 		options.actions().enter({ "not an entry" })
 		assert.are.equal(previous, vim.api.nvim_get_current_buf())
 		assert.matches("\tfeature", entries[1], 1, true)
@@ -532,7 +563,9 @@ describe("unified JJ review sources", function()
 		fzf.fzf_exec = function(items, opts)
 			entries, options = items, opts
 		end
-		bookmark_options.actions()["ctrl-l"]({ bookmark_entries[1] })
+		bookmark_options
+			.actions()
+			["ctrl-l"](filter_bookmarks(bookmark_entries, bookmark_options, "feature"))
 		assert.is_true(vim.wait(5000, function()
 			return entries ~= nil
 		end))

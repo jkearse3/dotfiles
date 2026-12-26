@@ -397,6 +397,35 @@ function M.open_working()
 	end
 end
 
+--- Keeps the unstyled name in its own search field. The hidden index survives
+--- fzf stripping the label and subject colors on selection.
+---@param bookmarks lib.jj_diff.BookmarkChoice[]
+---@return string[] entries
+---@return integer initial
+local function bookmark_entries(bookmarks)
+	local name_width = 0
+	local initial
+	for index, bookmark in ipairs(bookmarks) do
+		if bookmark.nearest and not initial then
+			initial = index
+		end
+		name_width = math.max(name_width, vim.fn.strdisplaywidth(bookmark.display))
+	end
+
+	local entries = {}
+	local ansi = require("fzf-lua.utils").ansi_from_hl
+	local column = math.min(name_width, math.floor(vim.o.columns / 2))
+	for index, bookmark in ipairs(bookmarks) do
+		local label =
+			ansi(bookmark.nearest and "Special" or "Comment", ("%-6s"):format(bookmark.relation))
+		local padding =
+			string.rep(" ", math.max(1, column - vim.fn.strdisplaywidth(bookmark.display) + 1))
+		local subject = ansi("Comment", bookmark.subject)
+		entries[index] = table.concat({ index, label, bookmark.display, padding .. subject }, "\t")
+	end
+	return entries, initial or 1
+end
+
 --- Selects a local bookmark, then opens its first-parent bookmark or trunk range in the shared
 --- overview, or lists the range's revisions in the revision picker.
 function M.pick_bookmark()
@@ -405,40 +434,32 @@ function M.pick_bookmark()
 		return
 	end
 	inspect(repo, { kind = "bookmarks" }, function(bookmarks)
-		local entries, lookup = {}, {}
-		local name_width = 0
-		local initial
-		for index, bookmark in ipairs(bookmarks) do
-			if bookmark.nearest and not initial then
-				initial = index
-			end
-			name_width = math.max(name_width, vim.fn.strdisplaywidth(bookmark.display))
-			local entry = string.format("%03d\t%s\t%s", index, bookmark.display, bookmark.subject)
-			entries[#entries + 1], lookup[entry] = entry, bookmark
-		end
-		if #entries == 0 then
+		if #bookmarks == 0 then
 			vim.notify("No local JJ bookmarks", vim.log.levels.INFO)
 			return
 		end
+		local entries, initial = bookmark_entries(bookmarks)
 		require("fzf-lua").fzf_exec(entries, {
 			prompt = "JJ bookmark range> ",
 			-- Position the cursor only on open. Search and clearing the query stay native.
-			keymap = { fzf = { load = ("pos(%d)"):format(initial or 1) } },
+			keymap = { fzf = { load = ("pos(%d)"):format(initial) } },
 			fzf_opts = {
 				["--sync"] = true,
+				["--ansi"] = true,
 				["--delimiter"] = "\t",
+				["--tabstop"] = "1",
 				["--with-nth"] = "2..",
 				-- fzf numbers search fields after hiding the entry ID.
-				["--nth"] = "1",
+				["--nth"] = "2",
 				-- The default length tie-break counts the subject too.
 				["--tiebreak"] = "index",
-				["--tabstop"] = tostring(math.min(name_width + 2, math.floor(vim.o.columns / 2))),
 				["--header"] = "Nearest older first-parent bookmark or trunk fork point -> selected bookmark\nEnter: file overview (no patches loaded)  Ctrl-L: list its revisions",
 			},
 			actions = function()
 				local function selected_range(open)
 					return function(selected)
-						local bookmark = lookup[selected[1]]
+						local id = selected[1] and selected[1]:match("^(%d+)\t")
+						local bookmark = bookmarks[tonumber(id)]
 						if not bookmark then
 							return
 						end
