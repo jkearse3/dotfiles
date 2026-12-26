@@ -49,6 +49,7 @@ end
 
 -- Tabs
 rex.bind("ctrl+b>c", "client.tab.new")
+rex.bind("ctrl+b>u", "client.tab.unread", { unread = true })
 rex.bind("ctrl+b>,", "client.tab.rename")
 rex.bind("ctrl+b>shift+t", "client.tab.rename")
 rex.bind("ctrl+b>shift+x", "client.tab.close")
