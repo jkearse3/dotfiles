@@ -20,10 +20,22 @@ the user what it asks.
 Read `references/rex.md` now: it names Rex's own command guide and the facts
 that override it.
 
-## Conventions
+## Helper agents
 
-- Start an agent program interactively, the way the user would, so the user can
-  watch it work and step in; never in a headless or print mode.
+- Choose a launcher that respects the task's authority. Check overrides before
+  relying on these configured defaults.
+  - Codex uses workspace-write with on-request approvals and automatic review.
+    Under active nono, the local `nono-codex` launcher can bypass both inner
+    controls unless given explicit permission settings.
+  - Claude Code uses auto mode. OpenCode broadly allows actions and denies
+    questions. Its shared service is disabled here.
+  - Follow `nono` to check the outer sandbox. A separate temp directory alone
+    cannot confine a helper's writes.
+- Never widen access or change to a less restricted launcher to deliver a
+  report. If the task or delivery cannot stay within existing access, report the
+  blocker.
+- Start the helper interactively so the user can step in. Pass OpenCode its task
+  with `--prompt` because it treats a bare argument as a directory.
 - Tell an agent you start, in its task, that another agent started it and which
   file to write its report to, and that the report names anything that blocked
   or failed, such as a missing file, a broken credential, or a tool that failed
@@ -57,6 +69,3 @@ that override it.
   directory's `.envrc`; run the project's commands through `direnv exec .`, and
   when direnv reports the `.envrc` blocked, ask the user to allow it rather than
   running `direnv allow`.
-- Start agents with their plain CLI (`claude`, `opencode`). Sandboxed launchers
-  such as `nono-claude` cannot write to your temporary directory. OpenCode reads
-  a bare argument as a directory. Pass its task with `--prompt`.

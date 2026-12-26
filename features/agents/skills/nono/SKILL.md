@@ -16,10 +16,12 @@ Rules for `nono` sandbox detection and repo-local profile overlays.
 - Treat `NONO_CAP_FILE` as the signal that the current process is running inside
   `nono`.
 - If `NONO_CAP_FILE` is absent, do not assume `nono` is active.
-- The wrapper grants only the launch directory, plus, in a linked Git worktree
-  or secondary jj workspace, its shared Git common dir and jj repo dir. Launch
-  at the workspace root, because a subdirectory launch cannot write the
-  workspace's own `.jj`/`.git`.
+- Launch at the workspace root for the working directory grant. The wrapper also
+  requests access to shared Git and jj metadata when it resolves them from a
+  linked worktree or secondary workspace.
+- Check the active grants with `nono why --self --path PATH --op write` before
+  relying on a boundary. Profiles, overlays and launcher flags can grant more.
+  The coding profile inherits macOS writes across `/private/tmp`.
 
 ## Profiles
 
