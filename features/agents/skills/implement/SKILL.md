@@ -1,23 +1,19 @@
 ---
 name: implement
 description: >-
-  Splits an agreed change in a jj repository into reviewable concerns before
-  editing, verifies and lands each in turn, then reviews and fixes the result
-  with diff-fix unless the user defers review for a draft. Use when the user
-  asks to implement, build, or carry out a change from a request, issue, plan,
-  note, or spec, to draft or iterate on a change without review yet, or says a
-  draft is ready for review. Not for fixing findings on other finalized work
-  (use diff-fix), read-only investigation or review, Git-only checkouts, or
-  publication.
+  Builds an agreed change in a jj repository, checks the requested behavior and
+  lands each concern, then runs diff-fix unless review is deferred. Use when the
+  user asks to implement a request, issue, plan, note or spec, to draft or
+  iterate without review yet, or says a draft is ready for review. Not for
+  fixing findings on other finalized work (use diff-fix), read-only
+  investigation or review, Git-only checkouts or publication.
 ---
 
 # Implement
 
-Turn a described change into finalized, independently valid revisions on the
-user's current branch, then review and fix them with `diff-fix` unless the user
-defers review. This session owns the work and the run record: it agrees what
-will change, then builds, verifies, and lands one revision at a time from the
-code already landed.
+Establish what would demonstrate success before editing. Build and verify one
+concern at a time. Use `finalize-changes` to shape history and `diff-fix` for
+independent review and repairs.
 
 ## Input
 
@@ -49,29 +45,15 @@ code already landed.
   A run whose revisions all left that set, such as earlier work under a reused
   bookmark name or a draft that was abandoned or landed, is ignored.
 
-## Outcomes
+## Branch
 
-Hold these throughout, choosing the jj commands; when one cannot hold, that
-needs the user.
-
-- **One branch.** The run works on the branch `@` sits on (`mutable() & ::@-`)
-  plus the revisions it adds. It starts only from an empty, undescribed `@` on a
-  linear branch of described revisions; otherwise stop and say why. When the
-  request names a revision off that branch, ask the user to check out its
-  branch.
-- **Valid history.** Every revision the run creates or changes holds one
-  concern, is described as `finalize-changes`'
-  `references/revision-descriptions.md` requires, and is valid on its own under
-  `finalize-changes`' Sequencing. A change lands in a new revision or in the
-  existing revision whose concern it belongs to, and later revisions that use it
-  are updated to match.
-- **Nothing else moves.** No revision off the branch changes. On it, folds and
-  conflict resolutions rewrite only the task's stack, plus any revision the
-  request names.
-- **A bookmark marks the tip.** The task bookmark always points at the branch's
-  tip.
-- **A clean working copy.** Between changes and when asking the user, as at the
-  end, `@` is an empty child of the tip with no unlanded attempt on the branch.
+- Start from an empty, undescribed `@` above a linear branch of described
+  revisions. Stop otherwise. Work on `mutable() & ::@-` and the revisions you
+  add. If the target is elsewhere, ask the user to check out its branch.
+- Rewrite only the task's stack and revisions the user names on that branch.
+  Check descendants first. Stop before moving unrelated work.
+- Keep the task bookmark at the tip and an empty `@` directly above it between
+  concerns, when asking the user and at the end.
 - **Resumable.** `run.md` holds enough to resume after compaction.
 
 Store:
@@ -115,33 +97,21 @@ The record holds:
 - `Outcome`, written at the end, with `diff-fix`'s outcome appended when a
   review runs.
 
-## Loop
+## Build and verify
 
-1. **Confirm the outcome and order.**
-   - If the input leaves the behavior or a decision expensive to change later
-     unsettled, use `spec` and get agreement before building. Record the
-     agreement in `Spec`; it bounds the work.
-   - Before editing, read Sequencing in `finalize-changes`. Record each
-     independently landable concern in dependency order under `Revisions`,
-     preserving agreed milestone boundaries and order.
-   - For distinct behaviors that must land together, record what would break if
-     either landed first.
-2. **Build and verify the next revision.**
-   - Edit only the next concern. If you discover another, update the remaining
-     order before working on it.
-   - Establish the authorized parent or fold target before editing, and put a
-     fresh working copy where the change belongs.
-   - The same agent plans, edits, and runs the applicable checks, noting any
-     defect it suspects but cannot settle; the final review covers the rest.
-   - Do not pause between planning and editing unless:
-     - a user-owned decision the handover, if any, does not cover remains;
-     - the work would add, change, or remove a piece, as `spec`'s Depth section
-       defines it, that the agreed `Approach` does not list and no handover
-       covers; or
-     - the work would depart from the agreement in a way no handover covers.
-   - If that happens during editing, stop before landing, keep any unfinished
-     work separate from the verified tip, and present the deviation and
-     evidence.
+1. **Plan the evidence.** Agree on unsettled behavior or costly decisions
+   through `spec` before building. For each criterion, identify the result a
+   caller can observe and how to check it. Reproduce the symptom or capture the
+   baseline before editing when the comparison needs it.
+2. **Order the work.** Follow Sequencing in `finalize-changes`. Keep agreed
+   milestones and dependencies in order. Identify the owning revision for each
+   fix and the parent for each new concern. Record the plan and update it if the
+   scope changes.
+3. **Build one concern.** Start with a fresh working copy at its target. Have
+   the same builder plan, edit and check it. If a user decision, departure from
+   scope or change to a piece (see Depth in `spec`) falls outside the agreement
+   and any handover, stop before landing. Keep unfinished work separate and show
+   the user what needs agreement and why.
    - If delegating, give the agent the path to `run.md`, the authorized target,
      scope, and expected evidence. It edits only the task working copy and does
      not change the revision stack, move the working copy, or delegate further.
@@ -149,30 +119,25 @@ The record holds:
      choice the agreement did not settle with the option it rejected, and any
      unsettled suspected defects, or explains what blocks the change. This
      session owns finalization.
-3. **Land, record, and repeat.**
-   - Verify that the diff serves the agreed criteria and the checks cover the
-     tree that lands, then land it with `finalize-changes`.
-   - After a fold, inspect the affected descendants. Resolve conflicts in
-     dependency order only within the authorized stack, preserving each
-     revision's intent, and rerun affected checks, including at the tip.
-   - Do not continue with unresolved conflicts or known failures.
-   - Before advancing an agreed milestone, confirm its checks pass at its tip;
-     reuse results under Evidence and Checks in `diff-review`'s
-     `references/reviewer.md`.
-   - Move the concern from planned to landed, record its verification and
-     choices, and update any affected entries after a fold.
-   - Take the next revision from what is now landed.
-   - When no work remains, confirm the agreed criteria. When review is deferred,
-     then review the whole draft once for defects as the Trace section of
-     `diff-review`'s `references/reviewer.md` traces them, judged by
-     `references/findings.md`, fixing what it finds and recording what it cannot
-     settle, since no other review may run before the draft is used.
+4. **Compare.** Exercise the behavior with the project's tools and run
+   applicable repository checks. Compare each observation with its expected
+   result. Distinguish failed checks from behavior you could not observe.
+   Explain gaps and stop on unresolved failures.
+5. **Land.** Check the diff against the agreement and the tested tree. Follow
+   `finalize-changes`. After a fold, inspect affected descendants in order,
+   resolve conflicts only within scope and check the affected revisions through
+   the tip. Never advance with conflicts. Check each milestone at its tip. Reuse
+   results only under Evidence and Checks in `diff-review`'s
+   `references/reviewer.md`. Update progress before the next concern.
+6. **Confirm the outcome.** Check all criteria against the combined result. If
+   independent review is deferred, self-review the whole draft once using Trace
+   in `diff-review`'s `references/reviewer.md` and its `findings.md`. Fix
+   defects and keep any unresolved concerns visible.
 
 ## Review
 
-- Review when the loop ends `done` having created or changed a revision and
-  review is not deferred, and, without building, when the user says a draft is
-  ready or asks to review it.
+- Review after completing the build if any revision changed and review is not
+  deferred. When asked to review a ready draft, go straight to review.
 - The review covers the reviewed runs: this run, if any, and the bookmark's
   deferred runs.
 - Follow `diff-fix` on the revisions from the earliest mutable one a reviewed
