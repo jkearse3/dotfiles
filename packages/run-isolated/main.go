@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -24,6 +25,9 @@ import (
 //go:embed profile.json
 var profile []byte
 
+// Nix sets the absolute executable. Go tests supply nono on PATH.
+var nonoPath = "nono"
+
 func main() {
 	cli.Main(newCommand())
 }
@@ -35,11 +39,13 @@ func newCommand() *cobra.Command {
 		Long: `Run one foreground command offline under nono, with a fresh working
 directory, home and temporary directory. Its files are discarded on return.
 
-COMMAND is found on the calling PATH or given by path. Its children get
-/usr/bin:/bin. The profile grants reads of the executable, system runtimes
-and the Nix store. Pass fixtures on stdin and collect results on stdout.
-Keep setup and cleanup inside the command. Shell redirections in the caller
-are outside the sandbox.`,
+COMMAND is found on the calling PATH or given by path. Its children inherit
+absolute PATH entries in order, defaulting to /usr/bin:/bin if there are none.
+Listing a directory grants no access to it.
+The profile allows reads of the executable, system runtimes and the Nix store.
+
+Pass fixtures on stdin and collect results on stdout. Keep setup and cleanup
+inside the command. Shell redirections in the caller are outside the sandbox.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if cmd.ArgsLenAtDash() != 0 || len(args) == 0 || args[0] == "" {
 				return errors.New("expected -- followed by a command")
@@ -74,10 +80,11 @@ are outside the sandbox.`,
 				return err
 			}
 
-			check := exec.Command("nono")
+			check := exec.Command(nonoPath)
 			check.Stdin = cmd.InOrStdin()
 			check.Stdout = cmd.OutOrStdout()
 			check.Stderr = cmd.ErrOrStderr()
+			check.Env = []string{"PATH=" + childPath(os.Getenv("PATH"))}
 
 			err = runCheck(check, parent, program, args[1:])
 			if exit, ok := errors.AsType[*exec.ExitError](err); ok {
@@ -91,6 +98,21 @@ are outside the sandbox.`,
 			return err
 		},
 	}
+}
+
+// Empty and relative entries would search the disposable working directory.
+func childPath(path string) string {
+	var dirs []string
+	for _, dir := range filepath.SplitList(path) {
+		if filepath.IsAbs(dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	if len(dirs) == 0 {
+		return "/usr/bin:/bin"
+	}
+
+	return strings.Join(dirs, string(os.PathListSeparator))
 }
 
 // Sandbox path permissions cannot revoke a caller's open files or sockets.
@@ -143,7 +165,7 @@ func runCheck(check *exec.Cmd, parent, program string, args []string) (err error
 	// nono protects its own state under HOME. Give it a separate home and
 	// keep caller credentials, repository pointers and NONO_* overrides out.
 	check.Dir = work
-	check.Env = []string{"HOME=" + control, "TMPDIR=" + temp, "PATH=/usr/bin:/bin"}
+	check.Env = append(check.Env, "HOME="+control, "TMPDIR="+temp)
 	// The profile grants directories relative to the work directory. Passing
 	// them with --allow would split a single path at each comma.
 	check.Args = append(check.Args, "wrap", "--silent", "--profile", policy,

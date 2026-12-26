@@ -58,6 +58,20 @@ func TestUsage(t *testing.T) {
 	}
 }
 
+func TestChildPath(t *testing.T) {
+	t.Parallel()
+
+	for path, want := range map[string]string{
+		":.:bin:/one:/two words:../bin:": "/one:/two words",
+		"":                               "/usr/bin:/bin",
+		"::bin":                          "/usr/bin:/bin",
+	} {
+		if got := childPath(path); got != want {
+			t.Errorf("childPath(%q) = %q, want %q", path, got, want)
+		}
+	}
+}
+
 func TestSetupFailure(t *testing.T) {
 	root := t.TempDir()
 	marker := filepath.Join(root, "started")
@@ -107,7 +121,7 @@ func TestProfile(t *testing.T) {
 		cmd := exec.Command("nono", args...)
 		// The profile grants $TMPDIR. Query it with the same private roots as runCheck.
 		cmd.Dir = work
-		cmd.Env = []string{"HOME=" + control, "TMPDIR=" + temp, "PATH=/usr/bin:/bin"}
+		cmd.Env = []string{"HOME=" + control, "TMPDIR=" + temp, "PATH=" + childPath(os.Getenv("PATH"))}
 		output, err := cmd.Output()
 		var result struct{ Status string }
 		if err != nil || json.Unmarshal(output, &result) != nil || result.Status != "denied" {
@@ -134,6 +148,12 @@ func TestIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(project)
+	nono, err := exec.LookPath("nono")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := project + ":" + filepath.Dir(nono) + ":/bin:/usr/bin"
+	t.Setenv("PATH", ".::bin:"+path+":")
 	t.Setenv("TMPDIR", tempLink)
 	t.Setenv("NONO_ALLOW", project)
 	t.Setenv("NONO_WRAPPER_DISABLE", "1")
@@ -147,6 +167,8 @@ func TestIsolation(t *testing.T) {
 	if err := os.WriteFile("check", []byte(`#!/bin/sh
 set -eu
 test "$1" = "--arg with spaces"
+test "$PATH" = "$3"
+if cat "$2" 2>/dev/null; then exit 7; fi
 test -z "${NONO_ALLOW-}${GIT_DIR-}${SSH_AUTH_SOCK-}${TEST_CREDENTIAL-}"
 test "$PWD" != "$HOME"
 test "$TMPDIR" != "$HOME"
@@ -172,7 +194,7 @@ exit 37
 	cmd := newCommand()
 	cmd.SetIn(strings.NewReader("fixture\n"))
 	marker := filepath.Join(project, ".jj", "repo", "marker")
-	got := clitest.Run(cmd, "--", "./check", "--arg with spaces", marker)
+	got := clitest.Run(cmd, "--", "./check", "--arg with spaces", marker, path)
 	if got.Status != 37 || got.Stdout != "fixture\n" || !strings.Contains(got.Stderr, "diagnostic") {
 		t.Errorf("check: %+v", got)
 	}
@@ -214,7 +236,7 @@ func TestReadOnlyFixture(t *testing.T) {
 	}
 	t.Setenv("TMPDIR", root)
 	fake := filepath.Join(other, "nono")
-	t.Setenv("PATH", other)
+	t.Setenv("PATH", other+":/bin:/usr/bin")
 	for _, exit := range []struct {
 		code   string
 		status int
