@@ -108,10 +108,10 @@ The record holds:
   `Input`, or an explanation that the work makes none;
 - `Revisions`: the remaining concerns in order and, separately, the revisions
   the run landed or changed, with their change and commit IDs, criteria served,
-  check commands and results, each noticeable choice the agreement did not
-  settle with the option it rejected, and unsettled suspected defects. If
-  interrupted, record any unfinished attempt and where to find it separately
-  from landed results;
+  check commands, results, tested commits and relevant conditions, each
+  noticeable choice the agreement did not settle with the option it rejected,
+  and unsettled suspected defects. If interrupted, record any unfinished attempt
+  and where to find it separately from landed results;
 - `Outcome`, written at the end, with `diff-fix`'s outcome appended when a
   review runs.
 
@@ -157,7 +157,8 @@ The record holds:
      revision's intent, and rerun affected checks, including at the tip.
    - Do not continue with unresolved conflicts or known failures.
    - Before advancing an agreed milestone, confirm its checks pass at its tip;
-     reuse results on the same tree.
+     reuse results under Evidence and Checks in `diff-review`'s
+     `references/reviewer.md`.
    - Move the concern from planned to landed, record its verification and
      choices, and update any affected entries after a fold.
    - Take the next revision from what is now landed.
@@ -181,6 +182,8 @@ The record holds:
     from `Spec`, or the visible changes `Spec` records in its place, with each
     criterion a `diff-fix:` decision amended replaced by its amended form;
   - the context: its exclusions and its unsettled suspected defects;
+  - the check evidence recorded under `Revisions` and any request for a fresh
+    run;
   - the user decisions: its settled decisions that count as user decisions, its
     `Decisions` prefixed neither `diff-fix:` nor `handover:`, and this one:
     fixes, conflict resolutions, and reshapes change only revisions a reviewed

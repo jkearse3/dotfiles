@@ -18,11 +18,11 @@ and decides what the user's decisions leave open. It never reviews the target,
 since the review must stay independent of whoever fixes; if the host cannot
 start a fresh reviewer, stop and report.
 
-Reviews share only the user's decisions, the decisions this session takes, and
-every review's confirmed findings. This session passes findings on without
-matching them; each review judges which still hold or keep recurring. Never
-lower the finding bar, edit criteria except as the Decisions section amends
-them, or phrase requests to suppress findings.
+Reviews share check evidence, the user's decisions, the decisions this session
+takes, and every review's confirmed findings. Pass findings on without matching
+them. Each review judges which still hold or keep recurring. Never lower the
+finding bar, edit criteria except as the Decisions section amends them, or
+phrase requests to suppress findings.
 
 ## Target
 
@@ -79,7 +79,9 @@ instead.
    review the criteria, the context, the check evidence, every user decision and
    every decision this session took so far, every earlier review's confirmed
    findings as its earlier findings, the request's declined candidates, and a
-   request to run the repository's checks at the tip. `blocked` stops the run.
+   request to cover the repository's checks at the tip. Include results from
+   earlier reviews and fixes, keeping the command, commit and relevant
+   conditions. Preserve explicit rerun requests. `blocked` stops the run.
 2. **Finish** when no confirmed finding is left to fix. Set aside for the Report
    any finding with no valid fix within the authority in Target. Check every
    affected revision and descendant, including any that would only be rebased.
@@ -117,11 +119,11 @@ instead.
    `references/revision-descriptions.md` sets, and sets it with
    `jj describe <owner> --message "$desc"`. It runs no other VCS mutation,
    touches no revision outside the target, and ends with `jj new <tip>`; the
-   next review checks its fixes. Per finding it returns `fixed` with the
-   revision it changed and each check it ran and the result, only once those
-   checks pass at the owner, `rejected` with evidence, or `needs-decision` with
-   the question, and it names any conflict it could not resolve. Decide each
-   `needs-decision` and `rejected` return for later rounds.
+   next review checks its fixes. Per finding it returns `fixed` only after
+   checks pass at the owner (give the revision, commands, tested commits,
+   results and relevant conditions), `rejected` with evidence, or
+   `needs-decision` with the question. It names any unresolved conflict. Decide
+   each `needs-decision` and `rejected` return for later rounds.
 
 4. **Check** what the fixer changed against the recorded commits. No revision
    but `@` may have joined or left `descendants(<target's first revision>)`,

@@ -64,14 +64,17 @@ tests read by name alone, as unreached.
 
 ## Evidence and Checks
 
-Prefer what the trace gathered, then admissible check evidence, before running a
-check. A check evidence entry is admissible for a revision whose tree equals the
-entry's commit (`jj diff --from <entry> --to <rev>` is empty). Run a check only
-to settle a suspected defect or decide a criterion, except tip checks: when
-requested, run the repository's checks at the target's tip and report each
-failure as a candidate owned by the revision that causes it. A criterion whose
-only decisive check would leave persistent state is `blocked`, naming that
-check.
+- Use the trace first. Run checks to settle a suspected defect, decide a
+  criterion or cover requested tip checks.
+- Reuse a passing result, including at the tip, only when you can confirm its
+  source, the same command, tree and other inputs that matter to the check. A
+  later failure must be resolved before the check can count as passing. Compare
+  trees with `jj diff --from <tested commit> --to <rev>` or Git's equivalent. An
+  empty diff alone says nothing about changed metadata, tools or services.
+- Run every requested check that lacks valid evidence or needs a fresh run by
+  request or repository policy. Report failures against the revision that causes
+  them. Report any check you cannot safely run as a coverage gap and mark
+  criteria that depend on it `blocked`.
 
 Check every earlier finding at the tip, and report it again only if it still
 holds. A declined candidate stays declined unless you find new evidence that
@@ -80,9 +83,10 @@ answers its decline, in which case raise it as a candidate with that evidence.
 ## Return
 
 - **Coverage:** granularity, behaviors and claims traced, unreached areas with
-  the missing evidence, references loaded, check evidence admitted and ignored,
-  known issues the target neither introduces nor worsens, and declined
-  candidates that stay declined, with their disproving evidence.
+  the missing evidence, references loaded, checks reused, rerun or skipped and
+  why, fresh results with command, commit and relevant conditions, known issues
+  the target neither introduces nor worsens, and declined candidates that stay
+  declined, with their disproving evidence.
 - **Criteria:** each `satisfied`, `not satisfied`, or `blocked`, with evidence.
 - **Candidates:** in the `findings.md` shape, every blocker your evidence
   supports, including one you judge borderline. Leave out what `findings.md`

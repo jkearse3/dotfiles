@@ -33,10 +33,11 @@ Take from the request and context:
 - **Context:** focus areas, non-goals, known issues, user decisions, and quoted
   evidence. Focus never narrows review; a non-goal excuses an absence, not a
   defect in changed behavior.
-- **Optional:** check evidence (command, commit it ran on, and result), earlier
-  findings on this target, declined candidates with their disproving evidence, a
-  follow-up baseline of commits an earlier review covered, and a tip checks
-  request to run the repository's checks at the target's tip.
+- **Optional:** check evidence (command, commit, result and relevant
+  conditions), earlier findings on this target, declined candidates with their
+  disproving evidence, a follow-up baseline of commits an earlier review
+  covered, and a request to cover the repository's checks at the tip or rerun
+  specific checks.
 
 Resolve the target:
 
