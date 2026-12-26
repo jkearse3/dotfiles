@@ -56,11 +56,12 @@ file. There is no mandatory file-scope picker.
 | `<leader>jc` | Changes with review comments; Enter reviews one, Ctrl-X deletes its comments.                                                                         |
 | `<leader>jx` | Cancel pending source lookup and outstanding review requests, including from a source-file buffer.                                                    |
 
-`<leader>jb` puts bookmarks on `@` or the nearest bookmarked descendants first.
-If there are none, it puts the nearest bookmarked ancestors first. Both groups
-stay alphabetical. Even a single candidate opens in the picker for confirmation.
-Each name appears beside the first line of its revision description. Typing
-searches bookmark names only.
+`<leader>jb` lists descendants above `@`, then follows the first parent toward
+trunk. Other bookmarks follow alphabetically. The cursor starts on `@`'s
+bookmark or the nearest bookmarked descendant, falling back to the nearest
+bookmarked ancestor. Tied candidates stay together in alphabetical order. Even a
+single candidate opens in the picker for confirmation. Each name appears beside
+the first line of its revision description. Typing searches bookmark names only.
 
 Use `:JjReview <id>` to review a revision against its parents without a bookmark
 or a history search. A unique prefix works. With a change ID, `R` follows

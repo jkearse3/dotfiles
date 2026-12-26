@@ -395,7 +395,15 @@ describe("unified JJ review sources", function()
 		end
 	)
 
-	it("puts every nearest descendant bookmark before older and farther bookmarks", function()
+	it("keeps long bookmark subjects intact when JJ wraps log output", function()
+		local subject = string.rep("long subject ", 40) .. "end"
+		jj("describe", "-m", subject)
+		jj("config", "set", "--repo", "ui.log-word-wrap", "true")
+		local choices = assert(resolve({ kind = "bookmarks" }))
+		assert.are.equal(subject, choices[1].subject)
+	end)
+
+	it("keeps tied descendants alphabetical between farther descendants and ancestors", function()
 		jj("new", middle, "-m", "other branch")
 		jj("bookmark", "create", '"z,topic"', "side", "-r", "@")
 		jj("new", "-m", "farther")
@@ -404,9 +412,15 @@ describe("unified JJ review sources", function()
 		local before = operation()
 		local choices = assert(resolve({ kind = "bookmarks" }))
 		assert.are.same(
-			{ "feature", "side", "z,topic", "ahead", "alias", "base" },
+			{ "ahead", "feature", "side", "z,topic", "alias", "base" },
 			vim.tbl_map(function(choice)
 				return choice.name
+			end, choices)
+		)
+		assert.are.same(
+			{ false, true, true, true, false, false },
+			vim.tbl_map(function(choice)
+				return choice.nearest
 			end, choices)
 		)
 		assert.are.equal(before, operation())
@@ -415,6 +429,10 @@ describe("unified JJ review sources", function()
 	it("falls back to bookmarks on the nearest ancestor above a finished stack", function()
 		jj("new")
 		local choices = assert(resolve({ kind = "bookmarks" }))
+		assert.are.equal("below", choices[1].relation)
+		assert.is_true(choices[1].nearest)
+		assert.is_false(choices[2].nearest)
+		assert.is_false(choices[3].nearest)
 		assert.are.same(
 			{ "feature", "alias", "base" },
 			vim.tbl_map(function(choice)
@@ -438,12 +456,31 @@ describe("unified JJ review sources", function()
 	local function filter_bookmarks(entries, options, query)
 		local args = { "fzf", "--filter", query }
 		for flag, value in pairs(options.fzf_opts) do
-			args[#args + 1] = flag .. "=" .. value
+			args[#args + 1] = value == true and flag or (flag .. "=" .. value)
 		end
 		local result = vim.system(args, { stdin = entries, text = true }):wait()
 		assert.are.equal(0, result.code, result.stderr)
 		return vim.split(result.stdout, "\n", { plain = true, trimempty = true })
 	end
+
+	it("opens in the middle of the stack and keeps unrelated bookmarks after trunk", function()
+		jj("bookmark", "create", "current", "-r", middle)
+		jj("new", base, "-m", "elsewhere")
+		jj("bookmark", "create", "another", "-r", "@")
+		jj("config", "set", "--repo", 'revset-aliases."trunk()"', "base")
+		jj("edit", middle)
+		local entries, options = pick_bookmark()
+		assert.are.same({
+			"001\tfeature\tfeature",
+			"002\tcurrent\tmiddle",
+			"003\talias\tbase",
+			"004\tbase\tbase",
+			"005\tanother\telsewhere",
+		}, entries)
+		assert.are.equal("pos(2)", options.keymap.fzf.load)
+		options.actions().enter({ entries[2] })
+		wait_for("alias,base..current")
+	end)
 
 	it("still opens the picker for one bookmark without a description", function()
 		jj("bookmark", "delete", "alias", "base")

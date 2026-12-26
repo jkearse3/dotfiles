@@ -41,6 +41,8 @@ local jj_id = require("lib.jj_id")
 ---@field name string Original local bookmark name for range resolution.
 ---@field display string Single-line name for the picker.
 ---@field subject string First description line, empty if undescribed, or a conflict label.
+---@field relation "above"|"here"|"below"|"trunk"|"other" Position relative to the working copy.
+---@field nearest boolean One of the initial candidates, including ties.
 
 ---@class lib.jj_diff.Location
 ---@field path string Root-relative working-copy path.
@@ -218,18 +220,9 @@ function M.annotate_line(repo, path, line, runner)
 	return attribution
 end
 
---- Both the picker and range lookup start with JJ's alphabetical bookmark order.
-local function bookmark_rows(repo, runner, template)
-	local output, err = runner({
-		"bookmark",
-		"list",
-		"--sort",
-		"name",
-		"-T",
-		template,
-		"--color",
-		"never",
-	}, repo)
+--- Runs a bookmark query that emits one JSON record per line.
+local function bookmark_rows(repo, runner, args)
+	local output, err = runner(args, repo)
 	if not output then
 		return nil, err
 	end
@@ -243,7 +236,16 @@ end
 ---@return lib.jj_diff.Bookmark[]? bookmarks
 ---@return string? error
 function M.list_bookmarks(repo, runner)
-	local refs, err = bookmark_rows(repo, runner, 'json(self) ++ "\\n"')
+	local refs, err = bookmark_rows(repo, runner, {
+		"bookmark",
+		"list",
+		"--sort",
+		"name",
+		"-T",
+		'json(self) ++ "\\n"',
+		"--color",
+		"never",
+	})
 	if not refs then
 		return nil, err
 	end
@@ -266,43 +268,80 @@ function M.list_bookmarks(repo, runner)
 	return bookmarks
 end
 
---- Lists local bookmarks on @ or the nearest bookmarked descendants first, falling
---- back to the nearest bookmarked ancestors. Both groups retain JJ's name order.
+--- Lists local bookmarks from descendants through @ to the first-parent trunk
+--- boundary. Tied candidates stay together in name order. Unrelated bookmarks
+--- come last in name order.
 ---@param repo string Repository root.
 ---@param runner lib.jj_diff.Runner Read-only query runner.
 ---@return lib.jj_diff.BookmarkChoice[]? choices
 ---@return string? error
 function M.list_bookmark_choices(repo, runner)
 	local template = [[
-		if(!remote && present, json({
-			"name" => name.substr(0),
-			"subject" => if(normal_target, normal_target.description().first_line(), "(conflicted)"),
-			"nearest" => if(normal_target, normal_target.contained_in(
-				"coalesce(roots(@:: & bookmarks()), heads(::@ & bookmarks()))"
-			), false),
-		}) ++ "\n")
+		with(self.contained_in("coalesce(roots(@:: & bookmarks()), heads(::@ & bookmarks()))"),
+		|nearest| local_bookmarks.map(|b| json({
+			"name" => b.name().substr(0),
+			"subject" => if(b.conflict(), "(conflicted)", description.first_line()),
+			"nearest" => nearest && !b.conflict(),
+			"relation" => stringify(coalesce(
+				if(b.conflict(), "other"),
+				if(self.contained_in("@"), "here"),
+				if(self.contained_in("present(trunk())"), "trunk"),
+				if(self.contained_in("@::"), "above"),
+				if(nearest || self.contained_in("first_ancestors(@) & (present(trunk())..@)"), "below"),
+				"other",
+			)),
+		}) ++ "\n").join(""))
 	]]
-	local rows, err = bookmark_rows(repo, runner, template)
+	local rows, err = bookmark_rows(repo, runner, {
+		"log",
+		"--no-graph",
+		"--config",
+		"ui.log-word-wrap=false",
+		"-r",
+		"bookmarks()",
+		"-T",
+		template,
+		"--color",
+		"never",
+	})
 	if not rows then
 		return nil, err
 	end
-	local nearest, others = {}, {}
+
+	-- JJ already orders children before parents. Move tied candidates together
+	-- without picking a branch, and show a conflicted name only once across targets.
+	local nearest = {}
+	local groups = { above = {}, here = nearest, below = {}, trunk = {}, other = {} }
+	local seen = {}
 	for _, row in ipairs(rows) do
 		if
 			type(row.name) ~= "string"
 			or row.name == ""
 			or type(row.subject) ~= "string"
 			or type(row.nearest) ~= "boolean"
+			or not groups[row.relation]
 		then
 			return nil, "JJ returned invalid bookmark choice"
 		end
-		table.insert(row.nearest and nearest or others, {
-			name = row.name,
-			display = display_text(row.name),
-			subject = display_text(row.subject),
-		})
+		if not seen[row.name] then
+			seen[row.name] = true
+			row.display = display_text(row.name)
+			row.subject = display_text(row.subject)
+			table.insert(row.nearest and nearest or groups[row.relation], row)
+		end
 	end
-	return vim.list_extend(nearest, others)
+
+	local function by_name(a, b)
+		return a.name < b.name
+	end
+	table.sort(nearest, by_name)
+	table.sort(groups.other, by_name)
+
+	local choices = {}
+	for _, group in ipairs({ groups.above, nearest, groups.below, groups.trunk, groups.other }) do
+		vim.list_extend(choices, group)
+	end
+	return choices
 end
 
 --- Finds sorted normal bookmark names that point to a commit.

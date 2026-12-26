@@ -407,7 +407,11 @@ function M.pick_bookmark()
 	inspect(repo, { kind = "bookmarks" }, function(bookmarks)
 		local entries, lookup = {}, {}
 		local name_width = 0
+		local initial
 		for index, bookmark in ipairs(bookmarks) do
+			if bookmark.nearest and not initial then
+				initial = index
+			end
 			name_width = math.max(name_width, vim.fn.strdisplaywidth(bookmark.display))
 			local entry = string.format("%03d\t%s\t%s", index, bookmark.display, bookmark.subject)
 			entries[#entries + 1], lookup[entry] = entry, bookmark
@@ -418,7 +422,10 @@ function M.pick_bookmark()
 		end
 		require("fzf-lua").fzf_exec(entries, {
 			prompt = "JJ bookmark range> ",
+			-- Position the cursor only on open. Search and clearing the query stay native.
+			keymap = { fzf = { load = ("pos(%d)"):format(initial or 1) } },
 			fzf_opts = {
+				["--sync"] = true,
 				["--delimiter"] = "\t",
 				["--with-nth"] = "2..",
 				-- fzf numbers search fields after hiding the entry ID.
