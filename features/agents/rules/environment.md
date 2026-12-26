@@ -14,3 +14,8 @@
   tool's default parallelism.
 - Build other revisions in one reused copy under `$TMPDIR` or scratch, keeping
   build output inside it.
+- Confine destructive checks and deliberately broken programs to a disposable
+  project sandbox or, offline, `run-isolated -- COMMAND [ARG...]`.
+- Keep risky setup, redirections and cleanup inside it. Abort on setup failure,
+  including a failed `cd`.
+- Skip and report any risky check you cannot isolate.
