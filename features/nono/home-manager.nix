@@ -184,7 +184,10 @@ in
   config = {
     nono.mkWrapper = mkNonoWrapper;
 
-    home.packages = [ nono ];
+    home.packages = [
+      nono
+      pkgs.repo.run-isolated
+    ];
 
     home.file.".config/nono/profiles/coding-agents.json" = {
       source = pkgs.runCommandLocal "coding-agents.json" {

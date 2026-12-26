@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "name": "run-isolated",
+    "description": "Run a foreground check with disposable local state and no network"
+  },
+  "groups": {
+    "exclude": [
+      "system_read_macos",
+      "system_write_macos",
+      "system_read_linux_core",
+      "system_write_linux",
+      "user_tools",
+      "homebrew_macos",
+      "homebrew_linux"
+    ]
+  },
+  "filesystem": {
+    "allow": ["$WORKDIR", "$WORKDIR/../home", "$TMPDIR"],
+    "read": [
+      "/bin",
+      "/usr/bin",
+      "/usr/lib",
+      "/private/var/select",
+      "/System/Library",
+      "/nix/store"
+    ],
+    "allow_file": ["/dev/null"]
+  },
+  "network": { "block": true },
+  "environment": { "set_vars": { "HOME": "$WORKDIR/../home" } }
+}

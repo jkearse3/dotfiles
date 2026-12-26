@@ -76,6 +76,10 @@ let
       nix-jj-snapshot = final.callPackage ../packages/nix-jj-snapshot/package.nix { };
       playwright-cli = final.callPackage ../packages/playwright-cli/package.nix { };
       ports = final.callPackage ../packages/ports/package.nix { };
+      run-isolated = final.callPackage ../packages/run-isolated/package.nix {
+        inherit go-realpath mkGoCli;
+        nono = final.nono-without-tests;
+      };
       scratch-sweep = final.callPackage ../packages/scratch-sweep/package.nix {
         inherit go-lsof go-realpath mkGoCli;
       };
