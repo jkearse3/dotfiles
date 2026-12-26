@@ -49,7 +49,7 @@ export const register: Register = (on, options) => {
             );
           case "strong":
             return (
-              <Text weight="bold" color={palette.emphasis}>
+              <Text weight="bold" color={palette.strong}>
                 {drawInline(node.children)}
               </Text>
             );
@@ -161,7 +161,10 @@ export const register: Register = (on, options) => {
 
       return (
         <Box flexDirection="column">
-          {drawRow(table.header, { color: palette.emphasis, weight: "bold" })}
+          {drawRow(table.header, {
+            color: palette.tableHeader,
+            weight: "bold",
+          })}
           {drawRule("━")}
           {table.rows.map((row, index) => (
             <Box flexDirection="column">

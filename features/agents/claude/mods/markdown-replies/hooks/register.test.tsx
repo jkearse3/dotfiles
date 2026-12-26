@@ -120,26 +120,26 @@ test("reply text uses the theme roles for Tokyo Night markdown", async ($) => {
     (await ui.find({ type: "Text", text }))?.props;
 
   expect(await style(/^## Title$/)).toMatchObject({
-    color: "planMode",
+    color: "merged",
     weight: "bold",
   });
   expect(await style(/^bold$/)).toMatchObject({
-    color: "text",
+    color: "claude",
     weight: "bold",
   });
   expect(await style(/^italic$/)).toMatchObject({
-    color: "text",
+    color: "warning",
     italic: true,
   });
-  expect(await style(/^code$/)).toMatchObject({ color: "merged" });
+  expect(await style(/^code$/)).toMatchObject({ color: "success" });
   expect(await style(/^docs$/)).toMatchObject({
     color: "planMode",
     underline: true,
   });
-  expect(await style(/^•$/)).toMatchObject({ color: "text" });
-  expect(await style(/^1\.$/)).toMatchObject({ color: "suggestion" });
-  expect(await style(/^>$/)).toMatchObject({ color: "success" });
-  expect(await style(/^quoted$/)).toMatchObject({ color: "success" });
+  expect(await style(/^•$/)).toMatchObject({ color: "suggestion" });
+  expect(await style(/^1\.$/)).toMatchObject({ color: "planMode" });
+  expect(await style(/^>$/)).toMatchObject({ color: "warning" });
+  expect(await style(/^quoted$/)).toMatchObject({ color: "warning" });
   await ui.unmount();
 });
 

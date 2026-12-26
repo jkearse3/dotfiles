@@ -5,11 +5,13 @@ import type { ThemeKey } from "claude-code";
  * with /theme also recolors replies.
  */
 export const palette = {
-  heading: "planMode",
-  emphasis: "text",
-  code: "merged",
+  heading: "merged",
+  strong: "claude",
+  emphasis: "warning",
+  code: "success",
   link: "planMode",
-  bullet: "text",
-  number: "suggestion",
-  quote: "success",
+  bullet: "suggestion",
+  number: "planMode",
+  quote: "warning",
+  tableHeader: "text",
 } as const satisfies Record<string, ThemeKey>;

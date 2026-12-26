@@ -7,11 +7,11 @@ def color($name): .[$name] // error("Unknown Tokyo Night color: \($name)");
   base: "dark-ansi",
   overrides: {
     text: color("fg"),
-    planMode: color("green1"), # headings and links
-    merged: color("blue5"),    # inline code
-    warning: color("orange"),
-    # Codex uses terminal colors for list numbers and quotes.
-    suggestion: "ansi:blueBright",
-    success: "ansi:green"
+    merged: color("magenta"),  # headings
+    claude: color("orange"),   # bold
+    warning: color("yellow"),  # italics and quotes
+    success: color("green"),   # inline code
+    planMode: color("cyan"),   # links and list numbers
+    suggestion: color("blue")  # bullets
   }
 }
