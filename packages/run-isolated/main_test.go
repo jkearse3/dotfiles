@@ -158,6 +158,7 @@ func TestIsolation(t *testing.T) {
 	t.Setenv("NONO_ALLOW", project)
 	t.Setenv("NONO_WRAPPER_DISABLE", "1")
 	t.Setenv("GIT_DIR", project)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "0")
 	t.Setenv("SSH_AUTH_SOCK", "fake")
 	t.Setenv("TEST_CREDENTIAL", "fake")
 	clitest.WriteFile(t, filepath.Join(project, ".nono", "profile.json"), "invalid overlay")
@@ -168,6 +169,7 @@ func TestIsolation(t *testing.T) {
 set -eu
 test "$1" = "--arg with spaces"
 test "$PATH" = "$3"
+test "$GIT_CONFIG_NOSYSTEM" = 1
 if cat "$2" 2>/dev/null; then exit 7; fi
 test -z "${NONO_ALLOW-}${GIT_DIR-}${SSH_AUTH_SOCK-}${TEST_CREDENTIAL-}"
 test "$PWD" != "$HOME"

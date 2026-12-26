@@ -27,5 +27,7 @@
     "allow_file": ["/dev/null"]
   },
   "network": { "block": true },
-  "environment": { "set_vars": { "HOME": "$WORKDIR/../home" } }
+  "environment": {
+    "set_vars": { "HOME": "$WORKDIR/../home", "GIT_CONFIG_NOSYSTEM": "1" }
+  }
 }

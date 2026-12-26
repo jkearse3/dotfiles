@@ -43,6 +43,7 @@ COMMAND is found on the calling PATH or given by path. Its children inherit
 absolute PATH entries in order, defaulting to /usr/bin:/bin if there are none.
 Listing a directory grants no access to it.
 The profile allows reads of the executable, system runtimes and the Nix store.
+Git skips the host's system configuration.
 
 Pass fixtures on stdin and collect results on stdout. Keep setup and cleanup
 inside the command. Shell redirections in the caller are outside the sandbox.`,
