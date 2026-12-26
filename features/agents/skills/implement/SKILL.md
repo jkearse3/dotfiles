@@ -122,17 +122,16 @@ independent review and repairs.
 
 ## Report
 
-- If keeping a record, add the outcome and review result to it.
-- After a handover, open with every choice made under it, each with the option
-  it rejected and any `diff-fix:` decision that replaced it.
-- Report:
-  - the result and the landed revisions in branch order;
-  - the choices the agreement left open, with the option each rejected;
-  - the bookmark and checks;
-  - any remaining work, conflicts, or unsettled suspected defects;
-  - `diff-fix`'s report, or why the review did not run;
-  - links to the run record and agreed spec, if any.
-- When review stays deferred, end with one line naming the revisions a ready
-  review would cover by the change IDs of the earliest and the tip, with their
-  count, the bookmark, and the branch base, and saying that calling the draft
-  ready reviews it.
+- Give one answer using the results from finalization and review. Lead with what
+  changed, what demonstrated it and anything preventing delivery. Include failed
+  or missing checks and unresolved concerns.
+- Give the independently reviewed tip and verdict, distinguishing later
+  corrections and their local checks. If review was deferred, blocked, stopped
+  or never started, explain why. A finished loop can still have unresolved
+  findings.
+- State consequential choices once, including those made under a handover.
+  Explain the tradeoff and flag any decision that changed.
+- Give the bookmark and relevant change IDs. Link the record and any agreed
+  spec. Leave detailed evidence and review history in the record.
+- For deferred review, give the base, first and last changes and count in the
+  pending range. Saying the draft is ready starts review.
