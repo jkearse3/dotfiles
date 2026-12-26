@@ -406,8 +406,10 @@ function M.pick_bookmark()
 	end
 	inspect(repo, { kind = "bookmarks" }, function(bookmarks)
 		local entries, lookup = {}, {}
+		local name_width = 0
 		for index, bookmark in ipairs(bookmarks) do
-			local entry = string.format("%03d\t%s", index, bookmark.display)
+			name_width = math.max(name_width, vim.fn.strdisplaywidth(bookmark.display))
+			local entry = string.format("%03d\t%s\t%s", index, bookmark.display, bookmark.subject)
 			entries[#entries + 1], lookup[entry] = entry, bookmark
 		end
 		if #entries == 0 then
@@ -419,6 +421,11 @@ function M.pick_bookmark()
 			fzf_opts = {
 				["--delimiter"] = "\t",
 				["--with-nth"] = "2..",
+				-- fzf numbers search fields after hiding the entry ID.
+				["--nth"] = "1",
+				-- The default length tie-break counts the subject too.
+				["--tiebreak"] = "index",
+				["--tabstop"] = tostring(math.min(name_width + 2, math.floor(vim.o.columns / 2))),
 				["--header"] = "Nearest older first-parent bookmark or trunk fork point -> selected bookmark\nEnter: file overview (no patches loaded)  Ctrl-L: list its revisions",
 			},
 			actions = function()

@@ -423,21 +423,7 @@ describe("unified JJ review sources", function()
 		)
 	end)
 
-	it("still opens the picker for a single bookmark", function()
-		jj("bookmark", "delete", "alias", "base")
-		local entries
-		fzf.fzf_exec = function(items)
-			entries = items
-		end
-		sources.pick_bookmark()
-		assert.is_true(vim.wait(5000, function()
-			return entries ~= nil
-		end))
-		assert.are.equal(1, #entries)
-		assert.matches("\tfeature", entries[1], 1, true)
-	end)
-
-	it("uses bookmark picker entry identity and never displays a patch in its picker", function()
+	local function pick_bookmark()
 		local entries, options
 		fzf.fzf_exec = function(items, opts)
 			entries, options = items, opts
@@ -446,6 +432,50 @@ describe("unified JJ review sources", function()
 		assert.is_true(vim.wait(5000, function()
 			return entries ~= nil
 		end))
+		return entries, options
+	end
+
+	local function filter_bookmarks(entries, options, query)
+		local args = { "fzf", "--filter", query }
+		for flag, value in pairs(options.fzf_opts) do
+			args[#args + 1] = flag .. "=" .. value
+		end
+		local result = vim.system(args, { stdin = entries, text = true }):wait()
+		assert.are.equal(0, result.code, result.stderr)
+		return vim.split(result.stdout, "\n", { plain = true, trimempty = true })
+	end
+
+	it("still opens the picker for one bookmark without a description", function()
+		jj("bookmark", "delete", "alias", "base")
+		jj("describe", "-m", "")
+		local entries = pick_bookmark()
+		assert.are.same({ "001\tfeature\t" }, entries)
+	end)
+
+	it("shows one safe subject line and matches only the bookmark name in fzf", function()
+		jj("describe", "-m", "base\tchanges\n\nbody")
+		local entries, options = pick_bookmark()
+		assert.are.same({
+			"001\tfeature\tbase changes",
+			"002\talias\tbase",
+			"003\tbase\tbase",
+		}, entries)
+		assert.are.same({ entries[3] }, filter_bookmarks(entries, options, "base"))
+	end)
+
+	it("keeps the nearest bookmark first when name scores tie and its subject is longer", function()
+		jj("bookmark", "create", "topic-a", "-r", target)
+		jj("bookmark", "create", "topic-b", "-r", base)
+		jj("describe", "-m", "longer subject")
+		local entries, options = pick_bookmark()
+		assert.are.same({
+			"002\ttopic-a\tlonger subject",
+			"005\ttopic-b\tbase",
+		}, filter_bookmarks(entries, options, "topic"))
+	end)
+
+	it("uses bookmark picker entry identity and never displays a patch in its picker", function()
+		local entries, options = pick_bookmark()
 		assert.is_nil(options.previewer)
 		local keys = vim.tbl_keys(options.actions())
 		table.sort(keys)
@@ -460,22 +490,12 @@ describe("unified JJ review sources", function()
 	end)
 
 	it("lists only the selected bookmark's range revisions", function()
+		local bookmark_entries, bookmark_options = pick_bookmark()
 		local entries, options
 		fzf.fzf_exec = function(items, opts)
 			entries, options = items, opts
 		end
-		sources.pick_bookmark()
-		assert.is_true(vim.wait(5000, function()
-			return entries ~= nil
-		end))
-		local bookmark_entries, bookmark_options = entries, options
-		entries, options = nil, nil
-		for _, item in ipairs(bookmark_entries) do
-			if item:find("\tfeature", 1, true) then
-				bookmark_options.actions()["ctrl-l"]({ item })
-				break
-			end
-		end
+		bookmark_options.actions()["ctrl-l"]({ bookmark_entries[1] })
 		assert.is_true(vim.wait(5000, function()
 			return entries ~= nil
 		end))

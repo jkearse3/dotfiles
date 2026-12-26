@@ -40,6 +40,7 @@ local jj_id = require("lib.jj_id")
 ---@class lib.jj_diff.BookmarkChoice
 ---@field name string Original local bookmark name for range resolution.
 ---@field display string Single-line name for the picker.
+---@field subject string First description line, empty if undescribed, or a conflict label.
 
 ---@class lib.jj_diff.Location
 ---@field path string Root-relative working-copy path.
@@ -275,6 +276,7 @@ function M.list_bookmark_choices(repo, runner)
 	local template = [[
 		if(!remote && present, json({
 			"name" => name.substr(0),
+			"subject" => if(normal_target, normal_target.description().first_line(), "(conflicted)"),
 			"nearest" => if(normal_target, normal_target.contained_in(
 				"coalesce(roots(@:: & bookmarks()), heads(::@ & bookmarks()))"
 			), false),
@@ -286,12 +288,18 @@ function M.list_bookmark_choices(repo, runner)
 	end
 	local nearest, others = {}, {}
 	for _, row in ipairs(rows) do
-		if type(row.name) ~= "string" or row.name == "" or type(row.nearest) ~= "boolean" then
+		if
+			type(row.name) ~= "string"
+			or row.name == ""
+			or type(row.subject) ~= "string"
+			or type(row.nearest) ~= "boolean"
+		then
 			return nil, "JJ returned invalid bookmark choice"
 		end
 		table.insert(row.nearest and nearest or others, {
 			name = row.name,
 			display = display_text(row.name),
+			subject = display_text(row.subject),
 		})
 	end
 	return vim.list_extend(nearest, others)
