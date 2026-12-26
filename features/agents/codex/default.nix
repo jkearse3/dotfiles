@@ -22,7 +22,11 @@ in
     codexLaunchers.nonoLauncher
   ];
 
-  home.file.".codex/themes/tokyonight.tmTheme".source = "${pkgs.repo.tokyonight}/tokyonight.tmTheme";
+  home.file.".codex/themes/tokyonight.tmTheme".source =
+    pkgs.runCommandLocal "codex-tokyonight.tmTheme" { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tokyonight.py} ${pkgs.repo.tokyonight} > "$out"
+      '';
 
   programs.codex = {
     enable = true;
