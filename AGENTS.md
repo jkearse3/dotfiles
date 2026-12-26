@@ -125,13 +125,15 @@ the standard library, uses neither `mkGoCli` nor `go-cli`, and is tested by
    `installCheck` is only for what the finished package adds, such as a pinned
    program. `go-cli` alone tests completion in real fish and zsh.
 
-## Workflow Tooling
+## Workflow Design
 
 This repository defines the user's agent workflow and the tools it runs on. The
 workflow must stay composable and able to evolve piece by piece, so that losing
-or replacing one tool never takes a large part of the workflow with it. When
-proposing, adopting, or wiring a tool into it:
+or replacing one tool never takes a large part of the workflow with it.
 
+- Minimize administrative judgment. Give routine workflow steps one predictable
+  default. Introduce a decision only when the choice materially affects the
+  outcome, verification, safety or user intent.
 - Keep workflow state in open, plain formats readable without the tool, such as
   Markdown, Mermaid, JSON, or files in the repository.
 - Depend on a tool only through a narrow seam, such as one command name or a
