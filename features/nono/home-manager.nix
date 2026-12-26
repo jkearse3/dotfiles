@@ -5,15 +5,7 @@
   ...
 }:
 let
-  # Upstream nono 0.71.0's own integration test suite refuses to grant `/nix`
-  # to the sandbox under test, because the Nix build sandbox mounts the
-  # package's working tree under `/nix/var/nix/builds/...`, which overlaps
-  # nono's "protected state root" guard. The failure is internal to nono's
-  # own checkPhase and is unrelated to the wrapper code below. Skip checks
-  # locally; upstream remains unchanged.
-  nono = pkgs.nono.overrideAttrs (_: {
-    doCheck = false;
-  });
+  nono = pkgs.nono-without-tests;
   dockerConfig = pkgs.writeTextDir "config.json" (
     builtins.toJSON {
       cliPluginsExtraDirs = [ "/Applications/Docker.app/Contents/Resources/cli-plugins" ];
