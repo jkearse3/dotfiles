@@ -6,7 +6,10 @@
 let
   jj-starship-prompt = pkgs.writeShellApplication {
     name = "jj-starship-prompt";
-    runtimeInputs = [ pkgs.jujutsu ];
+    runtimeInputs = [
+      pkgs.jujutsu
+      pkgs.starship
+    ];
     text = builtins.readFile ./jj-starship-prompt.sh;
   };
 in
@@ -22,8 +25,7 @@ in
       command_timeout = 1000;
       format = lib.concatStrings [
         "$username$hostname$directory"
-        "$git_branch$git_commit$git_state"
-        "$git_status$vcs$cmd_duration"
+        "$vcs$git_state$git_status$cmd_duration"
         "$line_break"
         "$character"
         "$line_break"
@@ -38,11 +40,15 @@ in
         show_milliseconds = true;
         min_time = 0;
       };
-      # Keep Git visible in colocated checkouts. Let Starship detect jj
-      # instead of starting a shell and running jj root on every prompt.
+      # Use one revision label. Git state and unsnapshotted edits remain
+      # visible in colocated workspaces through the top-level format.
       vcs = {
-        order = [ "jj" ];
+        order = [
+          "jj"
+          "git"
+        ];
         jj_modules = "\${custom.jj}";
+        git_modules = "$git_branch$git_commit";
       };
       custom.jj = {
         command = "jj-starship-prompt";

@@ -13,10 +13,13 @@ check_prompt() {
 
 jj git init --no-colocate repo
 cd repo
-jj bookmark create '"a,b"' beta
 id=$(jj log -r @ --no-graph -T 'change_id.shortest(8)')
+check_prompt "repo $id"
+
+jj bookmark create '"a,b"' beta
 check_prompt "on a,b(+1b) $id"
 
+echo base >file
 jj new -m middle
 middle=$(jj log -r @ --no-graph -T change_id)
 jj new -m tip
@@ -27,12 +30,35 @@ jj bookmark create topic
 jj edit "$middle"
 check_prompt 'on topic ↓1 '
 
-# Rendering must not snapshot an edit into the recorded change.
+# Keep Git's notice of an edit without showing HEAD or snapshotting the edit.
+id=$(jj log -r @ --no-graph -T 'change_id.shortest(8)')
+parent=$(jj log -r @- --no-graph -T 'commit_id.short(7)')
+jj git colocation enable
 before=$(jj op log --ignore-working-copy --limit 1 --no-graph -T id)
 echo edit >file
-check_prompt 'on topic ↓1 '
+check_prompt "repo on topic ↓1 $id [!]"
 after=$(jj op log --ignore-working-copy --limit 1 --no-graph -T id)
 if [[ $before != "$after" ]]; then
 	echo "Prompt changed the recorded working copy" >&2
 	exit 1
 fi
+
+# The same detached checkout without jj still shows the Git commit.
+mkdir ../git-only
+cp -R .git file ../git-only/
+cd ../git-only
+check_prompt "on  HEAD ($parent) [!]"
+
+# An outer jj workspace must not hide a nested Git checkout's revision.
+cd ..
+mv git-only repo/nested
+cd repo/nested
+check_prompt "nested on  HEAD ($parent) [!]"
+mkdir subdir
+cd subdir
+check_prompt "subdir on  HEAD ($parent) [!]"
+
+cd ../..
+ln -s nested/subdir link
+cd link
+check_prompt "link on  HEAD ($parent) [!]"
