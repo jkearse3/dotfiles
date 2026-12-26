@@ -22,6 +22,10 @@ rex.bind("ctrl+b>k", "pane.focus", { direction = "up" })
 rex.bind("ctrl+b>l", "pane.focus", { direction = "right" })
 rex.bind("ctrl+b>o", "pane.focus_next")
 
+-- Focus history across panes, tabs and sessions
+rex.bind("ctrl+b>shift+[", "client.navigate.back")
+rex.bind("ctrl+b>shift+]", "client.navigate.forward")
+
 -- Resize panes
 rex.bind("ctrl+b>shift+h", "pane.resize", { amount = 5, direction = "left" })
 rex.bind("ctrl+b>shift+j", "pane.resize", { amount = 5, direction = "down" })
