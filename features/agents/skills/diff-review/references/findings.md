@@ -1,17 +1,16 @@
 # Findings
 
-Review exists to stop a change from becoming a liability once it merges. Report
-only blockers: defects that hurt someone on a real path, meaning normal use,
-real-world input, a real failure, or an attacker at a trust boundary, never a
-contrived input. Anything that sorts outside input into kinds it acts on will
-meet a kind it has no case for, so dropping that kind, or treating it as one it
-handles, without an error is on a real path; a value of a kind it handles still
-needs a real source that sends it. What the target adds for others to use, such
-as a public function, an interface implementation, a command, or a configuration
-key, is on a real path for every input it admits, even before anything uses it,
-unless it refuses them openly; so is anything behind a flag or experimental
-switch a user can turn on. A finding names who gets hurt, how, and that path.
-The diff need not be perfect.
+Report blockers as findings and minor corrections separately. A blocker hurts
+someone on a real path, meaning normal use, real-world input, a real failure, or
+an attacker at a trust boundary, never a contrived input. Anything that sorts
+outside input into kinds it acts on will meet a kind it has no case for, so
+dropping that kind, or treating it as one it handles, without an error is on a
+real path; a value of a kind it handles still needs a real source that sends it.
+What the target adds for others to use, such as a public function, an interface
+implementation, a command, or a configuration key, is on a real path for every
+input it admits, even before anything uses it, unless it refuses them openly; so
+is anything behind a flag or experimental switch a user can turn on. A finding
+names who gets hurt, how, and that path. The diff need not be perfect.
 
 ## Blocker Types
 
@@ -40,29 +39,27 @@ The diff need not be perfect.
 - `safety`: a security hole, leaked secrets or personal data, permissions wider
   than needed, or a destructive, surprising, or unapproved side effect,
   including one a user, system, or agent takes by following the target's text.
-- `text`: a false statement in a description, doc, comment, help text, skill, or
-  prompt, in the diff or elsewhere that the diff made false, including a list or
-  summary that reads as complete but omits what the diff added; a description by
-  the configured user that does not account for its diff or breaks a rule of
-  `finalize-changes`' `references/revision-descriptions.md` that
-  `commit-message validate` does not check; a name whose plain reading misstates
-  its meaning, omits a unit its type lacks, leaves a boolean's true case
-  unclear, or no longer matches behavior; text, except a description by someone
-  other than the configured user, that only makes sense with context outside the
-  repository, such as planning labels or references to the session that produced
-  it. Tracker references, such as ticket IDs, are fine.
+- `text` (except Minor corrections below): a false statement in a description,
+  doc, comment, help text, skill, or prompt, in the diff or elsewhere that the
+  diff made false, including a list or summary that reads as complete but omits
+  what the diff added; a description by the configured user that does not
+  account for its diff or breaks a rule of `finalize-changes`'
+  `references/revision-descriptions.md` that `commit-message validate` does not
+  check; a name whose plain reading misstates its meaning, omits a unit its type
+  lacks, leaves a boolean's true case unclear, or no longer matches behavior;
+  text, except a description by someone other than the configured user, that
+  only makes sense with context outside the repository, such as planning labels
+  or references to the session that produced it. Tracker references, such as
+  ticket IDs, are fine.
 
-Nothing else is a finding: style the repository's tooling does not enforce,
-preferring another accurate name, refactoring and reuse ideas, duplication, dead
-code for its own sake, and advice to "consider".
+## Assessment
 
-Judge each artifact the way its consumer uses it: code, configuration, and data
-by what the program that runs or reads them does, and text by what a reasonable
-reader, person or agent, does after reading it in context. A `text` finding
-quotes the text and names the wrong action or belief a reader following it would
-take; an ambiguity the surrounding text resolves, or a gap a competent agent
-would fill sensibly, is not a finding, but a false claim or a description that
-breaks its rules is, however inconsequential it seems.
+- Judge each artifact by how people, agents and programs use it. For a `text`
+  finding, quote the passage and explain what a reader would get wrong in
+  context. Disregard ambiguities the surrounding text resolves and gaps a
+  competent agent would fill sensibly.
+- Omit preferences such as unenforced style or alternative accurate names. Omit
+  suggestions to refactor or remove duplication or dead code for its own sake.
 
 A decision settles what it decides, not consequences it shows no sign of having
 weighed. Declaring a lost guarantee or breaking change discloses it; only a
@@ -70,6 +67,18 @@ decision accepts it. Report harm no decision accepts, and any correction that
 would override a decision or undo declared intent, as a `question` asking for
 that decision. Report a suspected blocker the evidence cannot settle as a
 `question` naming the evidence that would settle it.
+
+## Minor corrections
+
+- Separate a proven error in a revision description or internal comment from
+  findings only when the error and its exact replacement are both incidental. A
+  test list that wrongly reads as exhaustive can qualify.
+- Keep a finding if either version could change behavior, automation or a
+  reader's decision, misstate a guarantee or violate a requirement. Unsafe
+  instructions, missing checks and failed validation remain blockers. When in
+  doubt, keep the finding.
+- Give the owning revision, location, exact wording to replace, replacement and
+  evidence. Use the sections below only for findings.
 
 ## Root Cause
 

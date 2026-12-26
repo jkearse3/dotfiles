@@ -2,8 +2,8 @@
 name: diff-review
 description: >-
   Reviews finalized revisions, ranges, or branches in a local jj or Git
-  repository, read-only, for defects that should block merging and for declared
-  criteria through a fresh reviewer, including atomicity of the configured
+  repository, read-only, through a fresh reviewer for blockers, minor
+  corrections and declared criteria, including atomicity of the configured
   user's revisions in per-revision reviews. Use when the user asks to review a
   local revision, commit, stack, bookmark, or branch. Not for working changes
   (finalize them with finalize-changes first), pull requests not yet fetched
@@ -82,3 +82,4 @@ Then, as applicable:
   evidence or the precise blocker.
 - **Findings:** the reviewer's candidates, most harmful first, in the
   `findings.md` shape.
+- **Corrections:** list separately, even on a pass. They do not affect status.

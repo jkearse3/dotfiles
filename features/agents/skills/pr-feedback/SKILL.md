@@ -168,11 +168,14 @@ Lead with the PR number, title, recorded head, and new head commit. Then:
 - **Revisions:** each one rewritten or inserted, in order, with change ID, old
   and new commit IDs, and its full description when it changed; why each
   inserted one was not squashed; any rebased descendants outside the PR.
-- **Checks:** what ran where, results, and checks skipped with the reason.
+- **Checks:** last independently reviewed commit and status, any corrections
+  checked locally afterward, what ran where, results and checks skipped with the
+  reason.
 - **Follow-ups:** each `follow-up` item's record title and body.
 - **Open:** deferred `decision` items, `unresolved` items, set-aside items
-  awaiting the reviewer, the last review's other open findings and uncovered
-  areas, unverified fixes, and any ticket that could not be read.
+  awaiting the reviewer, open findings and corrections, unmet or undecided
+  criteria, uncovered areas, unverified fixes and any ticket that could not be
+  read.
 - **Push preview:** the output of
   `jj git push --remote <remote> --bookmark '"<headRefName>"' --dry-run`, noting
   that it rewrites the published branch and so force-updates it.

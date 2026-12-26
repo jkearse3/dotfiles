@@ -89,6 +89,7 @@ answers its decline, in which case raise it as a candidate with that evidence.
   declined, with their disproving evidence.
 - **Criteria:** each `satisfied`, `not satisfied`, or `blocked`, with evidence.
 - **Candidates:** in the `findings.md` shape, every blocker your evidence
-  supports, including one you judge borderline. Leave out what `findings.md`
-  says is not a finding. A suspected blocker you cannot settle is a candidate
-  only when `findings.md` would make it a `question`.
+  supports, including one you judge borderline. A suspected blocker you cannot
+  settle is a candidate only when `findings.md` would make it a `question`.
+- **Corrections:** minor corrections as defined in `findings.md`, separate from
+  candidates.
