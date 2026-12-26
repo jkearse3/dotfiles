@@ -12,6 +12,25 @@ agents working in Rex.
 The examples run in a Rex pane; `$b` is the block ID the previous command
 printed.
 
+## Shortcuts with unavailable actions
+
+Rex 1.0.1 lists bindings in the order the client tries them. After loading
+`init.lua`, check that every shortcut has its usual action first and
+`discard_key` second, including in repeat mode.
+
+```sh
+rex keymap --json | jq -e '
+  .bindings | group_by(.mode, .keys) |
+  length > 0 and all(.[];
+    length == 2 and .[0].action != "discard_key" and .[1].action == "discard_key")
+'
+```
+
+To check the Mac client, switch between two tabs, then use `Ctrl+B {` to go back
+and `Ctrl+B }` to go forward. With no forward history left, press `Ctrl+B }`
+again at a fish prompt. The prompt should stay unchanged. Typing `}` on its own
+should still insert the brace.
+
 ## `rex window new` names the tab and returns the full block ID
 
 ```console
