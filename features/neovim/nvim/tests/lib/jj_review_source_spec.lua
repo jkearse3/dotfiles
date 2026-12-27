@@ -1,3 +1,4 @@
+local fixture = require("tests.lib.jj_fixture")
 local sources = require("lib.jj_review_source")
 local history = require("lib.jj_history")
 local review = require("lib.jj_review")
@@ -5,17 +6,9 @@ local process = require("lib.jj_review_process")
 local fzf = require("fzf-lua")
 
 describe("unified JJ review sources", function()
-	local directory, repo, config, buffer, window, original_start, original_exec, original_notify
+	local directory, repo, jj, config, buffer, window, original_start, original_exec, original_notify
 	local base, middle, target, messages
-	local function command(args)
-		local result = vim.system(args, { cwd = repo, text = true }):wait()
-		assert.are.equal(0, result.code, result.stderr)
-		return vim.trim(result.stdout)
-	end
-	local function jj(...)
-		return command({ "jj", "--no-pager", "--color", "never", ... })
-	end
-	local function id()
+	local function id(jj)
 		return jj("log", "--no-graph", "-r", "@", "-T", "commit_id")
 	end
 	local function operation()
@@ -55,32 +48,32 @@ describe("unified JJ review sources", function()
 		end
 		error("Missing header " .. path)
 	end
+	local copy_repo = fixture.template(function(repo, jj)
+		vim.fn.writefile({ "first" }, repo .. "/file.txt")
+		jj("describe", "-m", "base")
+		base = id(jj)
+		jj("bookmark", "create", "base", "alias", "-r", "@")
+		jj("new", "-m", "middle")
+		vim.fn.writefile({ "first", "second" }, repo .. "/file.txt")
+		jj("describe", "-m", "middle")
+		middle = id(jj)
+		jj("new", "-m", "feature")
+		vim.fn.writefile({ "first", "second", "third" }, repo .. "/file.txt")
+		jj("describe", "-m", "feature")
+		target = id(jj)
+		jj("bookmark", "create", "feature", "-r", "@")
+	end)
+
 	before_each(function()
 		directory = vim.fn.tempname()
-		repo = directory .. "/repo"
-		vim.fn.mkdir(repo, "p")
-		repo = assert(vim.uv.fs_realpath(repo))
+		assert.are.equal(1, vim.fn.mkdir(directory))
 		config = vim.env.JJ_CONFIG
 		vim.env.JJ_CONFIG = directory .. "/jj.toml"
 		vim.fn.writefile(
 			{ "[user]", 'name = "Review Test"', 'email = "test@example.invalid"' },
 			vim.env.JJ_CONFIG
 		)
-		command({ "git", "init", "--quiet" })
-		command({ "jjx", "ensure" })
-		vim.fn.writefile({ "first" }, repo .. "/file.txt")
-		jj("describe", "-m", "base")
-		base = id()
-		jj("bookmark", "create", "base", "alias", "-r", "@")
-		jj("new", "-m", "middle")
-		vim.fn.writefile({ "first", "second" }, repo .. "/file.txt")
-		jj("describe", "-m", "middle")
-		middle = id()
-		jj("new", "-m", "feature")
-		vim.fn.writefile({ "first", "second", "third" }, repo .. "/file.txt")
-		jj("describe", "-m", "feature")
-		target = id()
-		jj("bookmark", "create", "feature", "-r", "@")
+		repo, jj = copy_repo(directory)
 		buffer, window = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
 		original_start, original_exec, original_notify = process.start, fzf.fzf_exec, vim.notify
 		messages = {}
@@ -219,11 +212,11 @@ describe("unified JJ review sources", function()
 		jj("new", "-m", "left")
 		vim.fn.writefile({ "left" }, repo .. "/left.txt")
 		jj("describe", "-m", "left")
-		local left = id()
+		local left = id(jj)
 		jj("new", target, "-m", "right")
 		vim.fn.writefile({ "right" }, repo .. "/right.txt")
 		jj("describe", "-m", "right")
-		local right = id()
+		local right = id(jj)
 		jj("new", left, right, "-m", "merge")
 		local result = assert(resolve({ kind = "file-history", path = "file.txt" }))
 		assert.are.equal(0, #result.revisions)
@@ -581,7 +574,7 @@ describe("unified JJ review sources", function()
 		jj("new", "-r", "base", "-m", "stale")
 		vim.fn.writefile({ "stale" }, repo .. "/stale.txt")
 		jj("describe", "-m", "stale")
-		local stale = id()
+		local stale = id(jj)
 		jj("bookmark", "create", "stale", "-r", "@")
 		jj("bookmark", "delete", "base", "alias")
 		jj("bookmark", "create", "main", "-r", target)
@@ -777,7 +770,7 @@ describe("unified JJ review sources", function()
 			"-m",
 			"origin with large unrelated addition"
 		)
-		local origin = id()
+		local origin = id(jj)
 		jj("new", "-m", "shift with large unrelated edit")
 		vim.fn.writefile({ string.rep("changed", 160000) }, repo .. "/large.txt", "b")
 		vim.fn.writefile({ "inserted", "origin", "second", "third" }, repo .. "/file.txt")

@@ -1,19 +1,11 @@
+local fixture = require("tests.lib.jj_fixture")
 local history = require("lib.jj_history")
 local fzf = require("fzf-lua")
 
 describe("read-only JJ history", function()
-	local directory, repo, original_config, original_buf, original_win, original_exec
+	local directory, repo, jj, original_config, original_buf, original_win, original_exec
 	local original_notify
 	local first_commit, first_change, entries, options
-
-	local function command(args)
-		local result = vim.system(args, { cwd = repo, text = true }):wait()
-		assert.are.equal(0, result.code, result.stderr)
-		return vim.trim(result.stdout)
-	end
-	local function jj(...)
-		return command({ "jj", "--no-pager", "--color", "never", ... })
-	end
 
 	local function review_text()
 		return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n") .. "\n"
@@ -37,25 +29,25 @@ describe("read-only JJ history", function()
 		error("No header for " .. path)
 	end
 
-	before_each(function()
-		directory = vim.fn.tempname()
-		repo = directory .. "/repo"
-		vim.fn.mkdir(repo, "p")
-		repo = assert(vim.uv.fs_realpath(repo))
-		original_config = vim.env.JJ_CONFIG
-		vim.env.JJ_CONFIG = directory .. "/config.toml"
-		vim.fn.writefile(
-			{ "[user]", 'name = "History Test"', 'email = "test@example.invalid"' },
-			vim.env.JJ_CONFIG
-		)
-		command({ "git", "init", "--quiet" })
-		command({ "jjx", "ensure" })
+	local copy_repo = fixture.template(function(repo, jj)
 		vim.fn.writefile({ "first" }, repo .. "/file.txt")
 		jj("describe", "-m", "first revision")
 		first_commit = jj("log", "--no-graph", "-r", "@", "-T", "commit_id")
 		first_change = jj("log", "--no-graph", "-r", "@", "-T", "change_id")
 		jj("bookmark", "create", "test-stack", "-r", "@")
 		jj("new", "-m", "second revision")
+	end)
+
+	before_each(function()
+		directory = vim.fn.tempname()
+		assert.are.equal(1, vim.fn.mkdir(directory))
+		original_config = vim.env.JJ_CONFIG
+		vim.env.JJ_CONFIG = directory .. "/config.toml"
+		vim.fn.writefile(
+			{ "[user]", 'name = "History Test"', 'email = "test@example.invalid"' },
+			vim.env.JJ_CONFIG
+		)
+		repo, jj = copy_repo(directory)
 		original_buf, original_win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
 		local buffer = vim.fn.bufadd(repo .. "/file.txt")
 		vim.fn.bufload(buffer)

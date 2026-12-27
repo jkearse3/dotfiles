@@ -12,18 +12,19 @@ nix build --no-link .#checks.aarch64-darwin.neovim-lua-specs --print-build-logs
 
 To run the specs by hand from `features/neovim/nvim`, a Home Manager switch must
 already have installed the plugin pack at `~/.local/share/nvim/site/pack/hm`,
-which includes plenary.nvim and fzf-lua, and `git`, `jj`, and `jjx` must be on
-PATH. Without that pack, run the flake check above instead.
+which includes plenary.nvim and fzf-lua, and `cp`, `git`, `jj`, and `jjx` must
+be on PATH. Without that pack, run the flake check above instead.
 
 ```sh
 XDG_CONFIG_HOME="$(mktemp -d)" nvim --headless -u tests/minimal_init.lua -i NONE \
   -c "lua require('plenary.test_harness').test_directory('tests', { sequential = true, minimal_init = 'tests/minimal_init.lua' })"
 ```
 
-The specs run `jjx ensure` in disposable repositories, which writes
-repository-scoped jj config under `$XDG_CONFIG_HOME/jj/repos/`; the fresh
-`XDG_CONFIG_HOME` keeps that out of your real config, while the unchanged `HOME`
-and `XDG_DATA_HOME` still let Neovim find the installed plugins.
+The JJ history and review source specs build their starting history once per
+file. Each case gets a private copy, including the Git objects and JJ operation
+log. The fresh `XDG_CONFIG_HOME` keeps the repository settings that `jjx ensure`
+writes under `$XDG_CONFIG_HOME/jj/repos/` out of your real config. Neovim still
+finds the installed plugins through the unchanged `HOME` and `XDG_DATA_HOME`.
 
 The minimal init applies to both the harness and its child processes. It avoids
 loading personal configuration, installing/updating plugins, or loading
