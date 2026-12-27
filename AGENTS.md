@@ -21,7 +21,8 @@ Run every command from the repository root.
   and activation scripts, package versions, and Homebrew packages; exits 0 when
   none differs, 1 when one does; run it after a refactor that should change
   nothing)
-- Format: `nix fmt` (all file types via treefmt)
+- Format only your edited paths with `nix fmt -- <paths>` before testing each
+  revision.
 - Check (standalone tests, formatting, and lint): `nix flake check`
 - Lint: `nix build --no-link .#lint` (builds only the lint flake checks,
   covering Nix via statix/deadnix, tracked `.sh` and `.bash` files via
