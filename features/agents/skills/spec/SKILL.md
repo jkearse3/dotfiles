@@ -87,8 +87,8 @@ in the ignored `.agent/specs/` store.
      `Approach` without criteria or decisions, and wait for the user's agreement
      before drafting the rest: redirecting the design costs least before details
      rest on it.
-   - Under a handover, or when the user already fixed the approach, do not wait;
-     decide it and list it among the choices you made.
+   - Skip the wait if the user chose or delegated the approach. List it as your
+     choice only if you chose it.
 4. **Draft.**
    - Write the remaining sections under Output against the agreed `Approach`.
    - Settle each decision the Depth test keeps: record each one you decide with
@@ -155,7 +155,7 @@ the same.>
 
 ## Decisions
 
-- **D1** <What is settled.> Rejected: <option>, because <reason>.
+- **D1** <Who chose what over which alternative and why.>
 
 ## Out of scope
 
@@ -196,7 +196,8 @@ Presenting:
   changed, why and what remains open.
 - After a spec without Open questions, offer in one line to `implement` it or
   publish it. Handing a spec to `implement`, saying to build it, or a handover
-  accepts it with every listed choice. Do not take a next step unasked.
+  accepts the listed choices without changing who made them. Do not take a next
+  step unasked.
 - Whenever you present a saved spec and `margin` is on `PATH`, add one line
   offering `margin open <path>` to read and comment on it in the browser. When
   the user says they commented there, read `margin prompt <path>` and treat each

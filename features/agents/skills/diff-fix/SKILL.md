@@ -54,14 +54,13 @@ the request reserves decisions for the user, set each of these aside for the
 Report instead of deciding it, and set aside again each one a later review still
 raises.
 
-Only the user's decisions bind a finding. A decision this session took earlier
-gives way when a confirmed finding's evidence, which that decision did not
-weigh, shows it is a mistake: decide the finding on that evidence, record the
-decision it replaces and each criterion it amends, and give every later review
-and fixer, in place of each criterion that states the replaced decision, that
-criterion amended to match, marked with the decision that amended it. When a
-handover would not cover the replacement, set the finding aside for the user
-instead.
+- Only the user's decisions bind a finding.
+- Replace an earlier agent choice when a confirmed finding shows it was wrong on
+  evidence the choice overlooked. Set the finding aside for the user if a
+  handover would not cover the replacement.
+- Record the replaced choice and each criterion it changes. Give every later
+  reviewer and fixer the amended criteria in place of the originals, each marked
+  with the decision that changed it.
 
 ## Loop
 
