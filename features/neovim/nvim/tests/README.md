@@ -42,8 +42,7 @@ XDG_CONFIG_HOME="$(mktemp -d)" nvim --headless -u tests/minimal_init.lua -i NONE
 LazyGit tests use mocked jobs and a disposable Neovim terminal subprocess, not
 the real LazyGit application or repository mutations.
 
-`tests/lib/jj_review_source_spec.lua` uses disposable JJ repositories for pinned
-bookmark ranges, read-only line attribution, concurrent bookmark movement,
-divergent operation heads, bounded analysis, and cancellation. These tests
-create and rewrite only temporary fixture history; they do not activate the
-personal Neovim configuration or mutate this repository's history.
+Use `'tests/lib/jj_review_source'` to run the JJ review source specs together.
+Plenary gives each spec file 50 seconds, including setup. File history,
+navigation, bookmarks, and line attribution have separate files so they each get
+that full allowance when other checks are running.
