@@ -59,10 +59,10 @@ independent review and repairs.
 - Keep the workspace, base, `Bookmark: <name>` and, for drafts,
   `Review: deferred` in the header. Link or state the agreement once. Record
   consequential decisions and who made them.
-- Keep the current state in place. List owned change and commit IDs, checks with
-  tested commits, commands, conditions and results, and what remains. Separate
-  unfinished work from landed changes. Update IDs after rewrites, including
-  splits during review.
+- List each owned revision's subject, change ID and commit ID. Leave bodies in
+  jj. Update the list in place after rewrites, including splits.
+- Record checks with tested commits, commands, conditions and results. List what
+  remains separately from landed changes.
 - On resume, reuse the record. Reconcile it with the bookmark, working copy and
   history. Stop on unexplained differences.
 - If saving fails, report the failure and give the unsaved progress directly.

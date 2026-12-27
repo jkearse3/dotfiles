@@ -51,8 +51,8 @@ final tree unchanged.
    none.
 7. If the target ended at `@`, run `jj new <final-tip>`; otherwise confirm the
    original working-copy revision is still empty.
-8. Report the base, each revision's change ID, commit ID, and full description,
-   the tree check, verification gaps, and any conflicts.
+8. Report the base, each revision's change ID, commit ID, and subject, the tree
+   check, verification gaps, and any conflicts.
 
 ## Sequencing
 
