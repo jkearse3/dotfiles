@@ -19,7 +19,7 @@
   for context.
 - Lead with the motivation when it isn't obvious. Never invent a rationale.
 - Describe the practical effect. Omit incidental implementation details.
-- Use concrete, declarative sentences. Reserve the imperative for the subject.
+- Use concrete sentences. Prefer declarative wording.
 - Keep each paragraph to one idea. Cut details the reader doesn't need.
 - State context directly; cite an issue or commit only to reinforce it.
 - Omit tool output and alternatives not taken.
