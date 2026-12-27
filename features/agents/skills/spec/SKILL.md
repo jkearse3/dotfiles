@@ -105,8 +105,8 @@ in the ignored `.agent/specs/` store.
      prints a reserved dated spec file's absolute path; write the spec there.
    - When revising a spec, rewrite its file in place.
    - Never track or publish the store.
-   - When the change belongs to no repository or the command fails, keep the
-     spec in the response only and say why.
+   - If there is no repository or saving fails, give the full updated spec
+     inline and explain why.
 
 ## Output
 
@@ -189,11 +189,11 @@ the same.>
 
 Presenting:
 
-- Present a finished spec with its saved path, then "Choices I made without
-  asking you", one line each with the option rejected, when there are any, then
-  the spec.
-- A spec with Open questions is blocked: ask them, write each answer into the
-  spec, and present it again.
+- Link the spec only after saving it. Show it in full on request.
+- Lead with the outcome and open questions. List your choices once, one line
+  each with the alternative you rejected.
+- Open questions block handoff. After saving each answer, show only what
+  changed, why and what remains open.
 - After a spec without Open questions, offer in one line to `implement` it or
   publish it. Handing a spec to `implement`, saying to build it, or a handover
   accepts it with every listed choice. Do not take a next step unasked.
