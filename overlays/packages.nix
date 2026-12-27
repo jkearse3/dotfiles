@@ -106,19 +106,24 @@ let
       # OpenCode 2 installed as `bin/opencode` wrapping `bin/.opencode-wrapped`,
       # the layout of the OpenCode 1 package, so the program and its process
       # keep the names tools already know. Upstream installs it as `opencode2`
-      # to coexist with v1. Upstream's install check runs `meta.mainProgram`, so
-      # a rename that misses fails the build.
-      opencode = llmAgents.opencode2.overrideAttrs (old: {
-        installPhase =
-          builtins.replaceStrings [ "$out/bin/opencode2" ] [ "$out/bin/opencode" ]
-            old.installPhase;
-        postFixup =
-          builtins.replaceStrings [ "/bin/.opencode2-wrapped" ] [ "/bin/.opencode-wrapped" ]
-            old.postFixup;
-        meta = old.meta // {
-          mainProgram = "opencode";
-        };
-      });
+      # to coexist with v1. The version check uses `meta.mainProgram`, but the
+      # auto-update check reads the wrapper at a hard-coded path.
+      opencode = llmAgents.opencode2.overrideAttrs (
+        old:
+        let
+          renameWrapper = builtins.replaceStrings [ "$out/bin/opencode2" ] [ "$out/bin/opencode" ];
+        in
+        {
+          installPhase = renameWrapper old.installPhase;
+          postInstallCheck = renameWrapper old.postInstallCheck;
+          postFixup =
+            builtins.replaceStrings [ "/bin/.opencode2-wrapped" ] [ "/bin/.opencode-wrapped" ]
+              old.postFixup;
+          meta = old.meta // {
+            mainProgram = "opencode";
+          };
+        }
+      );
     };
 
     mermaid-ascii = inputs.mermaid-ascii.packages.${system};
