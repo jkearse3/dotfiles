@@ -27,7 +27,6 @@ in
       type = lib.types.listOf lib.types.str;
       default = [
         "shared/environment"
-        "shared/shell-tools"
         "shared/communication"
         "shared/workflow"
         "shared/version-control"

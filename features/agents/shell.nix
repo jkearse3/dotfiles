@@ -15,7 +15,7 @@ let
     gnugrep
     findutils
   ];
-  # Keep every tool rules/shell-tools.md lists installed.
+  # Keep every tool rules/environment.md lists installed.
   listedTools = [
     pkgs.ast-grep
     pkgs.comma-with-db
@@ -51,7 +51,7 @@ in
       }
       {
         assertion = missingListedTools == [ ];
-        message = "the agent tools rule lists tools the home profile does not install: ${
+        message = "the agent environment rule lists tools the home profile does not install: ${
           lib.concatMapStringsSep ", " lib.getName missingListedTools
         }";
       }
