@@ -116,6 +116,32 @@ describe("lazy JJ review", function()
 		end
 	)
 
+	it("reopens like the first time each time :bdelete closes the review", function()
+		local function resume_message()
+			local notify, message = vim.notify, nil
+			vim.notify = function(value)
+				message = value
+			end
+			local ok, err = pcall(review.resume)
+			vim.notify = notify
+			assert(ok, err)
+			return message
+		end
+		local winbar = vim.wo.winbar
+		for closed = 1, 2 do
+			finish(closed, files({ "a.lua" }))
+			vim.cmd.bdelete()
+			assert.are_not.equal(winbar, vim.wo.winbar)
+			assert.matches("No retained JJ review", resume_message() or "", 1, true)
+
+			assert.are.equal(buffer, review.open(directory, revision))
+			assert.are.equal(buffer, vim.api.nvim_get_current_buf())
+			assert.are.equal(winbar, vim.wo.winbar)
+		end
+		finish(3, files({ "a.lua" }))
+		assert.matches("1 changed files", contents(), 1, true)
+	end)
+
 	it("keeps file progress across rewrites and flags only changed patches", function()
 		local function metadata(hash)
 			return vim.json.encode({

@@ -1925,6 +1925,8 @@ function M.open_comparison(repo, comparison, navigation)
 	}
 	sessions[buffer] = session
 	load_comments(session)
+	-- :bdelete unlists the buffer, and closing an unlisted one skips the BufDelete cleanup.
+	vim.bo[buffer].buflisted = true
 	vim.bo[buffer].buftype = "nofile"
 	vim.bo[buffer].bufhidden = "hide"
 	vim.bo[buffer].swapfile = false

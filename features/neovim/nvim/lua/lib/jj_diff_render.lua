@@ -609,6 +609,8 @@ function M.decorate(buffer, rendered)
 			end
 			rendered_buffers[event.buf] = nil
 			review_states[event.buf] = nil
+			-- :bdelete keeps the buffer, so its window hook would run before the next render.
+			vim.api.nvim_clear_autocmds({ group = autocmd_group, buffer = event.buf })
 		end,
 	})
 	for _, window in ipairs(vim.fn.win_findbuf(buffer)) do
