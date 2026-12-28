@@ -1,6 +1,7 @@
 local fixture = require("tests.lib.jj_fixture")
 local history = require("lib.jj_history")
 local fzf = require("fzf-lua")
+local fzf_terminal = require("tests.lib.fzf_terminal")
 
 describe("read-only JJ history", function()
 	local directory, repo, jj, original_config, original_buf, original_win, original_exec
@@ -161,6 +162,75 @@ describe("read-only JJ history", function()
 				drawn
 			)
 		end
+	end)
+
+	--- The subject of the row the stack picker starts on.
+	local function initial_subject()
+		local subjects = stack_rows()
+		return subjects[tonumber(options.keymap.fzf.load:match("pos%((%d+)%)"))]
+	end
+
+	it("starts the stack on the working copy when it has changes", function()
+		jj("new", first_commit, "-m", "lower")
+		vim.fn.writefile({ "lower" }, repo .. "/file.txt")
+		jj("new", "-m", "upper")
+		jj("edit", "@-")
+		assert.are.equal("lower", initial_subject())
+	end)
+
+	it("starts the stack on the first parent when the working copy is empty", function()
+		assert.are.equal("first revision  test-stack", initial_subject())
+		jj("new", first_commit, "-m", "left")
+		vim.fn.writefile({ "left" }, repo .. "/left.txt")
+		jj("new", first_commit, "-m", "right")
+		vim.fn.writefile({ "right" }, repo .. "/right.txt")
+		jj("new", "description(exact:'left\n')", "description(exact:'right\n')", "-m", "merge")
+		assert.are.equal("left", initial_subject())
+	end)
+
+	it("starts the stack on a listed row when the parent or working copy is not", function()
+		jj("new", "-m", "upper")
+		jj("edit", "@-")
+		jj("config", "set", "--repo", "revsets.log", "@::")
+		assert.are.equal("second revision  (empty)", initial_subject())
+		jj("config", "set", "--repo", "revsets.log", "@+ | @-")
+		assert.are.equal("upper  (empty)", initial_subject())
+	end)
+
+	it("opens the stack's starting revision on Enter without typing", function()
+		fzf.fzf_exec = original_exec
+		fzf_terminal.type_into(history.pick_stack, { { "3/3", "\r" } })
+		wait_overview()
+		assert.matches("first revision", review_text(), 1, true)
+	end)
+
+	--- Makes the first commit the best of two matches for the returned prefix, listed below `@`.
+	--- Uses the whole displayed ID, since fzf can find a shorter random one in the root's row.
+	local function ambiguous_prefix()
+		local prefix = first_change:sub(1, 8)
+		jj("describe", "-m", "decoy " .. table.concat(vim.split(prefix, ""), " "))
+		return prefix
+	end
+
+	it("opens the best stack match on Enter when the cursor started on another row", function()
+		fzf.fzf_exec = original_exec
+		fzf_terminal.type_into(history.pick_stack, {
+			{ "3/3", ambiguous_prefix() },
+			{ "2/3", "\r" },
+		})
+		wait_overview()
+		assert.matches("first revision", review_text(), 1, true)
+	end)
+
+	it("opens the best stack match on Enter when a cancelled search is resumed", function()
+		fzf.fzf_exec = original_exec
+		fzf_terminal.type_into(history.pick_stack, {
+			{ "3/3", ambiguous_prefix() },
+			{ "2/3", "\3" },
+		})
+		fzf_terminal.type_into(fzf.resume, { { "2/3", "\r" } })
+		wait_overview()
+		assert.matches("first revision", review_text(), 1, true)
 	end)
 
 	it("searches a stack row's text but not its graph", function()

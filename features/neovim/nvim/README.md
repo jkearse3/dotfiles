@@ -67,12 +67,15 @@ single candidate opens in the picker for confirmation. Each name appears beside
 its revision's first description line. Typing searches names only and moves the
 cursor to the best match. Clearing the search moves it to the top row.
 
-`<leader>jl` draws the graph from `jj log`. The cursor stops only on revisions,
-not on lines that join branches or mark elided gaps. Rows show the subject or
-`(no description set)`, then `(empty)` and `(conflict)` tags, then local
-bookmarks. Typing searches the text but not the graph, so matches keep only
-their own piece of the drawing. The preview takes half the height to leave room
-for the stack.
+`<leader>jl` draws the graph from `jj log`. The cursor starts on `@`, or on its
+first parent when `@` is empty, so Enter opens the revision being worked on. It
+stops only on revisions, not on lines that join branches or mark elided gaps.
+Typing moves it to the best match. Clearing the search moves it to the top row.
+
+Rows show the subject or `(no description set)`, then `(empty)` and `(conflict)`
+tags, then local bookmarks. Typing searches the text but not the graph, so
+matches keep only their own piece of the drawing. The preview takes half the
+height to leave room for the stack.
 
 Use `:JjReview <id>` to review a revision against its parents without a bookmark
 or a history search. A unique prefix works. With a change ID, `R` follows

@@ -4,6 +4,7 @@ local jj_id = require("lib.jj_id")
 ---@class lib.jj_history.Revision
 ---@field commit_id string Exact version, including hidden evolutionary predecessors.
 ---@field change_id string Stable change identity.
+---@field parents string[] Parent commit IDs, first parent first.
 ---@field description string
 ---@field bookmarks string[]
 ---@field path? string Historical root-relative filename for rename-aware file-history selections.
@@ -14,6 +15,7 @@ local jj_id = require("lib.jj_id")
 ---@class lib.jj_history.StackState
 ---@field graph string JJ's drawing to the left of the revision, including its node.
 ---@field connectors string[] Graph lines below the revision, such as "├─╯" and elided gaps.
+---@field working_copy boolean Whether this is the workspace's `@`.
 ---@field empty boolean No changes against its parents.
 ---@field conflict boolean
 
@@ -113,7 +115,11 @@ end
 
 -- A tab separates JJ's graph from the row; JSON escapes any tab inside it.
 local stack_template = [["\t[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name()))
-	++ "," ++ json({"empty" => empty, "conflict" => conflict}) ++ "]\n"]]
+	++ "," ++ json({
+		"working_copy" => self.current_working_copy(),
+		"empty" => empty,
+		"conflict" => conflict,
+	}) ++ "]\n"]]
 
 local function list_stack(repo)
 	local output, err = M.run({
@@ -136,7 +142,9 @@ local function list_stack(repo)
 			local revision, stack = decode_revision(row)
 			if
 				not revision
+				or type(revision.parents) ~= "table"
 				or type(stack) ~= "table"
+				or type(stack.working_copy) ~= "boolean"
 				or type(stack.empty) ~= "boolean"
 				or type(stack.conflict) ~= "boolean"
 			then
@@ -359,7 +367,28 @@ local function stack_entries(revisions)
 	return entries
 end
 
+--- Finds the row to review first: `@`, or its first parent when `@` has no changes.
+--- An unlisted parent leaves the cursor on `@`, and an unlisted `@` on the first row.
+---@param revisions lib.jj_history.Revision[]
+---@return integer
+local function initial_stack_row(revisions)
+	local rows, working_copy = {}, nil
+	for index, revision in ipairs(revisions) do
+		rows[revision.commit_id] = index
+		if revision.stack.working_copy then
+			working_copy = index
+		end
+	end
+	if not working_copy then
+		return 1
+	end
+
+	local revision = revisions[working_copy]
+	return revision.stack.empty and rows[revision.parents[1]] or working_copy
+end
+
 local stack_fzf_opts = {
+	["--sync"] = true,
 	["--read0"] = true,
 	["--print0"] = true,
 	["--tabstop"] = "1",
@@ -449,6 +478,8 @@ function M.pick(repo, evolution, path, file_history, range)
 				or range and ("Revisions in " .. display(range.title) .. "\nEnter: revision overview  Ctrl-E: previous drafts  Ctrl-Y: change ID")
 				or nil,
 		}, is_stack and stack_fzf_opts or {}),
+		keymap = is_stack and require("lib.fzf_cursor").start_on(initial_stack_row(revisions))
+			or nil,
 		-- The shared layout leaves too few rows to see a stack.
 		winopts = is_stack and { preview = { vertical = "down:50%" } } or nil,
 		previewer = function()
