@@ -89,17 +89,15 @@ raises.
    - Before fixing after every fifth review, or as often as the request sets,
      ask whether to continue, giving each review's confirmed finding count.
      Count corrections separately.
-3. **Fix.** Choose whether this round reshapes history or fixes content and
-   descriptions. Carry remaining findings into the next review. Record the
-   current operation ID (`jj op log -n1 --no-graph -T 'id.short()'`) and the
-   change and commit IDs of each revision in
-   `descendants(<target's first revision>)` and of that revision's parents
-   before fixing.
+3. **Fix.** Before fixing, record the current operation ID
+   (`jj op log -n1 --no-graph -T 'id.short()'`) and the change and commit IDs of
+   each revision in `descendants(<target's first revision>)` and of that
+   revision's parents.
 
-   - For a reshape, follow Reshape instead of the fixer and its checks.
-   - Otherwise apply the same fix and check procedure to findings and minor
-     corrections. Fix them here or use one fresh fixer when they would crowd
-     this session's context.
+   - If only history needs changing, go to Reshape.
+   - Fix and check content and descriptions first, including minor corrections.
+     Work here or use one fresh fixer when the fixes would crowd this session's
+     context.
 
    Give a dispatched fixer the target's change IDs, the findings and corrections
    with their owners, criteria, context and decisions. The fixer follows
@@ -136,6 +134,10 @@ raises.
    `fixed` item must have a passing result. Compare each rewritten description
    with its original. Require a reported reason and the same validation as in
    Fix for each change. On failure follow Failed checks.
+   - Keep fixes with the revisions that introduced the defects. For in-scope
+     defects present at the base, apply Sequencing in `finalize-changes`.
+   - Reassess pending reshapes after checking the fixes. If a reshape is needed
+     and authorized, go to Reshape.
 5. **Finish locally** only when the last review passed and this round fixed only
    minor corrections from that review. Otherwise return to Review.
    - Compare the edits with the reviewer's exact replacements and the owning
@@ -150,6 +152,8 @@ raises.
 
 ## Reshape
 
+- Record the base, tip and descendant commits immediately before reshaping. Use
+  them for the comparisons below.
 - Follow `finalize-changes` on the affected range only. Keep the task bookmark
   at the full target's tip if it marked the old tip. Otherwise skip the bookmark
   step.
