@@ -95,8 +95,30 @@ describe("read-only JJ history", function()
 		history.pick_stack()
 		return vim.tbl_map(function(entry)
 			local plain = fzf.utils.strip_ansi_coloring(entry)
-			return assert(plain:match("^%d+\t%l+  %x+  (.*)$"), plain)
+			return assert(plain:match("^%d+\t[^\t]+\t%l+  %x+  ([^\t]*)\t"), plain)
 		end, entries)
+	end
+
+	local function filter_stack(query)
+		local args = { "fzf", "--filter", query }
+		for flag, value in pairs(options.fzf_opts) do
+			if value ~= false then
+				args[#args + 1] = value == true and flag or (flag .. "=" .. value)
+			end
+		end
+		local result = vim.system(args, { stdin = table.concat(entries, "\0"), text = true }):wait()
+		assert.is_true(result.code == 0 or result.code == 1, result.stderr)
+		return vim.split(result.stdout, "\0", { plain = true, trimempty = true })
+	end
+
+	--- Two stacks on test-stack, listed as JJ draws them.
+	local function two_stacks()
+		jj("new", first_commit, "-m", "stack A one")
+		jj("new", "-m", "stack A two")
+		jj("new", first_commit, "-m", "stack B one")
+		jj("new", "-m", "stack B two")
+		jj("new", "description(exact:'stack A two\n')", "-m", "stack A three")
+		jj("abandon", "description(exact:'second revision\n')")
 	end
 
 	it("shows each stack revision's state after its subject and bookmarks last", function()
@@ -114,22 +136,69 @@ describe("read-only JJ history", function()
 		assert.is_true(vim.tbl_contains(rows, "first revision  test-stack"))
 	end)
 
+	it("draws JJ's graph beside the revisions instead of interleaving stacks", function()
+		two_stacks()
+		for _, style in ipairs({ "curved", "ascii-large" }) do
+			jj("config", "set", "--repo", "ui.graph.style", style)
+			history.pick_stack()
+			local drawn = {}
+			for _, entry in ipairs(entries) do
+				local fields =
+					vim.split(fzf.utils.strip_ansi_coloring(entry), "\t", { plain = true })
+				assert.are.equal(4, #fields)
+				drawn[#drawn + 1] = vim.trim(fields[2]) .. " " .. fields[3]:match("^%l+")
+				vim.list_extend(
+					drawn,
+					vim.split(fields[4], "\n", { plain = true, trimempty = true })
+				)
+			end
+			local expected =
+				jj("--config", "ui.log-word-wrap=false", "log", "-T", 'change_id.short(8) ++ "\n"')
+			assert.are.same(
+				vim.tbl_map(function(line)
+					return (vim.trim(line):gsub("%s+(%l%l%l%l%l%l%l%l)$", " %1"))
+				end, vim.split(expected, "\n", { plain = true })),
+				drawn
+			)
+		end
+	end)
+
+	it("searches a stack row's text but not its graph", function()
+		two_stacks()
+		jj("config", "set", "--repo", "revsets.log", 'description(substring:"stack") | root()')
+		history.pick_stack()
+		assert.matches("elided", table.concat(entries), 1, true)
+		assert.are.same({}, filter_stack("elided"))
+		assert.are.same({}, filter_stack("○"))
+		assert.are.equal(2, #filter_stack("stack B"))
+	end)
+
+	it("reports unreadable stack output instead of listing part of it", function()
+		local run = history.run
+		history.run = function(args, cwd)
+			local output, err = run(args, cwd)
+			return args[1] == "log" and output .. "○  \t[broken\n" or output, err
+		end
+		local message
+		vim.notify = function(value)
+			message = value
+		end
+		entries = nil
+		local ok, err = pcall(history.pick_stack)
+		history.run = run
+		assert(ok, err)
+		assert.is_nil(entries)
+		assert.are.equal("JJ returned invalid history data", message)
+	end)
+
 	it("ranks a typed change-ID prefix above earlier scattered description matches", function()
 		local prefix = first_change:sub(1, 4)
 		jj("describe", "-m", "decoy " .. table.concat(vim.split(prefix, ""), " "))
 		history.pick_stack()
-		local args = { "fzf", "--filter", prefix }
-		for flag, value in pairs(options.fzf_opts) do
-			if value ~= false then
-				args[#args + 1] = value == true and flag or (flag .. "=" .. value)
-			end
-		end
-		local result = vim.system(args, { stdin = entries, text = true }):wait()
-		assert.are.equal(0, result.code, result.stderr)
-		local matches = vim.split(vim.trim(result.stdout), "\n", { plain = true })
+		local matches = filter_stack(prefix)
 		assert.is_true(#matches >= 2)
 		assert.are.equal(first_change, history.list(repo)[2].change_id)
-		assert.matches("^%d+\t" .. vim.pesc(prefix), matches[1])
+		assert.matches("^%d+\t[^\t]+\t" .. vim.pesc(prefix), matches[1])
 	end)
 
 	it(

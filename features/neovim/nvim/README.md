@@ -48,7 +48,7 @@ file. There is no mandatory file-scope picker.
 | Key          | Inspect                                                                                                                                               |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<leader>jd` | Recorded working change. Refresh follows its change ID.                                                                                               |
-| `<leader>jl` | Configured JJ revision history; Enter reviews a revision against its parents.                                                                         |
+| `<leader>jl` | Graph of JJ's configured log revisions; Enter reviews a revision against its parents.                                                                 |
 | `<leader>jb` | Local bookmark range: nearest strictly older first-parent bookmark or trunk fork point → selected bookmark; Ctrl-L lists only that range's revisions. |
 | `<leader>jf` | Rename-aware file history; Enter reviews the whole revision, focusing its historical filename.                                                        |
 | `<leader>ja` | Recorded origin of the current line; focus its historical file header in the responsible revision.                                                    |
@@ -67,8 +67,12 @@ single candidate opens in the picker for confirmation. Each name appears beside
 its revision's first description line. Typing searches names only and moves the
 cursor to the best match. Clearing the search moves it to the top row.
 
-`<leader>jl` rows show the subject or `(no description set)`, then `(empty)` and
-`(conflict)` tags, then local bookmarks.
+`<leader>jl` draws the graph from `jj log`. The cursor stops only on revisions,
+not on lines that join branches or mark elided gaps. Rows show the subject or
+`(no description set)`, then `(empty)` and `(conflict)` tags, then local
+bookmarks. Typing searches the text but not the graph, so matches keep only
+their own piece of the drawing. The preview takes half the height to leave room
+for the stack.
 
 Use `:JjReview <id>` to review a revision against its parents without a bookmark
 or a history search. A unique prefix works. With a change ID, `R` follows

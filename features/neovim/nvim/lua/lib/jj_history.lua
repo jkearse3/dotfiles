@@ -12,6 +12,8 @@ local jj_id = require("lib.jj_id")
 ---@field stack? lib.jj_history.StackState Present on stack entries only.
 
 ---@class lib.jj_history.StackState
+---@field graph string JJ's drawing to the left of the revision, including its node.
+---@field connectors string[] Graph lines below the revision, such as "├─╯" and elided gaps.
 ---@field empty boolean No changes against its parents.
 ---@field conflict boolean
 
@@ -109,13 +111,13 @@ function M.range_revisions(run, base, target)
 	return decode_revisions(output)
 end
 
-local stack_template = [["[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name()))
+-- A tab separates JJ's graph from the row; JSON escapes any tab inside it.
+local stack_template = [["\t[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name()))
 	++ "," ++ json({"empty" => empty, "conflict" => conflict}) ++ "]\n"]]
 
 local function list_stack(repo)
 	local output, err = M.run({
 		"log",
-		"--no-graph",
 		"--limit",
 		"200",
 		"--config",
@@ -129,23 +131,32 @@ local function list_stack(repo)
 
 	local revisions = {}
 	for line in output:gmatch("[^\r\n]+") do
-		local revision, stack = decode_revision(line)
-		if
-			not revision
-			or type(stack) ~= "table"
-			or type(stack.empty) ~= "boolean"
-			or type(stack.conflict) ~= "boolean"
-		then
+		local graph, row = line:match("^([^\t]*)\t(.*)$")
+		if row then
+			local revision, stack = decode_revision(row)
+			if
+				not revision
+				or type(stack) ~= "table"
+				or type(stack.empty) ~= "boolean"
+				or type(stack.conflict) ~= "boolean"
+			then
+				return nil, "JJ returned invalid history data"
+			end
+			stack.graph = graph
+			stack.connectors = {}
+			revision.stack = stack
+			revisions[#revisions + 1] = revision
+		elseif #revisions > 0 then
+			table.insert(revisions[#revisions].stack.connectors, line)
+		else
 			return nil, "JJ returned invalid history data"
 		end
-		revision.stack = stack
-		revisions[#revisions + 1] = revision
 	end
 
 	return revisions
 end
 
---- Lists JJ's configured default log selection, capped at 200 revisions in topology order.
+--- Lists JJ's configured default log selection, capped at 200 revisions in graph order.
 ---@param repo string
 ---@return lib.jj_history.Revision[]? revisions
 ---@return string? error
@@ -306,10 +317,17 @@ local function history_entries(revisions, evolution, file_history)
 	return entries
 end
 
---- Formats stack rows as an index field, then IDs, subject, state tags and bookmarks.
+--- Formats each revision as one entry with the graph lines below it, so the cursor stops
+--- only on revisions. The tab-separated fields are the hidden index, the graph, the
+--- searchable text (IDs, subject, state tags and bookmarks) and the lines below.
 ---@param revisions lib.jj_history.Revision[]
 ---@return string[]
 local function stack_entries(revisions)
+	local graph_width = 0
+	for _, revision in ipairs(revisions) do
+		graph_width = math.max(graph_width, vim.fn.strdisplaywidth(revision.stack.graph))
+	end
+
 	local ansi = require("fzf-lua.utils").ansi_from_hl
 	local entries = {}
 	for index, revision in ipairs(revisions) do
@@ -325,11 +343,29 @@ local function stack_entries(revisions)
 		if #revision.bookmarks > 0 then
 			parts[#parts + 1] = ansi("Special", (display(table.concat(revision.bookmarks, " "))))
 		end
-		entries[index] = ("%03d\t%s"):format(index, table.concat(parts, "  "))
+
+		-- One graph width aligns the text and lets fzf rank matches by where they start in it.
+		local graph = revision.stack.graph
+		local padding = (" "):rep(graph_width - vim.fn.strdisplaywidth(graph))
+		local below = table.concat(revision.stack.connectors, "\n")
+		entries[index] = table.concat({
+			("%03d"):format(index),
+			graph .. padding,
+			table.concat(parts, "  "),
+			below ~= "" and "\n" .. below or "",
+		}, "\t")
 	end
 
 	return entries
 end
+
+local stack_fzf_opts = {
+	["--read0"] = true,
+	["--print0"] = true,
+	["--tabstop"] = "1",
+	-- fzf numbers search fields after hiding the index.
+	["--nth"] = "2",
+}
 
 --- Opens a read-only picker that finds entries by their hidden index, not by user text
 --- interpolated into commands.
@@ -394,7 +430,7 @@ function M.pick(repo, evolution, path, file_history, range)
 			or path and ("JJ file " .. display(path) .. "> ")
 			or range and ("JJ bookmark " .. display(range.name) .. "> ")
 			or "JJ stack> ",
-		fzf_opts = {
+		fzf_opts = vim.tbl_extend("force", {
 			["--ansi"] = true,
 			["--delimiter"] = "\t",
 			["--with-nth"] = "2..",
@@ -412,7 +448,9 @@ function M.pick(repo, evolution, path, file_history, range)
 				or file_history and ("Rename-aware recorded file history (inferred names)\n" .. file_history.boundary .. "\nEnter: revision overview  Ctrl-E: previous drafts  Ctrl-Y: change ID")
 				or range and ("Revisions in " .. display(range.title) .. "\nEnter: revision overview  Ctrl-E: previous drafts  Ctrl-Y: change ID")
 				or nil,
-		},
+		}, is_stack and stack_fzf_opts or {}),
+		-- The shared layout leaves too few rows to see a stack.
+		winopts = is_stack and { preview = { vertical = "down:50%" } } or nil,
 		previewer = function()
 			local class = require("fzf-lua.previewer.builtin").base:extend()
 			function class:populate_preview_buf(entry)
