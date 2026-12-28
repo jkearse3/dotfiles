@@ -15,6 +15,8 @@ Run every command from the repository root.
 - Measure agent rule tokens: `nix run .#rules-tokens -- --base <rev>` (per-rule
   counts of the rendered rules file, working tree against `<rev>`; omit `--base`
   for current counts only)
+- Estimate any text's tokens: `token-count FILE...` (OpenAI's o200k_base, only
+  approximate for Claude, so compare counts rather than trust totals)
 - Print the rendered agent rules: `nix run .#rules-print`
 - Compare what every blueprint installs with a revision:
   `nix run .#blueprint-diff -- --base <rev>` (compares the built files, bin/,

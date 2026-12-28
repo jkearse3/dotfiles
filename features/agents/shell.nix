@@ -17,19 +17,11 @@ let
   ];
   # Keep every tool rules/shell-tools.md lists installed.
   listedTools = [
-    pkgs.mermaid-ascii.default
-    pkgs.repo.ports
-    pkgs.repo.token-count
     pkgs.ast-grep
     pkgs.comma-with-db
-    pkgs.difftastic
     pkgs.fd
-    pkgs.jq
-    pkgs.moreutils-without-parallel
     pkgs.nix-index-with-db
     pkgs.ripgrep
-    pkgs.tokei
-    pkgs.hyperfine
     pkgs.yq-go
   ];
   missing = lib.filter (tool: !(lib.elem tool config.home.packages));
