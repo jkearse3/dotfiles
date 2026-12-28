@@ -9,6 +9,11 @@ local jj_id = require("lib.jj_id")
 ---@field path? string Historical root-relative filename for rename-aware file-history selections.
 ---@field recorded_at? string Committer timestamp of this recorded draft, including timezone.
 ---@field has_predecessors? boolean Present on evolution entries; false identifies an initial draft.
+---@field stack? lib.jj_history.StackState Present on stack entries only.
+
+---@class lib.jj_history.StackState
+---@field empty boolean No changes against its parents.
+---@field conflict boolean
 
 ---@class lib.jj_history.Range
 ---@field revisions lib.jj_history.Revision[] Pinned range in JJ log order.
@@ -104,6 +109,42 @@ function M.range_revisions(run, base, target)
 	return decode_revisions(output)
 end
 
+local stack_template = [["[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name()))
+	++ "," ++ json({"empty" => empty, "conflict" => conflict}) ++ "]\n"]]
+
+local function list_stack(repo)
+	local output, err = M.run({
+		"log",
+		"--no-graph",
+		"--limit",
+		"200",
+		"--config",
+		"ui.log-word-wrap=false",
+		"--template",
+		stack_template,
+	}, repo)
+	if not output then
+		return nil, err
+	end
+
+	local revisions = {}
+	for line in output:gmatch("[^\r\n]+") do
+		local revision, stack = decode_revision(line)
+		if
+			not revision
+			or type(stack) ~= "table"
+			or type(stack.empty) ~= "boolean"
+			or type(stack.conflict) ~= "boolean"
+		then
+			return nil, "JJ returned invalid history data"
+		end
+		revision.stack = stack
+		revisions[#revisions + 1] = revision
+	end
+
+	return revisions
+end
+
 --- Lists JJ's configured default log selection, capped at 200 revisions in topology order.
 ---@param repo string
 ---@return lib.jj_history.Revision[]? revisions
@@ -111,6 +152,9 @@ end
 ---@param evolution? string Commit/revset whose evolutionary predecessors to list instead.
 ---@param path? string Exact root-relative path; limits history to workspace ancestry, without rename following.
 function M.list(repo, evolution, path)
+	if not evolution and not path then
+		return list_stack(repo)
+	end
 	-- Wrapping would split a row's JSON.
 	local args = {
 		"log",
@@ -262,6 +306,31 @@ local function history_entries(revisions, evolution, file_history)
 	return entries
 end
 
+--- Formats stack rows as an index field, then IDs, subject, state tags and bookmarks.
+---@param revisions lib.jj_history.Revision[]
+---@return string[]
+local function stack_entries(revisions)
+	local ansi = require("fzf-lua.utils").ansi_from_hl
+	local entries = {}
+	for index, revision in ipairs(revisions) do
+		local subject = display(revision.description)
+		local parts = { jj_id.short(revision.change_id), jj_id.short(revision.commit_id) }
+		parts[#parts + 1] = subject ~= "" and subject or ansi("Comment", "(no description set)")
+		if revision.stack.empty then
+			parts[#parts + 1] = ansi("Comment", "(empty)")
+		end
+		if revision.stack.conflict then
+			parts[#parts + 1] = ansi("DiagnosticError", "(conflict)")
+		end
+		if #revision.bookmarks > 0 then
+			parts[#parts + 1] = ansi("Special", (display(table.concat(revision.bookmarks, " "))))
+		end
+		entries[index] = ("%03d\t%s"):format(index, table.concat(parts, "  "))
+	end
+
+	return entries
+end
+
 --- Opens a read-only picker that finds entries by their hidden index, not by user text
 --- interpolated into commands.
 ---@param repo string
@@ -293,7 +362,10 @@ function M.pick(repo, evolution, path, file_history, range)
 		notify(file_history and file_history.boundary or "No JJ history entries")
 		return
 	end
-	local entries = history_entries(revisions, evolution, file_history)
+	local is_stack = revisions[1].stack ~= nil
+	local entries = is_stack and stack_entries(revisions)
+		or history_entries(revisions, evolution, file_history)
+	-- fzf strips colors from the entries it returns; the index survives.
 	local function revision_at(entry)
 		return revisions[tonumber((entry or ""):match("^(%d+)\t"))]
 	end
@@ -323,6 +395,7 @@ function M.pick(repo, evolution, path, file_history, range)
 			or range and ("JJ bookmark " .. display(range.name) .. "> ")
 			or "JJ stack> ",
 		fzf_opts = {
+			["--ansi"] = true,
 			["--delimiter"] = "\t",
 			["--with-nth"] = "2..",
 			-- Rank by match score so ID prefixes beat scattered description hits; an empty

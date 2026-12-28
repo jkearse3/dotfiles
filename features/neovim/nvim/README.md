@@ -67,6 +67,9 @@ single candidate opens in the picker for confirmation. Each name appears beside
 its revision's first description line. Typing searches names only and moves the
 cursor to the best match. Clearing the search moves it to the top row.
 
+`<leader>jl` rows show the subject or `(no description set)`, then `(empty)` and
+`(conflict)` tags, then local bookmarks.
+
 Use `:JjReview <id>` to review a revision against its parents without a bookmark
 or a history search. A unique prefix works. With a change ID, `R` follows
 rewrites. With a commit ID, it keeps that exact version. An invalid or ambiguous
