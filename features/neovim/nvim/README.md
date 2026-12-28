@@ -64,8 +64,8 @@ The cursor starts on a bookmark at `@` or the nearest bookmarked descendant,
 falling back to the nearest bookmarked ancestor. Tied candidates stay together
 in alphabetical order. Their labels stay highlighted as the cursor moves. Even a
 single candidate opens in the picker for confirmation. Each name appears beside
-its revision's first description line. Typing searches names only. Clearing the
-search uses fzf's usual cursor behavior.
+its revision's first description line. Typing searches names only and moves the
+cursor to the best match. Clearing the search moves it to the top row.
 
 Use `:JjReview <id>` to review a revision against its parents without a bookmark
 or a history search. A unique prefix works. With a change ID, `R` follows

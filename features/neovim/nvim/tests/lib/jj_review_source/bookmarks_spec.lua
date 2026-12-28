@@ -3,6 +3,7 @@ local sources = require("lib.jj_review_source")
 local review = require("lib.jj_review")
 local process = require("lib.jj_review_process")
 local fzf = require("fzf-lua")
+local fzf_terminal = require("tests.lib.fzf_terminal")
 
 describe("unified JJ review sources", function()
 	local case = fixture.setup()
@@ -158,7 +159,7 @@ describe("unified JJ review sources", function()
 			{ "trunk", "base", "base" },
 			{ "other", "another", "elsewhere" },
 		}, bookmark_rows(entries))
-		assert.are.equal("pos(2)", options.keymap.fzf.load)
+		assert.matches("pos(2)", options.keymap.fzf.load, 1, true)
 		assert.are.same({}, filter_bookmarks(entries, options, "here"))
 		options.actions().enter(filter_bookmarks(entries, options, "current"))
 		case.wait_for("alias,base..current")
@@ -171,7 +172,7 @@ describe("unified JJ review sources", function()
 			case.jj("bookmark", "create", "tip", "-r", "@")
 			case.jj("edit", case.middle)
 			local entries, options = pick_bookmark()
-			assert.are.equal("pos(2)", options.keymap.fzf.load)
+			assert.matches("pos(2)", options.keymap.fzf.load, 1, true)
 			assert.are.same({
 				{ "above", "tip", "farther" },
 				{ "above", "feature", "feature" },
@@ -211,6 +212,27 @@ describe("unified JJ review sources", function()
 			{ "here", "topic-a", "longer subject" },
 			{ "below", "topic-b", "base" },
 		}, bookmark_rows(filter_bookmarks(entries, options, "topic")))
+	end)
+
+	it("opens the best name match on Enter when the cursor started on another row", function()
+		case.jj("bookmark", "create", "current-feature", "-r", case.middle)
+		case.jj("edit", case.middle)
+		fzf_terminal.type_into(sources.pick_bookmark, {
+			{ "4/4", "feature" },
+			{ "2/4", "\r" },
+		})
+		case.wait_for("current-feature..feature")
+	end)
+
+	it("opens the best name match on Enter when a cancelled search is resumed", function()
+		case.jj("bookmark", "create", "current-feature", "-r", case.middle)
+		case.jj("edit", case.middle)
+		fzf_terminal.type_into(sources.pick_bookmark, {
+			{ "4/4", "feature" },
+			{ "2/4", "\3" },
+		})
+		fzf_terminal.type_into(fzf.resume, { { "2/4", "\r" } })
+		case.wait_for("current-feature..feature")
 	end)
 
 	it("uses bookmark picker entry identity and never displays a patch in its picker", function()

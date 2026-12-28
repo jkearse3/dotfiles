@@ -441,8 +441,7 @@ function M.pick_bookmark()
 		local entries, initial = bookmark_entries(bookmarks)
 		require("fzf-lua").fzf_exec(entries, {
 			prompt = "JJ bookmark range> ",
-			-- Position the cursor only on open. Search and clearing the query stay native.
-			keymap = { fzf = { load = ("pos(%d)"):format(initial) } },
+			keymap = require("lib.fzf_cursor").start_on(initial),
 			fzf_opts = {
 				["--sync"] = true,
 				["--ansi"] = true,
