@@ -51,33 +51,45 @@ end
 local revision_template =
 	'"[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name())) ++ "]\\n"'
 
+--- Decodes one template row. The second result is the row's third element, unchecked.
+local function decode_revision(line)
+	local ok, row = pcall(vim.json.decode, line)
+	if
+		not ok
+		or type(row) ~= "table"
+		or type(row[1]) ~= "table"
+		or type(row[1].commit_id) ~= "string"
+		or not row[1].commit_id:match("^%x+$")
+		or type(row[1].change_id) ~= "string"
+		or type(row[1].description) ~= "string"
+		or type(row[2]) ~= "table"
+	then
+		return nil
+	end
+
+	local revision = row[1]
+	revision.bookmarks = row[2]
+	if type(revision.committer) == "table" and type(revision.committer.timestamp) == "string" then
+		revision.recorded_at = revision.committer.timestamp
+	end
+
+	return revision, row[3]
+end
+
 local function decode_revisions(output, evolution)
 	local revisions = {}
 	for line in output:gmatch("[^\r\n]+") do
-		local ok, row = pcall(vim.json.decode, line)
-		if
-			not ok
-			or type(row) ~= "table"
-			or type(row[1]) ~= "table"
-			or type(row[1].commit_id) ~= "string"
-			or not row[1].commit_id:match("^%x+$")
-			or type(row[1].change_id) ~= "string"
-			or type(row[1].description) ~= "string"
-			or type(row[2]) ~= "table"
-		then
+		local revision, has_predecessors = decode_revision(line)
+		if not revision then
 			return nil, "JJ returned invalid history data"
 		end
-		row[1].bookmarks = row[2]
 		if evolution then
-			if type(row[3]) ~= "boolean" then
+			if type(has_predecessors) ~= "boolean" then
 				return nil, "JJ returned invalid draft data"
 			end
-			row[1].has_predecessors = row[3]
+			revision.has_predecessors = has_predecessors
 		end
-		if type(row[1].committer) == "table" and type(row[1].committer.timestamp) == "string" then
-			row[1].recorded_at = row[1].committer.timestamp
-		end
-		revisions[#revisions + 1] = row[1]
+		revisions[#revisions + 1] = revision
 	end
 	return revisions
 end
@@ -221,7 +233,37 @@ local function display(text)
 	return (text:match("^[^\r\n]*") or ""):gsub("[%c]", " ")
 end
 
---- Opens a read-only picker with exact-entry lookup, not user text interpolated into commands.
+local function history_entries(revisions, evolution, file_history)
+	local entries = {}
+	for index, revision in ipairs(revisions) do
+		local entry = string.format(
+			"%03d\t%s  %s  %s  %s",
+			index,
+			jj_id.short(revision.change_id),
+			jj_id.short(revision.commit_id),
+			display(table.concat(revision.bookmarks, " ")),
+			display(revision.description)
+		)
+		if evolution then
+			entry = string.format(
+				"%03d\t%s  %s  %s  %s",
+				index,
+				index == 1 and "[selected]" or "[earlier]",
+				display(revision.recorded_at or "time unavailable"),
+				jj_id.short(revision.commit_id),
+				display(revision.description)
+			)
+		end
+		if file_history then
+			entry = entry .. "  [" .. display(revision.path) .. "]"
+		end
+		entries[#entries + 1] = entry
+	end
+	return entries
+end
+
+--- Opens a read-only picker that finds entries by their hidden index, not by user text
+--- interpolated into commands.
 ---@param repo string
 ---@param evolution? string Revision to explore with evolog; absent selects stack history.
 ---@param path? string Exact root-relative file to inspect within workspace ancestry.
@@ -251,31 +293,9 @@ function M.pick(repo, evolution, path, file_history, range)
 		notify(file_history and file_history.boundary or "No JJ history entries")
 		return
 	end
-	local entries, lookup = {}, {}
-	for index, revision in ipairs(revisions) do
-		local entry = string.format(
-			"%03d\t%s  %s  %s  %s",
-			index,
-			jj_id.short(revision.change_id),
-			jj_id.short(revision.commit_id),
-			display(table.concat(revision.bookmarks, " ")),
-			display(revision.description)
-		)
-		if evolution then
-			entry = string.format(
-				"%03d\t%s  %s  %s  %s",
-				index,
-				index == 1 and "[selected]" or "[earlier]",
-				display(revision.recorded_at or "time unavailable"),
-				jj_id.short(revision.commit_id),
-				display(revision.description)
-			)
-		end
-		if file_history then
-			entry = entry .. "  [" .. display(revision.path) .. "]"
-		end
-		entries[#entries + 1] = entry
-		lookup[entry] = revision
+	local entries = history_entries(revisions, evolution, file_history)
+	local function revision_at(entry)
+		return revisions[tonumber((entry or ""):match("^(%d+)\t"))]
 	end
 	-- fzf re-renders the preview on every cursor move; summarize each revision once per picker.
 	local changed_files = {}
@@ -290,7 +310,7 @@ function M.pick(repo, evolution, path, file_history, range)
 	end
 	local function selected_action(action)
 		return function(selected)
-			local revision = lookup[selected[1]]
+			local revision = revision_at(selected[1])
 			if revision then
 				action(revision)
 			end
@@ -323,7 +343,7 @@ function M.pick(repo, evolution, path, file_history, range)
 		previewer = function()
 			local class = require("fzf-lua.previewer.builtin").base:extend()
 			function class:populate_preview_buf(entry)
-				local revision = lookup[entry]
+				local revision = revision_at(entry)
 				if not revision then
 					return
 				end
