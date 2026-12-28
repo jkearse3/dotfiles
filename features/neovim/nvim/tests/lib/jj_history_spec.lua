@@ -182,6 +182,14 @@ describe("read-only JJ history", function()
 		assert.are.equal(before, vim.api.nvim_get_current_buf())
 	end)
 
+	it("lists revisions and drafts with long subjects when JJ wraps log output", function()
+		local subject = string.rep("long subject ", 40) .. "end\n"
+		jj("describe", "-m", subject)
+		jj("config", "set", "--repo", "ui.log-word-wrap", "true")
+		assert.are.equal(subject, assert(history.list(repo))[1].description)
+		assert.are.equal(subject, assert(history.list(repo, "@"))[1].description)
+	end)
+
 	it("refuses divergent operations instead of reconciling them during inspection", function()
 		local base = jj("op", "log", "--no-graph", "--limit", "1", "-T", "id")
 		jj("describe", "-m", "left operation")

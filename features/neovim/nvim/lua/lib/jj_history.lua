@@ -99,7 +99,17 @@ end
 ---@param evolution? string Commit/revset whose evolutionary predecessors to list instead.
 ---@param path? string Exact root-relative path; limits history to workspace ancestry, without rename following.
 function M.list(repo, evolution, path)
-	local args = { "log", "--no-graph", "--limit", "200", "--template", revision_template }
+	-- Wrapping would split a row's JSON.
+	local args = {
+		"log",
+		"--no-graph",
+		"--limit",
+		"200",
+		"--config",
+		"ui.log-word-wrap=false",
+		"--template",
+		revision_template,
+	}
 	if evolution then
 		local template = '"[" ++ json(commit) ++ "," ++ json(commit.local_bookmarks().map(|b| b.name()))'
 			.. ' ++ "," ++ json(predecessors.len() > 0) ++ "]\\n"'
@@ -108,6 +118,8 @@ function M.list(repo, evolution, path)
 			"--no-graph",
 			"--limit",
 			"200",
+			"--config",
+			"ui.log-word-wrap=false",
 			"--revisions",
 			evolution,
 			"--template",
