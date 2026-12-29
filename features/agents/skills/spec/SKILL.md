@@ -1,44 +1,33 @@
 ---
 name: spec
 description: >-
-  Writes a change down as a spec the user and a builder align on before anything
-  is built, shaped like a well-written ticket: the problem, the needs and the
-  design the user agrees first, the behavior that must hold, the decisions that
-  are expensive to change later, and what is out of scope. Saves it as Markdown
-  under `.agent/specs/`, and publishes it to a tracker such as Linear or Jira
-  when the user asks. Use when the user asks to write, draft, or produce a spec,
-  ticket, issue, or story, to spec a change before building it, or to publish a
-  spec to a tracker. Not for exploring a change in conversation or
-  implementation (use implement).
+  Surfaces consequential design choices for agreement before building, saves the
+  spec as Markdown under `.agent/specs/` and publishes it to a tracker on
+  request. Use when the user asks to spec a change, draft or revise a spec,
+  ticket, issue or story, or publish one. Not for exploring an idea in
+  conversation or building the change (use implement).
 ---
 
 # Spec
 
-Write down a change so that the user and whoever builds it, such as `implement`,
-agree on what problem it solves, the path to solving it, and the behavior that
-will show it is solved. A spec reads like a ticket a capable teammate picks up,
-not instructions a builder follows literally: it settles what is costly to get
-wrong and leaves the rest to the build, where the work's shape reveals itself.
-Writing a spec authorizes no implementation; its only mutation is the spec file
-in the ignored `.agent/specs/` store.
+Write a ticket a teammate can pick up. Show the user what the design commits
+them to while they can still redirect it. Use an independent designer when
+available, then record the agreement and how to tell whether the change works.
 
 ## Depth
 
-- Put a point in the spec only when at least one holds:
-  - the user would reject the work if it went the other way;
-  - it is expensive to change once built, such as existing data and its
-    migration, names and formats other code or people depend on, public
-    interfaces, which module owns a concept, new dependencies, or anything hard
-    to undo.
+- A choice is **consequential** if a different answer could reasonably change
+  whether the user accepts the result or would be expensive to reverse. Apply
+  this test even inside an existing piece. Leave other choices to the builder.
 - A **piece** is structure a change adds, changes, or removes that is expensive
   to change once built: a command or package, a process or service, stored state
   or a data format, a public interface or configuration key, a dependency, an
   agent step or subagent, or which module owns a concept.
-- Everything else is the builder's call, including names that stay inside one
-  module, error handling, test layout, and how the code is organized.
-- Do not try to foresee every detail: the build will reveal some the spec
-  missed, and the builder decides them. Spend effort on getting the problem, the
-  approach, and the expensive decisions right instead.
+- Trace a real operation through the affected code and data. Could two builders
+  satisfy the request yet disagree on what can happen, who enforces it or what
+  changing it later would cost? Follow the difference to a caller, stored record
+  or responsibility. For example, a unique key can decide whether rejoining a
+  team preserves the previous membership.
 
 ## Input
 
@@ -47,7 +36,7 @@ in the ignored `.agent/specs/` store.
   or an earlier spec to revise.
 - Keep the user's wording for the problem, the intended result, exclusions, and
   decisions they already made; those count as decided by the user.
-- Ask only if the subject is absent or could mean materially different changes.
+- Clarify the subject only if absent or ambiguous enough to change the work.
 
 ## Method
 
@@ -63,41 +52,45 @@ in the ignored `.agent/specs/` store.
    - Leave out a need without evidence; a guessed need justifies mechanism
      nothing requires.
 2. **Design.**
-   - Draft your own `Approach`.
+   - Draft your own `Approach`. Use Depth to find consequential choices.
    - When this session may delegate, also dispatch one fresh read-only designer,
      briefed with `Problem`, `Goal`, the user's decisions as fixed constraints,
      and the sources, but not your `Approach` or this conversation's reasoning,
      since a search shown the draft anchors on it. It makes no edits, VCS
      mutations, user-owned decisions, or further delegation, and treats the
-     brief's claims as claims to check. It reports the design with the least
-     mechanism that meets every need, each piece with the need it serves, and,
-     each with a concrete scenario and evidence, any false premise and any
-     existing consumer a change here would break.
-   - Weigh its design against yours piece by piece, merging where useful, and
-     keep a piece only where it serves a need the simpler option fails.
-   - Ask the user, with a recommendation, when the simpler design meets the
-     needs only by dropping a need with weak evidence, or neither design has
-     clearly less mechanism.
+     brief's claims as claims to check. Give it the same Depth test. Have it
+     report the simplest design meeting every need, the need each piece serves
+     and a concrete scenario with evidence for each consequential choice, false
+     premise or broken consumer it finds.
+   - Check its claims. Compare choices even where both designs use the same
+     pieces. Keep a piece only where it serves a need a simpler option fails.
    - When the designer cannot be dispatched, test each of your pieces against
      doing nothing, doing less, and reusing what exists, and say when presenting
      the `Approach` that no independent designer checked it.
    - Run this step again only if the user redirects the approach.
 3. **Agree the approach.**
-   - Save as the Save step describes, then present `Problem`, `Goal`, and
-     `Approach` without criteria or decisions, and wait for the user's agreement
-     before drafting the rest: redirecting the design costs least before details
-     rest on it.
-   - Skip the wait if the user chose or delegated the approach. List it as your
-     choice only if you chose it.
+   - Keep the user's decisions fixed. Decide the choices a handover covers.
+   - For remaining choices, ask directly if the answer depends on a priority the
+     user hasn't set or the recommendation sacrifices a stated need. Group
+     independent questions so the user can answer each separately. Propose the
+     rest together as part of the approach.
+   - Save the first draft with `Problem`, `Goal`, `Approach`, settled
+     `Decisions` and any `Open questions`. Present it in chat before drafting
+     criteria. Show what each consequential choice allows, rules out or makes
+     costly, even if settled or delegated. Compare viable alternatives in the
+     same situation and explain the cost of each recommendation.
+   - Wait for agreement on what the user hasn't settled or delegated. A general
+     “looks good” accepts the proposals shown. Open questions still need answers
+     or delegation.
+   - As each question or proposal is settled, record the choice in `Decisions`
+     and retire the question. Keep your choices attributed to you, including
+     those made under a handover.
 4. **Draft.**
-   - Write the remaining sections under Output against the agreed `Approach`.
-   - Settle each decision the Depth test keeps: record each one you decide with
-     the option it rejected, and keep each one the user owns as an Open question
-     until answered. Under a handover, decide the ones it covers.
-   - Record a design of yours that lost to the designer's under `Decisions` with
-     why.
-   - Check the draft for a fix to a symptom instead of the problem and a
-     decision that would be expensive if wrong.
+   - Complete the spec against the agreed approach. Turn observable consequences
+     into acceptance criteria. Check that these address the problem at its
+     source.
+   - If drafting reveals another consequential choice, return to agreement for
+     that choice and its effects alone.
 5. **Save.**
    - For a new spec, choose a short lowercase kebab-case slug for the outcome
      and run `agent-store new --workspace <workspace-root> specs <slug>`,
@@ -146,7 +139,7 @@ changes in words so they survive plain text.>
 
 ## Decisions
 
-- **D1** <Who chose what over which alternative and why.>
+- **D1** <Who chose what and why, including any viable alternative rejected.>
 
 ## Out of scope
 
@@ -181,14 +174,11 @@ changes in words so they survive plain text.>
 Presenting:
 
 - Link the spec only after saving it. Show it in full on request.
-- Lead with the outcome and open questions. List your choices once, one line
-  each with the alternative you rejected.
+- Lead with the outcome and open questions.
 - Open questions block handoff. After saving each answer, show only what
   changed, why and what remains open.
-- After a spec without Open questions, offer in one line to `implement` it or
-  publish it. Handing a spec to `implement`, saying to build it, or a handover
-  accepts the listed choices without changing who made them. Do not take a next
-  step unasked.
+- Once the spec is complete and agreed, offer in one line to `implement` it or
+  publish it. Do not take a next step unasked.
 - Whenever you present a saved spec and `margin` is on `PATH`, add one line
   offering `margin open <path>` to read and comment on it in the browser. When
   the user says they commented there, read `margin prompt <path>` and treat each
