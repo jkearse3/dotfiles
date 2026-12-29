@@ -2,9 +2,9 @@
 name: spec
 description: >-
   Surfaces consequential design choices for agreement before building, saves the
-  spec as Markdown under `.agent/specs/` and publishes it to a tracker on
-  request. Use when the user asks to spec a change, draft or revise a spec,
-  ticket, issue or story, or publish one. Not for exploring an idea in
+  spec as Markdown under `.agent/specs/` and publishes a team ticket to a
+  tracker on request. Use when the user asks to spec a change, draft or revise a
+  spec, ticket, issue or story, or publish one. Not for exploring an idea in
   conversation or building the change (use implement).
 ---
 
@@ -186,19 +186,35 @@ Presenting:
 
 ## Publishing
 
-- Only when the user asks to publish a spec or for a ticket, render it for
-  teammates: drop the need, criterion, decision, and question IDs, `Verify:`
-  lines a teammate cannot run, `Context` paths into this repository, and agent
-  workflow terms such as skill names or `.agent/` paths.
-- Publish through the tracker's tools, the title as the issue title and the rest
-  as the description, converted to the tracker's format with the criteria as its
-  checklist and a blocked label or state while Open questions remain.
+### Write the ticket
+
+- When the user asks for a ticket or to publish a spec, write for an engineer
+  with only the ticket and the repository. Lead with the problem and its impact.
+- Fit the structure to the work. A bug may need only a reproduction, expected
+  behavior and acceptance criteria. A migration may need a schema sketch and an
+  explanation of how existing data and callers move over.
+- Explain consequential decisions alongside the parts of the solution they
+  affect. Keep their implications and the rationale a teammate needs to avoid
+  undoing them. Keep every open question distinct from settled decisions.
+- Make each acceptance criterion observable and understandable on its own.
+  Include repository-relative paths and runnable checks only where useful.
+- Omit the discussion history, who chose what, repetition, internal spec IDs,
+  machine-local paths and workflow details such as skill names or `.agent/`.
+- Compare the ticket with the spec. Preserve every requirement, constraint and
+  exclusion without adding commitments or weakening guarantees.
+
+### Deliver the ticket
+
+- For a draft or when no tracker tool is available, return the ticket as one
+  Markdown block.
+- On request, publish through the tracker's tools. Use the ticket title and
+  convert the body to the tracker's format with the criteria as a checklist.
+  Mark the issue blocked while open questions remain.
 - Put tracker metadata such as priority or assignee in tracker fields, not the
   body.
-- Without a tracker tool, return the ticket as one Markdown block.
 - When the user asks to split the work, make each landing step a sub-issue
   blocked by the steps before it.
-- The saved spec stays the source: when it changes, offer to update the
+- Keep the saved spec as the source. When it changes, offer to update the
   published issues.
 
 ## Boundaries
