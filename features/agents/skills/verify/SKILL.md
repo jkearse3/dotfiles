@@ -49,6 +49,9 @@ Gather evidence that a requested behavior works, and report it; never fix it.
 - Link only sanitized files in that directory using relative paths and associate
   them with the checks they support; give screenshots descriptive alt text. When
   a check has no safe supporting files, write `none included` as its evidence.
+- For a visual comparison, show matched captures together under the check. Label
+  each state and describe the visible difference in words. If a capture is
+  missing or the conditions differ, say what the evidence can establish.
 - Capture screenshots at a device pixel ratio of 2, so they stay sharp when the
   reader zooms in: with `playwright-cli`, open the session with a config whose
   `browser.contextOptions.deviceScaleFactor` is 2, and pass `--hires` to
