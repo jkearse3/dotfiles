@@ -123,8 +123,13 @@ independent review and repairs.
 ## Report
 
 - Give one answer using the results from finalization and review. Lead with what
-  changed, what demonstrated it and anything preventing delivery. Include failed
-  or missing checks and unresolved concerns.
+  changed and the observation that demonstrates it on the delivered revision, or
+  say what remains unconfirmed. Label earlier results by what they tested.
+  Include failed or missing checks, unresolved concerns and anything preventing
+  delivery.
+- For a visual change, point out what to look for and show the result or link
+  directly to safe evidence. Match conditions before and after except for the
+  change being shown. Say what you could not capture.
 - Give the independently reviewed tip and verdict, distinguishing later
   corrections and their local checks. If review was deferred, blocked, stopped
   or never started, explain why. A finished loop can still have unresolved
