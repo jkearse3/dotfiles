@@ -80,8 +80,10 @@ Gather evidence that a requested behavior works, and report it; never fix it.
 
 ## Return
 
-- If the report was saved, give a brief result, a clickable Markdown `file:///`
-  link and the literal absolute path separately in inline code for copying.
+- Lead with what you observed and what remains unconfirmed. Keep it brief and
+  distinguish this run from earlier results or previews.
+- If the report was saved, give a clickable Markdown `file:///` link and the
+  literal absolute path separately in inline code for copying.
 - Percent-encode characters as needed in the URI, not in the copyable path. For
   example:
 
