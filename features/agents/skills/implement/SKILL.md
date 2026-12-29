@@ -19,8 +19,8 @@ independent review and repairs.
 
 - Keep the requested outcome, constraints, criteria and proof methods,
   exclusions and decisions in the user's words. For a spec, use Goal, Approach,
-  Acceptance criteria, Decisions and Out of scope. Otherwise identify the
-  visible changes the user settled.
+  Acceptance criteria, Decisions and Out of scope. Check what the user settled
+  or delegated, even when the request specifies the visible change.
 - Distinguish user decisions from choices you make, including under a handover.
   Preserve that distinction for agreed specs, later amendments and review.
 
@@ -70,7 +70,8 @@ independent review and repairs.
 
 ## Build and verify
 
-1. **Plan the evidence.** Agree on unsettled behavior or costly decisions
+1. **Plan the evidence.** Apply Depth in `spec` to choices the agreement leaves
+   open. Resolve open questions, unsettled behavior and consequential choices
    through `spec` before building. For each criterion, identify the result a
    caller can observe and how to check it. Reproduce the symptom or capture the
    baseline before editing when the comparison needs it.
@@ -78,15 +79,20 @@ independent review and repairs.
    milestones and dependencies in order. Identify the owning revision for each
    fix and the parent for each new concern.
 3. **Build one concern.** Start with a fresh working copy at its target. Have
-   the same builder plan, edit and check it. If a user decision, departure from
-   scope or change to a piece (see Depth in `spec`) falls outside the agreement
-   and any handover, stop before landing. Keep unfinished work separate and show
-   the user what needs agreement and why.
+   the same builder plan, edit and check it.
+   - If a decision reserved for the user or a consequential choice falls outside
+     the agreement and any handover, stop before the first edit that depends on
+     it. Always stop before departing from scope. Keep unfinished work separate
+     and present the evidence, consequence and recommendation for agreement.
+   - Record new or changed consequential decisions in the agreement and update
+     affected checks before relying on them, including under a handover.
    - If delegating, give the builder the agreement, target, limits and expected
      evidence directly or through the record. Allow edits only in the task
-     working copy. Forbid moving it, changing history or delegating further.
-     Require tested commit, checks, results, choices and open concerns or a
-     blocker. Keep finalization and record updates here.
+     working copy. Require the same stopping point and a return with the
+     evidence, consequence and recommendation. Forbid moving the working copy,
+     changing history or delegating further. Require tested commit, checks,
+     results, choices and open concerns or a blocker. Keep finalization and
+     record updates here.
 4. **Compare.** Exercise the behavior with the project's tools and run
    applicable repository checks. Compare each observation with its expected
    result. Distinguish failed checks from behavior you could not observe.
@@ -116,6 +122,9 @@ independent review and repairs.
   and explicit rerun requests. Separate binding decisions from earlier choices.
   In older records, `handover:` and `diff-fix:` mark choices by the agent. Use
   amended criteria with the decisions that changed them.
+- Reserve consequential choices outside the agreement and handover for the user
+  in `diff-fix`. Apply the same agreement process to those findings before
+  fixing them.
 - Keep the outcome in the run record or, for review alone, in the newest covered
   draft record. Mark each covered deferred header `Review: done` only on the
   `diff-fix` outcome `finished`. Record the actual review status separately.
