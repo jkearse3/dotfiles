@@ -131,15 +131,11 @@ in the ignored `.agent/specs/` store.
 
 ## Approach
 
-<Numbered steps walking through the resulting behavior from trigger to outcome,
-marking what is added, changed, or removed from today, or a statement that
-behavior is unchanged. When existing data or consumers are affected, the
-transition that takes them from old to new, such as a migration or deprecation.>
-
-<Whenever the change has pieces, a Mermaid diagram: the resulting flow with
-changed parts marked in their labels, such as `A["parser (new)"]`, since text
-rendering drops colors, or the structure before and after when behavior stays
-the same.>
+<Show the proposed behavior from trigger to outcome in the form that makes the
+change easiest to judge. A worked example, sketch or Mermaid diagram can replace
+a walkthrough in prose. Label changes in words so they survive plain text. If
+behavior stays the same, say so. Explain the transition for affected data and
+consumers.>
 
 | Piece   | Change                       | Serves         | Simpler option it beat           |
 | ------- | ---------------------------- | -------------- | -------------------------------- |
