@@ -131,17 +131,12 @@ in the ignored `.agent/specs/` store.
 
 ## Approach
 
-<Show the proposed behavior from trigger to outcome in the form that makes the
-change easiest to judge. A worked example, sketch or Mermaid diagram can replace
-a walkthrough in prose. Label changes in words so they survive plain text. If
-behavior stays the same, say so. Explain the transition for affected data and
-consumers.>
-
-| Piece   | Change                       | Serves         | Simpler option it beat           |
-| ------- | ---------------------------- | -------------- | -------------------------------- |
-| <piece> | <added, changed, or removed> | <need or goal> | <option, often leaving it as is> |
-
-<Or, instead of the table: "Changes no pieces.">
+<Show the behavior from trigger to outcome or say what stays the same. Explain
+how existing data and consumers make the transition. For each piece added,
+changed or removed, show which need it serves and why a simpler option falls
+short. Use whichever makes the change easiest to judge, such as a worked
+example, schema fragment, call path, sketch, Mermaid diagram or table. Label
+changes in words so they survive plain text.>
 
 ## Acceptance criteria
 
