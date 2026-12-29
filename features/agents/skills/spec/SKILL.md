@@ -2,8 +2,8 @@
 name: spec
 description: >-
   Surfaces consequential design choices for agreement before building, saves the
-  spec as Markdown under `.agent/specs/` and publishes a team ticket to a
-  tracker on request. Use when the user asks to spec a change, draft or revise a
+  spec as Markdown under `.agent/specs/` and drafts or publishes a standard team
+  ticket on request. Use when the user asks to spec a change, draft or revise a
   spec, ticket, issue or story, or publish one. Not for exploring an idea in
   conversation or building the change (use implement).
 ---
@@ -188,20 +188,9 @@ Presenting:
 
 ### Write the ticket
 
-- When the user asks for a ticket or to publish a spec, write for an engineer
-  with only the ticket and the repository. Lead with the problem and its impact.
-- Fit the structure to the work. A bug may need only a reproduction, expected
-  behavior and acceptance criteria. A migration may need a schema sketch and an
-  explanation of how existing data and callers move over.
-- Explain consequential decisions alongside the parts of the solution they
-  affect. Keep their implications and the rationale a teammate needs to avoid
-  undoing them. Keep every open question distinct from settled decisions.
-- Make each acceptance criterion observable and understandable on its own.
-  Include repository-relative paths and runnable checks only where useful.
-- Omit the discussion history, who chose what, repetition, internal spec IDs,
-  machine-local paths and workflow details such as skill names or `.agent/`.
-- Compare the ticket with the spec. Preserve every requirement, constraint and
-  exclusion without adding commitments or weakening guarantees.
+- Load `references/ticket.md` only when drafting, publishing or updating a team
+  ticket. Use its format for each ticket, including sub-issues. Keep the saved
+  spec in the Output format.
 
 ### Deliver the ticket
 
