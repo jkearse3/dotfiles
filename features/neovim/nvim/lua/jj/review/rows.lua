@@ -169,17 +169,17 @@ local function append_files(session, result, append)
 		result.headers[index] = row
 		result.file_rows[#result.file_rows + 1] = row
 		result.quickfix[#result.quickfix + 1] = { lnum = row, text = text(file.display) }
-		if session.focused == index and file.body then
+		if session.focused == index and file.cache and file.cache.body then
 			local offset = #result.lines
-			for _, item in ipairs(file.body.rows) do
+			for _, item in ipairs(file.cache.body.rows) do
 				append(item)
 			end
-			for _, hunk in ipairs(file.body.hunk_rows) do
+			for _, hunk in ipairs(file.cache.body.hunk_rows) do
 				result.hunk_rows[#result.hunk_rows + 1] = hunk + offset
 				result.quickfix[#result.quickfix + 1] =
 					{ lnum = hunk + offset, text = text(file.path) .. " (hunk)" }
 			end
-			for _, fragment in ipairs(file.body.syntax_fragments) do
+			for _, fragment in ipairs(file.cache.body.syntax_fragments) do
 				local rows = {}
 				for source, target in pairs(fragment.rows) do
 					rows[source] = target + offset
@@ -187,13 +187,13 @@ local function append_files(session, result, append)
 				result.syntax_fragments[#result.syntax_fragments + 1] =
 					{ path = fragment.path, lines = fragment.lines, rows = rows }
 			end
-			if file.next or file.page > 1 then
+			if file.cache.next or file.cache.page > 1 then
 				append({
 					kind = "metadata",
 					text = "  Page "
-						.. file.page
-						.. (file.next and " — ]p: next page" or " — end of patch")
-						.. (file.page > 1 and " — [p: previous page" or ""),
+						.. file.cache.page
+						.. (file.cache.next and " — ]p: next page" or " — end of patch")
+						.. (file.cache.page > 1 and " — [p: previous page" or ""),
 				})
 			end
 		end

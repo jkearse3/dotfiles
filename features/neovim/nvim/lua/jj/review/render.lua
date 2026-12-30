@@ -21,7 +21,7 @@ local function comment_view(session, result)
 	view.files = {}
 	for index, file in ipairs(session.files) do
 		local rows = {}
-		if session.focused == index and file.body then
+		if session.focused == index and file.cache and file.cache.body then
 			local last = #result.lines
 			for row = session.rows[index] + 1, last do
 				if review_comments.is_source_row(result.rows[row]) then
@@ -32,9 +32,10 @@ local function comment_view(session, result)
 		view.files[file.path] = {
 			rows = rows,
 			complete = session.focused == index
-				and file.body ~= nil
-				and file.page == 1
-				and not file.next,
+				and file.cache ~= nil
+				and file.cache.body ~= nil
+				and file.cache.page == 1
+				and not file.cache.next,
 		}
 	end
 	return view

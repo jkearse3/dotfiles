@@ -1,5 +1,7 @@
 local M = {}
-local process = require("jj.process")
+local state = require("jj.review.session")
+local sessions = state.by_buffer
+local cache = require("jj.review.cache")
 local progress = require("jj.review.progress")
 local page = require("jj.review.page")
 local render = require("jj.review.window")
@@ -8,108 +10,14 @@ local sources = require("jj.source")
 local review_comments = require("jj.review.comments")
 local group = vim.api.nvim_create_augroup("JjLazyReview", { clear = true })
 
----@class jj.review.File
----@field path string
----@field display string
----@field status string
----@field identity? string
----@field spool? string
----@field job? jj.review.Job
----@field error? string
----@field body? jj.review.window.Result
----@field positions? jj.review.Position[]
----@field next? jj.review.Position
----@field page? integer
----@field touched? integer
-
----@class jj.review.Session
----@field buffer integer
----@field repo string
----@field comparison jj.review.Comparison
----@field files jj.review.File[]
----@field files_loaded? boolean The changed-file overview for this comparison has loaded.
----@field comments jj.review.comments.Comment[] Comments stored for the target change.
----@field located jj.review.LocatedComment[] Comments placed in the last redraw, in review order.
----@field jobs table<jj.review.Job, boolean>
----@field rows integer[] File header rows, including collapsed files.
----@field rendered? jj.review.window.Result
----@field notice {kind: "status"|"cancelled"|"refresh_failed", message: string}
----@field focused? integer Index of the single open file, absent in the overview.
----@field since? string
----@field progress? {files: table<string, string>}
----@field collapsed boolean
----@field expanded table<string,boolean> Revision bodies keyed by commit ID.
----@field description_expanded? boolean Shows the description body below its subject line.
----@field active boolean
----@field clock integer
----@field quickfix? integer
----@field jump_job? jj.review.Job
-
----@class jj.review.LocatedComment: jj.review.comments.Located
----@field row? integer Row a comment is listed and navigated at; nil before the overview loads.
----@field order integer Store position, breaking ties between comments on the same line.
-
----@type table<integer, jj.review.Session>
-local sessions = {}
 local buffer_name = "jj-review://revision"
 local patch_limit = 32 * 1024 * 1024
-local metadata_limit = 2 * 1024 * 1024
 
 local rows = require("jj.review.rows")
 local text = rows.text
 local redraw = require("jj.review.render").redraw
 
 local query = require("jj.query")
-
-local function comparison_args(session)
-	return query.comparison_args({
-		repo = session.repo,
-		from = session.since or session.comparison.from,
-		target = session.comparison.revision.commit_id,
-	})
-end
-
-local function unlink(path)
-	if path then
-		vim.uv.fs_unlink(path)
-	end
-end
-
-local function drop(file)
-	file.restore_page = file.page
-	unlink(file.spool)
-	file.spool, file.body, file.positions, file.next = nil, nil, nil, nil
-end
-
-local function cancel(session)
-	session.seek_end = nil
-	if session.focused then
-		session.files[session.focused].seeking = nil
-	end
-	session.jump_job = nil
-	for job in pairs(session.jobs) do
-		session.jobs[job] = nil
-		job.cancel()
-	end
-	for _, file in ipairs(session.files) do
-		file.scan = nil
-		if file.job then
-			file.job = nil
-			file.error = "Cancelled; collapse and expand to retry"
-		end
-	end
-end
-
-local function dispose(session)
-	session.active = false
-	cancel(session)
-	for _, file in ipairs(session.files) do
-		drop(file)
-	end
-	if session.quickfix then
-		vim.fn.setqflist({}, "r", { id = session.quickfix, items = {} })
-	end
-end
 
 local function file_at(session, row)
 	if session.focused then
@@ -124,24 +32,6 @@ end
 
 local function current_file(session)
 	return file_at(session, vim.api.nvim_win_get_cursor(0)[1])
-end
-
-local function capture(session, args, callback, limit)
-	local job
-	job = process.start(session.repo, args, limit or metadata_limit, function(err)
-		local live = session.active and session.jobs[job]
-		session.jobs[job] = nil
-		local output, read_err
-		if live and not err then
-			output, read_err = process.read(job.path, limit or metadata_limit)
-		end
-		unlink(job.path)
-		if live then
-			callback(output, err or read_err)
-		end
-	end)
-	session.jobs[job] = true
-	return job
 end
 
 --- Replaces the session's comments with the target change's store, keeping none on read failure.
@@ -162,9 +52,9 @@ local function load_files(session)
  ',"identity":' ++ stringify(concat(source.normal_value(),":",source.file_type(),":",source.executable(),":",target.normal_value(),":",target.file_type(),":",target.executable())).escape_json() ++
  ',"conflict":' ++ json(source.conflict() || target.conflict()) ++ "}\n" ]=]
 	session.progress = progress.load(session.repo, session.comparison)
-	local args = comparison_args(session)
+	local args = state.comparison_args(session)
 	vim.list_extend(args, { "-T", template })
-	capture(session, args, function(output, err)
+	state.capture(session, args, function(output, err)
 		if err then
 			session.notice = {
 				kind = "status",
@@ -252,7 +142,7 @@ local function seek_line(session, file, side, line, screen_offset, column)
 	if
 		not session.active
 		or session.files[session.focused] ~= file
-		or not file.spool
+		or not file.cache
 		or vim.api.nvim_get_current_buf() ~= session.buffer
 	then
 		return
@@ -261,26 +151,26 @@ local function seek_line(session, file, side, line, screen_offset, column)
 	if file.seeking then
 		read_page(session, file, 1)
 	end
-	local spool = file.spool
+	local patch = file.cache
 	local function scan(number)
 		if
 			not session.active
 			or session.files[session.focused] ~= file
-			or file.spool ~= spool
+			or file.cache ~= patch
 			or vim.api.nvim_get_current_buf() ~= session.buffer
 			or file.scan ~= scan
 		then
 			return
 		end
 		local body, next_position, err =
-			page.read(spool, file.path, file.status == "D", file.positions[number])
+			page.read(patch.path, file.path, file.status == "D", file.cache.positions[number])
 		if err then
 			return vim.notify(err, vim.log.levels.WARN)
 		end
 		for row, item in ipairs(body.rows) do
 			if item.kind ~= "hunk" and item[side] == line then
-				file.body, file.next, file.page = body, next_position, number
-				file.positions[number + 1] = next_position
+				file.cache.body, file.cache.next, file.cache.page = body, next_position, number
+				file.cache.positions[number + 1] = next_position
 				redraw(session)
 				local target = session.rows[session.focused] + row
 				vim.fn.winrestview({
@@ -293,7 +183,7 @@ local function seek_line(session, file, side, line, screen_offset, column)
 			end
 		end
 		if next_position then
-			file.positions[number + 1] = next_position
+			file.cache.positions[number + 1] = next_position
 			vim.schedule(function()
 				scan(number + 1)
 			end)
@@ -310,19 +200,19 @@ read_page = function(session, file, number)
 	file.edge = nil
 	session.seek_end = nil
 	if edge then
-		number = edge == -1 and #file.positions or 1
+		number = edge == -1 and #file.cache.positions or 1
 	end
 	file.scan = nil
 	local body, next_position, err =
-		page.read(file.spool, file.path, file.status == "D", file.positions[number])
+		page.read(file.cache.path, file.path, file.status == "D", file.cache.positions[number])
 	if edge == -1 and next_position then
 		-- Discover unknown page offsets cooperatively, without rendering intermediate pages.
-		file.positions[number + 1] = next_position
+		file.cache.positions[number + 1] = next_position
 		local pending = {}
 		session.seek_end = pending
 		if not file.seeking then
 			file.seeking = true
-			file.body = nil
+			file.cache.body = nil
 			redraw(session)
 		end
 		vim.schedule(function()
@@ -341,11 +231,11 @@ read_page = function(session, file, number)
 	if err then
 		file.error = err
 	else
-		session.clock = session.clock + 1
-		file.touched = session.clock
-		file.body, file.next, file.page, file.error = body, next_position, number, nil
+		cache.touch(session, file.cache)
+		file.cache.body, file.cache.next, file.cache.page, file.error =
+			body, next_position, number, nil
 		if next_position then
-			file.positions[number + 1] = next_position
+			file.cache.positions[number + 1] = next_position
 		end
 	end
 	redraw(session)
@@ -362,23 +252,6 @@ read_page = function(session, file, number)
 	end
 end
 
-local function make_room(session, selected)
-	session.clock = session.clock + 1
-	selected.touched = session.clock
-	local cached = {}
-	for _, file in ipairs(session.files) do
-		if file ~= selected and file.spool then
-			table.insert(cached, file)
-		end
-	end
-	table.sort(cached, function(a, b)
-		return a.touched < b.touched
-	end)
-	for i = 1, #cached - 15 do
-		drop(cached[i])
-	end
-end
-
 local function leave_file(session)
 	local index = session.focused
 	if not index then
@@ -387,12 +260,11 @@ local function leave_file(session)
 	local file = session.files[index]
 	session.seek_end = nil
 	file.seeking = nil
-	if file.body then
+	if file.cache and file.cache.body then
 		file.view = vim.fn.winsaveview()
 	end
 	if file.job then
-		session.jobs[file.job] = nil
-		file.job.cancel()
+		state.stop(session, file.job)
 		file.job = nil
 	end
 	file.edge = nil
@@ -423,17 +295,17 @@ open_file = function(session, index, context)
 		leave_file(session)
 	end
 	session.focused = index
-	make_room(session, file)
+	cache.select(session, file)
 	file.error = nil
-	if file.spool and not context then
-		read_page(session, file, file.page or 1)
+	if file.cache and not context then
+		read_page(session, file, file.cache.page or 1)
 		vim.fn.winrestview(
 			file.view or { lnum = session.rendered.hunk_rows[1] or 1, topline = 1, col = 0 }
 		)
 		return
 	end
 	local args = { "--config", "diff.git.show-path-prefix=true" }
-	vim.list_extend(args, comparison_args(session))
+	vim.list_extend(args, state.comparison_args(session))
 	vim.list_extend(args, {
 		"--git",
 		"--context",
@@ -441,36 +313,29 @@ open_file = function(session, index, context)
 		"--",
 		query.fileset(file.path),
 	})
-	local job
-	job = process.start(session.repo, args, patch_limit, function(err)
-		local live = session.active and session.jobs[job] and file.job == job
-		session.jobs[job] = nil
-		if not live then
-			unlink(job.path)
-			return
-		end
+	file.job = state.request(session, args, patch_limit, function(path, err)
 		file.job = nil
 		if err then
 			file.edge = nil
-			unlink(job.path)
 			file.error = text(err)
 			redraw(session)
 			return
 		end
-		unlink(file.spool)
 		file.context = context or file.context
-		file.body, file.next = nil, nil
-		file.spool = job.path
-		file.positions = { { offset = 0, old = 0, new = 0, hunk = false } }
+		cache.replace(session, file, path)
 		local number = 1
 		while number < (file.restore_page or 1) do
-			local _, position =
-				page.read(file.spool, file.path, file.status == "D", file.positions[number])
+			local _, position = page.read(
+				file.cache.path,
+				file.path,
+				file.status == "D",
+				file.cache.positions[number]
+			)
 			if not position then
 				break
 			end
 			number = number + 1
-			file.positions[number] = position
+			file.cache.positions[number] = position
 		end
 		file.restore_page = nil
 		read_page(session, file, number)
@@ -500,8 +365,6 @@ open_file = function(session, index, context)
 			)
 		end
 	end)
-	file.job = job
-	session.jobs[job] = true
 	redraw(session)
 end
 
@@ -606,7 +469,7 @@ local function move_hunk(session, direction)
 			return render.navigate_hunk(direction)
 		end
 	end
-	if file.positions and file.positions[(file.page or 1) + direction] then
+	if file.cache and file.cache.positions[(file.cache.page or 1) + direction] then
 		M.turn_page(session.buffer, direction)
 		local hunks = session.rendered.hunk_rows
 		local target = hunks[direction == 1 and 1 or #hunks]
@@ -631,11 +494,11 @@ function M.turn_page(buffer, direction)
 	local session = sessions[buffer]
 	local index = session and current_file(session)
 	local file = index and session.files[index]
-	if not file or session.focused ~= index or not file.spool then
+	if not file or session.focused ~= index or not file.cache then
 		return
 	end
-	local number = (file.page or 1) + direction
-	if number < 1 or not file.positions[number] then
+	local number = (file.cache.page or 1) + direction
+	if number < 1 or not file.cache.positions[number] then
 		return
 	end
 	read_page(session, file, number)
@@ -648,7 +511,7 @@ function M.cancel(buffer)
 	sources.cancel_pending()
 	local session = sessions[buffer or vim.fn.bufnr(buffer_name)]
 	if session then
-		cancel(session)
+		state.cancel(session)
 		session.notice =
 			{ kind = "cancelled", message = "Requests cancelled — R refreshes the overview" }
 		redraw(session)
@@ -675,13 +538,8 @@ local function toggle_checkpoint(session)
 			return vim.notify(err, vim.log.levels.WARN)
 		end
 	end
-	cancel(session)
-	for _, file in ipairs(session.files) do
-		drop(file)
-	end
+	state.reset(session)
 	session.since = baseline
-	session.focused, session.restore = nil, nil
-	session.files, session.rows, session.files_loaded = {}, {}, false
 	session.notice = { kind = "status", message = "Loading comparison…" }
 	redraw(session)
 	load_files(session)
@@ -694,7 +552,7 @@ function M.refresh(buffer)
 	if not session then
 		return
 	end
-	cancel(session)
+	state.cancel(session)
 	session.notice = { kind = "status", message = "Resolving review source…" }
 	redraw(session)
 	local job
@@ -712,10 +570,7 @@ function M.refresh(buffer)
 			return
 		end
 		-- Requests launched against the old comparison while resolution was in flight are stale.
-		cancel(session)
-		for _, file in ipairs(session.files) do
-			drop(file)
-		end
+		state.reset(session)
 		if session.comparison.focus then
 			comparison.focus = { path = session.comparison.focus.path }
 		end
@@ -725,10 +580,7 @@ function M.refresh(buffer)
 			session.expanded = {}
 			session.collapsed = #(comparison.revisions or {}) > 12
 		end
-		session.focused = nil
 		session.copied = nil
-		session.restore = nil
-		session.files, session.rows, session.files_loaded = {}, {}, false
 		if session.comparison.revision.change_id ~= change_id then
 			load_comments(session)
 		end
@@ -749,11 +601,10 @@ local function working_line(session, command)
 	end
 	local location = row.location
 	if session.jump_job then
-		session.jobs[session.jump_job] = nil
-		session.jump_job.cancel()
+		state.stop(session, session.jump_job)
 	end
 	local function request(args, callback)
-		session.jump_job = capture(session, args, function(output, err)
+		session.jump_job = state.capture(session, args, function(output, err)
 			session.jump_job = nil
 			if err then
 				vim.notify(err, vim.log.levels.WARN)
@@ -1158,7 +1009,7 @@ function M.review_prompt(buffer, include_stale, selection)
 	return review_comments.compose_prompt({
 		change_id = session.comparison.revision.change_id,
 		commit_id = session.comparison.revision.commit_id,
-		diff_command = "jj " .. table.concat(comparison_args(session), " "),
+		diff_command = "jj " .. table.concat(state.comparison_args(session), " "),
 	}, selection or session.located, include_stale)
 end
 
@@ -1309,7 +1160,7 @@ local function feedback(session)
 					file.pending_line = line
 				end
 				open_file(session, index)
-				if file.spool and file.pending_line then
+				if file.cache and file.pending_line then
 					file.pending_line = nil
 					seek_line(
 						session,
@@ -1403,7 +1254,7 @@ open_revision = function(session, revision)
 			view = vim.fn.winsaveview(),
 			collapsed = session.collapsed,
 			expanded = session.expanded,
-			page = file and file.page,
+			page = file and file.cache and file.cache.page,
 			context = file and file.context,
 		}
 	end
@@ -1478,7 +1329,7 @@ function M.open_comparison(repo, comparison, navigation)
 		vim.api.nvim_buf_set_name(buffer, buffer_name)
 	end
 	if sessions[buffer] then
-		dispose(sessions[buffer])
+		state.dispose(sessions[buffer])
 	end
 	local session = {
 		buffer = buffer,
@@ -1568,7 +1419,7 @@ function M.open_comparison(repo, comparison, navigation)
 	for key, step in pairs({ ["+"] = 10, ["_"] = -10 }) do
 		map(key, function()
 			local file = session.files[session.focused]
-			if file and file.body and not file.job then
+			if file and file.cache and file.cache.body and not file.job then
 				local context = math.max(3, (file.context or 3) + step)
 				if context ~= (file.context or 3) then
 					open_file(session, session.focused, context)
@@ -1578,7 +1429,7 @@ function M.open_comparison(repo, comparison, navigation)
 	end
 	map("gl", function()
 		local file = session.files[session.focused]
-		if not file or not file.spool then
+		if not file or not file.cache then
 			return
 		end
 		vim.ui.input({ prompt = "Source line (prefix - for old side): " }, function(value)
@@ -1683,7 +1534,7 @@ function M.open_comparison(repo, comparison, navigation)
 		buffer = buffer,
 		once = true,
 		callback = function()
-			dispose(session)
+			state.dispose(session)
 			sessions[buffer] = nil
 		end,
 	})
@@ -1722,7 +1573,7 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
 	group = group,
 	callback = function()
 		for _, session in pairs(sessions) do
-			dispose(session)
+			state.dispose(session)
 		end
 	end,
 })
