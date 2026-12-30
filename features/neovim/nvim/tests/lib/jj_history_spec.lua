@@ -640,7 +640,7 @@ describe("read-only JJ history", function()
 		assert.is_true(
 			vim.api.nvim_buf_line_count(buffer) < require("jj.review.page").max_lines + 20
 		)
-		review.turn_page(buffer, 1)
+		require("jj.review.navigation").turn_page(buffer, 1)
 		assert.matches("Page 2", content(), 1, true)
 		jj("describe", "-m", "refreshed revision")
 		review.refresh(buffer)

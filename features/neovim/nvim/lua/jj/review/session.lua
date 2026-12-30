@@ -5,6 +5,11 @@ local process = require("jj.process")
 local query = require("jj.query")
 local metadata_limit = 2 * 1024 * 1024
 
+---@class jj.review.Destination
+---@field window integer Window that requested the position.
+---@field edge? integer First or last hunk when crossing a file boundary.
+---@field line? jj.review.comments.Line Same-version quote to seek after loading.
+
 ---@class jj.review.File
 ---@field path string
 ---@field display string
@@ -16,10 +21,9 @@ local metadata_limit = 2 * 1024 * 1024
 ---@field context? integer
 ---@field restore_page? integer
 ---@field view? vim.fn.winsaveview.ret
----@field pending_line? jj.review.comments.Line
----@field edge? integer
+---@field destination? jj.review.Destination Absent when the user has already selected a row.
 ---@field scan? fun(number: integer)
----@field seeking? boolean
+---@field seeking? jj.review.Destination Last-page search in progress.
 
 ---@class jj.review.SavedView
 ---@field path? string
@@ -45,7 +49,7 @@ local metadata_limit = 2 * 1024 * 1024
 ---@field navigation? {combined: jj.review.Comparison, home?: jj.review.SavedView}
 ---@field copied? table<string,jj.review.comments.Comment>
 ---@field view? vim.fn.winsaveview.ret
----@field seek_end? table
+---@field prompt? table Outstanding source-line prompt.
 ---@field notice {kind: "status"|"cancelled"|"refresh_failed", message: string}
 ---@field focused? integer Index of the single open file, absent in the overview.
 ---@field since? string
@@ -113,13 +117,13 @@ function M.stop(session, job)
 end
 
 function M.cancel(session)
-	session.seek_end = nil
+	session.prompt = nil
 	session.jump_job = nil
 	for job in pairs(session.jobs) do
 		M.stop(session, job)
 	end
 	for _, file in ipairs(session.files) do
-		file.seeking, file.scan, file.edge, file.pending_line = nil, nil, nil, nil
+		file.seeking, file.scan, file.destination = nil, nil, nil
 		if file.job then
 			file.job = nil
 			file.error = "Cancelled; collapse and expand to retry"

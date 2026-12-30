@@ -1,9 +1,9 @@
 local M = {}
 local state = require("jj.review.session")
 local sessions = state.by_buffer
-local cache = require("jj.review.cache")
+local nav = require("jj.review.navigation")
+local feedback = require("jj.review.feedback")
 local progress = require("jj.review.progress")
-local page = require("jj.review.page")
 local render = require("jj.review.window")
 local jj_id = require("jj.id")
 local sources = require("jj.source")
@@ -11,28 +11,9 @@ local review_comments = require("jj.review.comments")
 local group = vim.api.nvim_create_augroup("JjLazyReview", { clear = true })
 
 local buffer_name = "jj-review://revision"
-local patch_limit = 32 * 1024 * 1024
-
 local rows = require("jj.review.rows")
 local text = rows.text
 local redraw = require("jj.review.render").redraw
-
-local query = require("jj.query")
-
-local function file_at(session, row)
-	if session.focused then
-		return session.focused
-	end
-	for index = #session.rows, 1, -1 do
-		if row >= session.rows[index] then
-			return index
-		end
-	end
-end
-
-local function current_file(session)
-	return file_at(session, vim.api.nvim_win_get_cursor(0)[1])
-end
 
 --- Replaces the session's comments with the target change's store, keeping none on read failure.
 local function load_comments(session)
@@ -43,7 +24,6 @@ local function load_comments(session)
 	end
 end
 
-local open_file
 local function load_files(session)
 	local template = [=[ "{" ++
  '"path":' ++ stringify(path).escape_json() ++
@@ -114,7 +94,7 @@ local function load_files(session)
 						if focus.open then
 							file.view, file.context, file.restore_page =
 								focus.view, focus.context, focus.page
-							open_file(session, index)
+							nav.open_file(session, index)
 						elseif focus.view then
 							vim.fn.winrestview(focus.view)
 						end
@@ -133,239 +113,6 @@ local function load_files(session)
 			vim.api.nvim_win_set_cursor(0, { session.rows[1], 0 })
 		end
 	end, 4 * 1024 * 1024)
-end
-
-local read_page
-
--- Scan a page at a time and yield between reads. Never move a different view.
-local function seek_line(session, file, side, line, screen_offset, column)
-	if
-		not session.active
-		or session.files[session.focused] ~= file
-		or not file.cache
-		or vim.api.nvim_get_current_buf() ~= session.buffer
-	then
-		return
-	end
-	-- Supersede a pending last-page search and retain a usable page even if the requested line is absent.
-	if file.seeking then
-		read_page(session, file, 1)
-	end
-	local patch = file.cache
-	local function scan(number)
-		if
-			not session.active
-			or session.files[session.focused] ~= file
-			or file.cache ~= patch
-			or vim.api.nvim_get_current_buf() ~= session.buffer
-			or file.scan ~= scan
-		then
-			return
-		end
-		local body, next_position, err =
-			page.read(patch.path, file.path, file.status == "D", file.cache.positions[number])
-		if err then
-			return vim.notify(err, vim.log.levels.WARN)
-		end
-		for row, item in ipairs(body.rows) do
-			if item.kind ~= "hunk" and item[side] == line then
-				file.cache.body, file.cache.next, file.cache.page = body, next_position, number
-				file.cache.positions[number + 1] = next_position
-				redraw(session)
-				local target = session.rows[session.focused] + row
-				vim.fn.winrestview({
-					lnum = target,
-					col = column or 0,
-					topline = math.max(1, target - (screen_offset or 5)),
-				})
-				vim.cmd("normal! zv")
-				return
-			end
-		end
-		if next_position then
-			file.cache.positions[number + 1] = next_position
-			vim.schedule(function()
-				scan(number + 1)
-			end)
-		else
-			vim.notify("Line is outside the displayed patch context", vim.log.levels.INFO)
-		end
-	end
-	file.scan = scan
-	scan(1)
-end
-
-read_page = function(session, file, number)
-	local edge = file.edge
-	file.edge = nil
-	session.seek_end = nil
-	if edge then
-		number = edge == -1 and #file.cache.positions or 1
-	end
-	file.scan = nil
-	local body, next_position, err =
-		page.read(file.cache.path, file.path, file.status == "D", file.cache.positions[number])
-	if edge == -1 and next_position then
-		-- Discover unknown page offsets cooperatively, without rendering intermediate pages.
-		file.cache.positions[number + 1] = next_position
-		local pending = {}
-		session.seek_end = pending
-		if not file.seeking then
-			file.seeking = true
-			file.cache.body = nil
-			redraw(session)
-		end
-		vim.schedule(function()
-			if
-				session.active
-				and session.seek_end == pending
-				and session.files[session.focused] == file
-			then
-				file.edge = -1
-				read_page(session, file, number + 1)
-			end
-		end)
-		return
-	end
-	file.seeking = nil
-	if err then
-		file.error = err
-	else
-		cache.touch(session, file.cache)
-		file.cache.body, file.cache.next, file.cache.page, file.error =
-			body, next_position, number, nil
-		if next_position then
-			file.cache.positions[number + 1] = next_position
-		end
-	end
-	redraw(session)
-	if edge then
-		local hunks = session.rendered.hunk_rows
-		local target = hunks[edge == 1 and 1 or #hunks]
-			or (edge == 1 and 1 or #session.rendered.lines)
-		file.view = { lnum = target, col = 0, topline = math.max(1, target - 2) }
-		if vim.api.nvim_get_current_buf() == session.buffer then
-			vim.fn.winrestview(file.view)
-		else
-			session.view = file.view
-		end
-	end
-end
-
-local function leave_file(session)
-	local index = session.focused
-	if not index then
-		return
-	end
-	local file = session.files[index]
-	session.seek_end = nil
-	file.seeking = nil
-	if file.cache and file.cache.body then
-		file.view = vim.fn.winsaveview()
-	end
-	if file.job then
-		state.stop(session, file.job)
-		file.job = nil
-	end
-	file.edge = nil
-	file.scan = nil
-	file.pending_line = nil
-	session.focused = nil
-	return index
-end
-
-local function overview(session)
-	local index = leave_file(session)
-	if not index then
-		return
-	end
-	redraw(session)
-	vim.api.nvim_win_set_cursor(0, { session.rows[index], 0 })
-	vim.cmd("normal! zv")
-end
-
-open_file = function(session, index, context)
-	local file = session.files[index]
-	if not file or (session.focused == index and not context) then
-		return
-	end
-	local anchor = context and session.rendered.rows[vim.fn.line(".")]
-	local view = vim.fn.winsaveview()
-	if not context then
-		leave_file(session)
-	end
-	session.focused = index
-	cache.select(session, file)
-	file.error = nil
-	if file.cache and not context then
-		read_page(session, file, file.cache.page or 1)
-		vim.fn.winrestview(
-			file.view or { lnum = session.rendered.hunk_rows[1] or 1, topline = 1, col = 0 }
-		)
-		return
-	end
-	local args = { "--config", "diff.git.show-path-prefix=true" }
-	vim.list_extend(args, state.comparison_args(session))
-	vim.list_extend(args, {
-		"--git",
-		"--context",
-		tostring(context or file.context or 3),
-		"--",
-		query.fileset(file.path),
-	})
-	file.job = state.request(session, args, patch_limit, function(path, err)
-		file.job = nil
-		if err then
-			file.edge = nil
-			file.error = text(err)
-			redraw(session)
-			return
-		end
-		file.context = context or file.context
-		cache.replace(session, file, path)
-		local number = 1
-		while number < (file.restore_page or 1) do
-			local _, position = page.read(
-				file.cache.path,
-				file.path,
-				file.status == "D",
-				file.cache.positions[number]
-			)
-			if not position then
-				break
-			end
-			number = number + 1
-			file.cache.positions[number] = position
-		end
-		file.restore_page = nil
-		read_page(session, file, number)
-		if vim.api.nvim_get_current_buf() == session.buffer then
-			if file.pending_line then
-				local line = file.pending_line
-				file.pending_line = nil
-				return seek_line(
-					session,
-					file,
-					line.side == "old" and "old_line" or "new_line",
-					line.line
-				)
-			end
-			if anchor and (anchor.new_line or anchor.old_line) then
-				return seek_line(
-					session,
-					file,
-					anchor.new_line and "new_line" or "old_line",
-					anchor.new_line or anchor.old_line,
-					view.lnum - view.topline,
-					view.col
-				)
-			end
-			vim.fn.winrestview(
-				file.view or { lnum = session.rendered.hunk_rows[1] or 1, topline = 1, col = 0 }
-			)
-		end
-	end)
-	redraw(session)
 end
 
 local open_revision
@@ -392,7 +139,7 @@ function M.toggle(buffer)
 		return
 	end
 	if session.focused then
-		return overview(session)
+		return nav.overview(session)
 	end
 	if vim.fn.foldclosed(".") >= 0 then
 		vim.cmd("normal! zo")
@@ -409,100 +156,8 @@ function M.toggle(buffer)
 		session.description_expanded = not session.description_expanded
 		redraw(session)
 	else
-		open_file(session, current_file(session))
+		nav.open_file(session, nav.current_file(session))
 	end
-end
-
-local function move_file(session, direction)
-	if not session.focused then
-		return render.navigate_file(direction)
-	end
-	open_file(session, session.focused + direction)
-end
-
-local function mark_reviewed(session, advance)
-	if session.since then
-		return vim.notify("Return to the full diff with gu to mark files")
-	end
-	local index = current_file(session)
-	local file = session.files[index]
-	if not file or not file.identity then
-		return
-	end
-	local data = progress.update(session.repo, session.comparison, function(state)
-		if not advance and state.files[file.path] == file.identity then
-			state.files[file.path] = nil
-		else
-			state.files[file.path] = file.identity
-		end
-	end)
-	if not data then
-		return
-	end
-	session.progress = data
-	redraw(session)
-	if advance then
-		for step = 1, #session.files - 1 do
-			local next_index = (index + step - 1) % #session.files + 1
-			if progress.status(session, session.files[next_index]) ~= "reviewed" then
-				if session.focused then
-					open_file(session, next_index)
-				else
-					vim.api.nvim_win_set_cursor(0, { session.rows[next_index], 0 })
-					vim.cmd("normal! zv")
-				end
-				return
-			end
-		end
-		vim.notify("All files reviewed")
-	end
-end
-
-local function move_hunk(session, direction)
-	if not session.focused then
-		return open_file(session, current_file(session) or 1)
-	end
-	local file = session.files[session.focused]
-	local row = vim.fn.line(".")
-	for _, hunk in ipairs(session.rendered.hunk_rows) do
-		if (hunk - row) * direction > 0 then
-			return render.navigate_hunk(direction)
-		end
-	end
-	if file.cache and file.cache.positions[(file.cache.page or 1) + direction] then
-		M.turn_page(session.buffer, direction)
-		local hunks = session.rendered.hunk_rows
-		local target = hunks[direction == 1 and 1 or #hunks]
-		if target then
-			vim.api.nvim_win_set_cursor(0, { target, 0 })
-			vim.cmd("normal! zvzt")
-		end
-		return
-	end
-	local next_file = session.files[session.focused + direction]
-	if next_file then
-		next_file.edge = direction
-		next_file.restore_page = nil
-		move_file(session, direction)
-	end
-end
-
---- Changes only the selected expanded file's bounded page; never expands another file.
----@param buffer integer
----@param direction integer
-function M.turn_page(buffer, direction)
-	local session = sessions[buffer]
-	local index = session and current_file(session)
-	local file = index and session.files[index]
-	if not file or session.focused ~= index or not file.cache then
-		return
-	end
-	local number = (file.cache.page or 1) + direction
-	if number < 1 or not file.cache.positions[number] then
-		return
-	end
-	read_page(session, file, number)
-	vim.api.nvim_win_set_cursor(0, { session.rows[index], 0 })
 end
 
 --- Cancels active requests, retaining completed cached pages.
@@ -591,613 +246,6 @@ function M.refresh(buffer)
 	session.jobs[job] = true
 end
 
-local working_file_error = sources.file_error
-
-local function working_line(session, command)
-	local row = session.rendered.rows[vim.api.nvim_win_get_cursor(0)[1]]
-	if not row or not row.location then
-		vim.notify("Select a surviving source line", vim.log.levels.WARN)
-		return
-	end
-	local location = row.location
-	if session.jump_job then
-		state.stop(session, session.jump_job)
-	end
-	local function request(args, callback)
-		session.jump_job = state.capture(session, args, function(output, err)
-			session.jump_job = nil
-			if err then
-				vim.notify(err, vim.log.levels.WARN)
-				return
-			end
-			if vim.api.nvim_get_current_buf() == session.buffer then
-				callback(output)
-			end
-		end, 1024 * 1024)
-	end
-	-- Pin @ once so mapping and validation agree across concurrent JJ operations.
-	-- Never jump using unsnapshotted or stale buffer contents.
-	request({ "log", "--no-graph", "-r", "@", "-T", "commit_id" }, function(commit)
-		commit = vim.trim(commit)
-		if not commit:match("^%x+$") then
-			vim.notify("Invalid JJ working snapshot", vim.log.levels.WARN)
-			return
-		end
-		request({
-			"--config",
-			"diff.git.show-path-prefix=true",
-			"diff",
-			"--git",
-			"--from",
-			session.comparison.revision.commit_id,
-			"--to",
-			commit,
-		}, function(patch)
-			local diff = require("jj.diff")
-			local path, line = diff.map_line(patch, location.path, location.line)
-			if not path then
-				vim.notify("Patch line does not survive in the working copy", vim.log.levels.WARN)
-				return
-			end
-			request(
-				{ "file", "show", "-r", commit, "-T", '""', "--", query.fileset(path) },
-				function(expected)
-					local err = working_file_error(session.repo, path, expected)
-					if err then
-						vim.notify(err, vim.log.levels.WARN)
-						return
-					end
-					local absolute = vim.fs.joinpath(session.repo, path)
-					local stat = vim.uv.fs_stat(absolute)
-					if not stat or stat.type ~= "file" then
-						vim.notify(
-							"Working-copy file does not exist: " .. path,
-							vim.log.levels.WARN
-						)
-						return
-					end
-					local buffer = vim.fn.bufadd(absolute)
-					vim.fn.bufload(buffer)
-					-- Loading may run hooks that change the buffer after the first verification.
-					err = working_file_error(session.repo, path, expected)
-					if err then
-						vim.notify(err, vim.log.levels.WARN)
-						return
-					end
-					if line > vim.api.nvim_buf_line_count(buffer) then
-						vim.notify(
-							"Mapped line is outside the working-copy file",
-							vim.log.levels.WARN
-						)
-						return
-					end
-					local origin = vim.api.nvim_get_current_win()
-					vim.cmd[command or "edit"](vim.fn.fnameescape(absolute))
-					if command then
-						render.restore_split(origin)
-					end
-					vim.api.nvim_win_set_cursor(0, { line, 0 })
-				end
-			)
-		end)
-	end)
-end
-
---- Select an overview entry or switch the focused patch to the picked file.
----@param buffer integer
-function M.pick_file(buffer)
-	local session = sessions[buffer]
-	if not session then
-		return
-	end
-	vim.ui.select(session.files, {
-		prompt = "JJ review file",
-		format_item = function(file)
-			return text(file.display)
-		end,
-	}, function(file)
-		if not file or not session.active then
-			return
-		end
-		for index, candidate in ipairs(session.files) do
-			if candidate == file and vim.api.nvim_get_current_buf() == buffer then
-				if session.focused then
-					return open_file(session, index)
-				end
-				vim.api.nvim_win_set_cursor(0, { session.rows[index], 0 })
-				vim.cmd("normal! zv")
-				return
-			end
-		end
-	end)
-end
-
---- Applies a change to a change's comment store as read from disk, so concurrent editors do not
---- lose each other's comments, then redraws if the session still shows that change. Unreadable
---- stores are never overwritten.
----@param session jj.review.Session
----@param change_id string Change whose store to update, fixed when the edit began.
----@param mutate fun(stored: jj.review.comments.Comment[])
----@return boolean saved
-local function update_comments(session, change_id, mutate)
-	local stored, err = review_comments.load(session.repo, change_id)
-	if not stored then
-		vim.notify(err, vim.log.levels.ERROR)
-		return false
-	end
-	mutate(stored)
-	err = review_comments.save(session.repo, change_id, stored)
-	if err then
-		vim.notify(err, vim.log.levels.ERROR)
-		return false
-	end
-	if session.active and session.comparison.revision.change_id == change_id then
-		session.comments = stored
-		redraw(session)
-	end
-	return true
-end
-
----@param stored jj.review.comments.Comment[]
----@param id string
----@return integer?
-local function comment_index(stored, id)
-	for index, comment in ipairs(stored) do
-		if comment.id == id then
-			return index
-		end
-	end
-end
-
---- Returns comments drawn on a row: anchored ranges covering it, or outdated comments listed there.
----@param session jj.review.Session
----@param row integer
----@return jj.review.LocatedComment[]
-local function comments_at(session, row)
-	local found = {}
-	for _, item in ipairs(session.located) do
-		local covers = item.first_row and item.first_row <= row and row <= item.last_row
-		local listed = not item.first_row and item.placement ~= "unloaded" and item.row == row
-		if covers or listed then
-			found[#found + 1] = item
-		end
-	end
-	return found
-end
-
----@param items jj.review.LocatedComment[]
----@param prompt string
----@param callback fun(item: jj.review.LocatedComment)
-local function choose_comment(items, prompt, callback)
-	if #items == 1 then
-		callback(items[1])
-		return
-	end
-	vim.ui.select(items, {
-		prompt = prompt,
-		format_item = function(item)
-			return text(review_comments.label(item.comment, item.lines))
-				.. " "
-				.. text(vim.split(vim.trim(item.comment.body), "\n", { plain = true })[1])
-		end,
-	}, function(item)
-		if item then
-			callback(item)
-		end
-	end)
-end
-
---- Opens a Markdown buffer for a comment. `:w` saves it; saving it empty deletes it.
----@param session jj.review.Session
----@param draft jj.review.comments.Comment
-local function open_comment_editor(session, draft)
-	local change_id = session.comparison.revision.change_id
-	local editor = vim.api.nvim_create_buf(false, true)
-	vim.api.nvim_buf_set_name(editor, "jj-review-comment://" .. draft.id)
-	vim.bo[editor].buftype = "acwrite"
-	vim.bo[editor].bufhidden = "wipe"
-	vim.bo[editor].swapfile = false
-	vim.bo[editor].filetype = "markdown"
-	vim.api.nvim_buf_set_lines(editor, 0, -1, false, vim.split(draft.body, "\n", { plain = true }))
-	vim.bo[editor].modified = false
-
-	vim.api.nvim_create_autocmd("BufWriteCmd", {
-		group = group,
-		buffer = editor,
-		callback = function()
-			local body =
-				vim.trim(table.concat(vim.api.nvim_buf_get_lines(editor, 0, -1, false), "\n"))
-			local saved = update_comments(session, change_id, function(stored)
-				local index = comment_index(stored, draft.id)
-				if body == "" then
-					if index then
-						table.remove(stored, index)
-					end
-					return
-				end
-				local comment = vim.deepcopy(draft)
-				if comment.body ~= body then
-					comment.status = nil
-				end
-				comment.body = body
-				stored[index or #stored + 1] = comment
-			end)
-			if saved then
-				vim.bo[editor].modified = false
-			end
-		end,
-	})
-
-	local width = math.max(1, math.min(80, vim.api.nvim_win_get_width(0) - 6))
-	local height = math.min(7, math.max(1, vim.api.nvim_win_get_height(0) - 4))
-	local window = vim.api.nvim_open_win(editor, true, {
-		relative = "win",
-		row = math.max(0, math.min(vim.fn.winline(), vim.api.nvim_win_get_height(0) - height - 2)),
-		col = math.max(0, math.floor((vim.api.nvim_win_get_width(0) - width) / 2) - 1),
-		width = width,
-		height = height,
-		style = "minimal",
-		border = "rounded",
-		title = " " .. text(review_comments.label(draft)) .. " ",
-		footer = " C-s save   C-g save & copy   :q! cancel ",
-	})
-	vim.wo[window].wrap = true
-	vim.wo[window].linebreak = true
-	local function finish(copy)
-		vim.cmd.stopinsert()
-		vim.cmd.write()
-		if vim.bo[editor].modified then
-			return
-		end
-		vim.api.nvim_win_close(window, false)
-		if copy and session.active and session.comparison.revision.change_id == change_id then
-			for _, item in ipairs(session.located) do
-				if item.comment.id == draft.id then
-					M.copy_review_prompt(session.buffer, true, { item })
-				end
-			end
-		end
-	end
-	vim.keymap.set({ "i", "n" }, "<C-s>", function()
-		finish(false)
-	end, { buffer = editor })
-	vim.keymap.set({ "i", "n" }, "<C-g>", function()
-		finish(true)
-	end, { buffer = editor })
-	if draft.body == "" then
-		vim.cmd.startinsert()
-	end
-end
-
---- Edits the comment on the selected rows, or starts one. Only normal-mode edits reuse an existing
---- comment; a visual selection always starts a new comment over the selected source lines.
----@param buffer integer
----@param first_row integer
----@param last_row integer
----@param is_new? boolean
-function M.edit_comment(buffer, first_row, last_row, is_new)
-	local session = sessions[buffer]
-	if not session or not session.rendered then
-		return
-	end
-
-	local existing = not is_new and comments_at(session, first_row) or {}
-	if #existing > 0 then
-		choose_comment(existing, "Edit review comment", function(item)
-			local draft = vim.deepcopy(item.comment)
-			if item.first_row then
-				draft.lines, draft.commit_id = item.lines, session.comparison.revision.commit_id
-			end
-			open_comment_editor(session, draft)
-		end)
-		return
-	end
-
-	local rows = {}
-	for row = first_row, last_row do
-		rows[#rows + 1] = row
-	end
-	local selected = session.rendered.rows[first_row]
-	if selected and selected.kind == "file" and first_row == last_row then
-		return open_comment_editor(session, {
-			id = review_comments.new_id(),
-			scope = "file",
-			path = selected.path,
-			commit_id = session.comparison.revision.commit_id,
-			lines = {},
-			body = "",
-		})
-	end
-	local lines, path, err = review_comments.anchor_lines(session.rendered.rows, rows)
-	if not lines then
-		vim.notify(err, vim.log.levels.WARN)
-		return
-	end
-	open_comment_editor(session, {
-		id = review_comments.new_id(),
-		path = path,
-		commit_id = session.comparison.revision.commit_id,
-		lines = lines,
-		body = "",
-	})
-end
-
---- Deletes a comment drawn on the cursor row, asking which one when several are.
----@param buffer integer
-function M.delete_comment(buffer)
-	local session = sessions[buffer]
-	if not session then
-		return
-	end
-	local items = comments_at(session, vim.api.nvim_win_get_cursor(0)[1])
-	if #items == 0 then
-		vim.notify("No review comment on this line", vim.log.levels.INFO)
-		return
-	end
-	choose_comment(items, "Delete review comment", function(item)
-		update_comments(session, session.comparison.revision.change_id, function(stored)
-			local index = comment_index(stored, item.comment.id)
-			if index then
-				table.remove(stored, index)
-			end
-		end)
-	end)
-end
-
---- Moves to the next or previous row with a review comment.
----@param buffer integer
----@param direction integer
-function M.navigate_comment(buffer, direction)
-	local session = sessions[buffer]
-	if not session then
-		return
-	end
-	local cursor = vim.api.nvim_win_get_cursor(0)[1]
-	local target
-	for _, item in ipairs(session.located) do
-		local row = item.row
-		if row and (direction > 0 and row > cursor or direction < 0 and row < cursor) then
-			if
-				not target
-				or (direction > 0 and row < target)
-				or (direction < 0 and row > target)
-			then
-				target = row
-			end
-		end
-	end
-	if target then
-		vim.api.nvim_win_set_cursor(0, { target, 0 })
-	end
-end
-
---- Lists the change's review comments in the window's location list.
----@param buffer integer
-function M.list_comments(buffer)
-	local session = sessions[buffer]
-	if not session then
-		return
-	end
-	local items = {}
-	for _, item in ipairs(session.located) do
-		items[#items + 1] = {
-			bufnr = buffer,
-			lnum = item.row or 1,
-			text = text(review_comments.label(item.comment, item.lines))
-				.. (item.placement == "current" and "" or " [" .. item.placement .. "]")
-				.. " "
-				.. text(vim.split(vim.trim(item.comment.body), "\n", { plain = true })[1]),
-		}
-	end
-	if #items == 0 then
-		vim.notify("No review comments on this change", vim.log.levels.INFO)
-		return
-	end
-	vim.fn.setloclist(0, {}, " ", { title = "JJ review comments", items = items })
-	vim.cmd.lopen()
-end
-
---- Builds the agent review prompt for the change's comments, as last placed in the review.
----@param buffer integer
----@param include_stale? boolean Also include comments whose code has changed or left the diff.
----@return string? prompt Nil when there is no session or no qualifying comment.
-function M.review_prompt(buffer, include_stale, selection)
-	local session = sessions[buffer]
-	if not session then
-		return nil
-	end
-	return review_comments.compose_prompt({
-		change_id = session.comparison.revision.change_id,
-		commit_id = session.comparison.revision.commit_id,
-		diff_command = "jj " .. table.concat(state.comparison_args(session), " "),
-	}, selection or session.located, include_stale)
-end
-
---- Copies the agent review prompt to the clipboard, or the unnamed register without one.
----@param buffer integer
----@param include_stale? boolean
-function M.copy_review_prompt(buffer, include_stale, selection)
-	local prompt = M.review_prompt(buffer, include_stale, selection)
-	if not prompt then
-		vim.notify("No review comments to copy", vim.log.levels.INFO)
-		return
-	end
-	local register = vim.fn.has("clipboard") == 1 and "+" or '"'
-	vim.fn.setreg(register, prompt)
-	local session = sessions[buffer]
-	session.copied = {}
-	for _, item in ipairs(selection or session.located) do
-		if include_stale or (item.placement ~= "outside" and item.placement ~= "stale") then
-			session.copied[item.comment.id] = vim.deepcopy(item.comment)
-		end
-	end
-	vim.notify(
-		"Copied "
-			.. vim.tbl_count(session.copied)
-			.. " review point(s) to "
-			.. (register == "+" and "clipboard" or "unnamed register")
-			.. " · gs marks submitted"
-	)
-end
-
-local function submitted(session)
-	if not session.copied then
-		return vim.notify("Copy feedback first")
-	end
-	local count = 0
-	if
-		update_comments(session, session.comparison.revision.change_id, function(stored)
-			for _, comment in ipairs(stored) do
-				if
-					vim.deep_equal(session.copied[comment.id], comment)
-					and comment.status ~= "resolved"
-				then
-					comment.status = "submitted"
-					count = count + 1
-				end
-			end
-		end)
-	then
-		session.copied = nil
-		vim.notify("Marked " .. count .. " unchanged point(s) submitted")
-	end
-end
-
---- Keep batch selection ephemeral. Only an explicit state change writes to disk.
-local function feedback(session)
-	if #session.located == 0 then
-		return vim.notify("No review comments")
-	end
-	local items = session.located
-	local change_id = session.comparison.revision.change_id
-	local selected = {}
-	local buffer = vim.api.nvim_create_buf(false, true)
-	vim.bo[buffer].bufhidden = "wipe"
-	local width = math.max(1, math.min(94, vim.api.nvim_win_get_width(0) - 4))
-	local height = math.max(1, math.min(#items, vim.api.nvim_win_get_height(0) - 4))
-	local win = vim.api.nvim_open_win(buffer, true, {
-		relative = "win",
-		width = width,
-		height = height,
-		style = "minimal",
-		border = "rounded",
-		row = 1,
-		col = 1,
-		title = " Feedback ",
-		footer = " Space toggle  Enter copy  o open  e edit  r resolve/reopen  q close ",
-	})
-	local function draw()
-		local lines = {}
-		for i, item in ipairs(items) do
-			local status = item.comment.status or "draft"
-			local label = review_comments.label(item.comment, item.lines)
-			local placement = item.placement == "current" and "" or " · " .. item.placement
-			lines[i] = (selected[i] and "[x] " or "[ ] ")
-				.. status
-				.. "  "
-				.. text(label)
-				.. placement
-				.. "  "
-				.. text(item.comment.body)
-		end
-		vim.bo[buffer].modifiable = true
-		vim.api.nvim_buf_set_lines(buffer, 0, -1, false, lines)
-		vim.bo[buffer].modifiable = false
-	end
-	for i, item in ipairs(items) do
-		selected[i] = not item.comment.status
-			and item.placement ~= "outside"
-			and item.placement ~= "stale"
-	end
-	draw()
-	local function close()
-		vim.api.nvim_win_close(win, true)
-	end
-	local function bind(key, callback)
-		vim.keymap.set("n", key, function()
-			if
-				not session.active
-				or session.comparison.revision.change_id ~= change_id
-				or session.located ~= items
-			then
-				close()
-				return vim.notify("Review changed. Reopen feedback.")
-			end
-			callback(vim.fn.line("."))
-		end, { buffer = buffer })
-	end
-	bind("q", close)
-	bind("<Esc>", close)
-	bind("<Space>", function(i)
-		selected[i] = not selected[i]
-		draw()
-	end)
-	bind("<CR>", function()
-		local batch = {}
-		for i, item in ipairs(items) do
-			if selected[i] then
-				table.insert(batch, item)
-			end
-		end
-		if #batch == 0 then
-			return vim.notify("Select feedback with Space")
-		end
-		close()
-		M.copy_review_prompt(session.buffer, true, batch)
-	end)
-	bind("o", function(i)
-		local item = items[i]
-		close()
-		if item.row and item.placement ~= "unloaded" then
-			vim.api.nvim_win_set_cursor(0, { item.row, 0 })
-			vim.cmd("normal! zvzz")
-			return
-		end
-		for index, file in ipairs(session.files) do
-			if file.path == item.comment.path then
-				local line = item.lines[1]
-				if line and item.comment.commit_id == session.comparison.revision.commit_id then
-					file.pending_line = line
-				end
-				open_file(session, index)
-				if file.cache and file.pending_line then
-					file.pending_line = nil
-					seek_line(
-						session,
-						file,
-						line.side == "old" and "old_line" or "new_line",
-						line.line
-					)
-				elseif not file.pending_line and item.placement == "unloaded" then
-					vim.notify(
-						"Original quote is unverified. Check the current file before acting."
-					)
-				end
-				return
-			end
-		end
-		vim.notify("File is outside this comparison")
-	end)
-	bind("e", function(i)
-		close()
-		open_comment_editor(session, vim.deepcopy(items[i].comment))
-	end)
-	bind("r", function(i)
-		close()
-		update_comments(session, change_id, function(stored)
-			local index = comment_index(stored, items[i].comment.id)
-			if index then
-				local comment = stored[index]
-				if comment.status == "resolved" then
-					comment.status = nil
-				else
-					comment.status = "resolved"
-				end
-			end
-		end)
-	end)
-end
-
 --- Lists the review buffer's key mappings in a float that closes when the cursor moves.
 ---@param buffer integer
 function M.show_keys(buffer)
@@ -1244,7 +292,7 @@ end
 -- Keep the combined snapshot pinned while examining its constituent revisions.
 open_revision = function(session, revision)
 	local combined = session.navigation and session.navigation.combined or session.comparison
-	local file = session.files[current_file(session)]
+	local file = session.files[nav.current_file(session)]
 	local home = session.navigation and session.navigation.home
 	-- A checkpoint has different rows and patch pages from the combined range.
 	if not session.navigation and not session.since then
@@ -1316,6 +364,58 @@ local function pick_revision(session)
 	end)
 end
 
+local function bind_keys(session)
+	local buffer = session.buffer
+	local function map(key, action, description)
+		vim.keymap.set(
+			"n",
+			key,
+			action,
+			{ buffer = buffer, nowait = key == "gr", desc = "JJ review: " .. description }
+		)
+	end
+	nav.bind(session, map)
+	feedback.bind(session, map)
+	map("<CR>", function()
+		M.toggle(buffer)
+	end, "Open file or revision, return or toggle description")
+	map("x", function()
+		M.cancel(buffer)
+	end, "Cancel requests")
+	map("gS", function()
+		set_checkpoint(session)
+	end, "Set checkpoint at reviewed version")
+	map("gu", function()
+		toggle_checkpoint(session)
+	end, "Toggle full diff / since checkpoint")
+	map("R", function()
+		M.refresh(buffer)
+	end, "Refresh and clear cache (pinned: same version; latest: newest source)")
+	map("za", function()
+		local row = session.rendered.rows[vim.fn.line(".")]
+		if row and (row.section or row.revision) then
+			toggle_revision(session, row)
+		else
+			vim.cmd("normal! za")
+		end
+	end, "Toggle revision details or fold")
+	map("gr", function()
+		pick_revision(session)
+	end, "Choose a revision in this bookmark")
+	map("gR", function()
+		if session.navigation then
+			M.open_comparison(
+				session.repo,
+				session.navigation.combined,
+				{ restore = session.navigation.home }
+			)
+		end
+	end, "Return to combined review")
+	map("g?", function()
+		M.show_keys(buffer)
+	end, "Show keys")
+end
+
 --- Opens/replaces the shared overview for immutable comparison endpoints. Only metadata loads.
 --- Expansion, pages, cache and callbacks belong to this session, regardless of its entry point.
 ---@param repo string
@@ -1363,164 +463,7 @@ function M.open_comparison(repo, comparison, navigation)
 	vim.bo[buffer].filetype = "jjdiff"
 	render.prepare_window(vim.api.nvim_get_current_win(), buffer)
 	vim.api.nvim_win_set_buf(0, buffer)
-	local function map(key, action, description)
-		vim.keymap.set(
-			"n",
-			key,
-			action,
-			{ buffer = buffer, nowait = key == "gr", desc = "JJ review: " .. description }
-		)
-	end
-	map("-", function()
-		overview(session)
-	end, "Back to overview")
-	map("<CR>", function()
-		M.toggle(buffer)
-	end, "Open file or revision, return or toggle description")
-	map("gm", function()
-		mark_reviewed(session, false)
-	end, "Toggle file reviewed")
-	map("M", function()
-		mark_reviewed(session, true)
-	end, "Mark reviewed and advance")
-	map("]f", function()
-		move_file(session, 1)
-	end, "Next file")
-	map("[f", function()
-		move_file(session, -1)
-	end, "Previous file")
-	map("]c", function()
-		move_hunk(session, 1)
-	end, "Next hunk")
-	map("[c", function()
-		move_hunk(session, -1)
-	end, "Previous hunk")
-	map("]p", function()
-		M.turn_page(buffer, 1)
-	end, "Next patch page")
-	map("[p", function()
-		M.turn_page(buffer, -1)
-	end, "Previous patch page")
-	map("x", function()
-		M.cancel(buffer)
-	end, "Cancel requests")
-	map("gS", function()
-		set_checkpoint(session)
-	end, "Set checkpoint at reviewed version")
-	map("gu", function()
-		toggle_checkpoint(session)
-	end, "Toggle full diff / since checkpoint")
-	map("R", function()
-		M.refresh(buffer)
-	end, "Refresh and clear cache (pinned: same version; latest: newest source)")
-	map("f", function()
-		M.pick_file(buffer)
-	end, "Find file")
-	for key, step in pairs({ ["+"] = 10, ["_"] = -10 }) do
-		map(key, function()
-			local file = session.files[session.focused]
-			if file and file.cache and file.cache.body and not file.job then
-				local context = math.max(3, (file.context or 3) + step)
-				if context ~= (file.context or 3) then
-					open_file(session, session.focused, context)
-				end
-			end
-		end, step > 0 and "More context" or "Less context")
-	end
-	map("gl", function()
-		local file = session.files[session.focused]
-		if not file or not file.cache then
-			return
-		end
-		vim.ui.input({ prompt = "Source line (prefix - for old side): " }, function(value)
-			if value and value:match("^%-?%d+$") then
-				seek_line(
-					session,
-					file,
-					value:sub(1, 1) == "-" and "old_line" or "new_line",
-					math.abs(tonumber(value))
-				)
-			end
-		end)
-	end, "Jump to source line across pages")
-	map("gF", function()
-		working_line(session, "vsplit")
-	end, "Working file in vertical split")
-	map("<C-w>gf", function()
-		working_line(session, "tabedit")
-	end, "Working file in tab")
-	map("gf", function()
-		working_line(session)
-	end, "Open working-copy line")
-	map("za", function()
-		local row = session.rendered.rows[vim.fn.line(".")]
-		if row and (row.section or row.revision) then
-			toggle_revision(session, row)
-		else
-			vim.cmd("normal! za")
-		end
-	end, "Toggle revision details or fold")
-	map("gr", function()
-		pick_revision(session)
-	end, "Choose a revision in this bookmark")
-	map("gR", function()
-		if session.navigation then
-			M.open_comparison(
-				session.repo,
-				session.navigation.combined,
-				{ restore = session.navigation.home }
-			)
-		end
-	end, "Return to combined review")
-	map("g?", function()
-		M.show_keys(buffer)
-	end, "Show keys")
-	map("c", function()
-		local row = vim.api.nvim_win_get_cursor(0)[1]
-		M.edit_comment(buffer, row, row)
-	end, "Add/edit review comment")
-	vim.keymap.set("x", "c", function()
-		local first, last = vim.fn.line("v"), vim.fn.line(".")
-		vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
-		M.edit_comment(buffer, math.min(first, last), math.max(first, last), true)
-	end, { buffer = buffer, desc = "JJ review: Add review comment on selected lines" })
-	map("dc", function()
-		M.delete_comment(buffer)
-	end, "Delete review comment")
-	map("]m", function()
-		M.navigate_comment(buffer, 1)
-	end, "Next review comment")
-	map("[m", function()
-		M.navigate_comment(buffer, -1)
-	end, "Previous review comment")
-	map("C", function()
-		M.list_comments(buffer)
-	end, "List review comments")
-	map("gC", function()
-		open_comment_editor(session, {
-			id = review_comments.new_id(),
-			scope = "review",
-			path = "",
-			commit_id = session.comparison.revision.commit_id,
-			lines = {},
-			body = "",
-		})
-	end, "Comment on the whole review")
-	map("gp", function()
-		local items = comments_at(session, vim.fn.line("."))
-		if #items == 0 then
-			return feedback(session)
-		end
-		choose_comment(items, "Copy one comment", function(item)
-			M.copy_review_prompt(buffer, true, { item })
-		end)
-	end, "Copy one comment or select feedback")
-	map("gP", function()
-		feedback(session)
-	end, "Select, copy or resolve feedback")
-	map("gs", function()
-		submitted(session)
-	end, "Mark last copied feedback submitted")
+	bind_keys(session)
 	vim.api.nvim_clear_autocmds({ group = group, buffer = buffer })
 	vim.api.nvim_create_autocmd("BufWinLeave", {
 		group = group,

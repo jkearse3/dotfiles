@@ -3,6 +3,7 @@ local sources = require("jj.source")
 local review = require("jj.review")
 local process = require("jj.process")
 local fzf = require("fzf-lua")
+local comments = require("jj.review.comments")
 
 local M = {}
 
@@ -14,7 +15,7 @@ end
 --- on file.txt at the feature bookmark in a private copy of the three revisions.
 function M.setup()
 	local case = {}
-	local config, window, original_exec, original_notify
+	local config, window, original_exec, original_notify, original_store
 	local copy_repo = fixture.template(function(repo, jj)
 		vim.fn.writefile({ "first" }, repo .. "/file.txt")
 		jj("describe", "-m", "base")
@@ -38,6 +39,10 @@ function M.setup()
 	before_each(function()
 		case.directory = vim.fn.tempname()
 		assert.are.equal(1, vim.fn.mkdir(case.directory))
+		original_store = comments.store_directory
+		comments.store_directory = function()
+			return case.directory .. "/comments"
+		end
 		config = vim.env.JJ_CONFIG
 		vim.env.JJ_CONFIG = case.directory .. "/jj.toml"
 		vim.fn.writefile(
@@ -59,6 +64,7 @@ function M.setup()
 
 	after_each(function()
 		sources.cancel_pending()
+		comments.store_directory = original_store
 		process.start, fzf.fzf_exec, vim.notify =
 			case.original_start, original_exec, original_notify
 		vim.env.JJ_CONFIG = config

@@ -1,4 +1,5 @@
 local review = require("jj.review")
+local feedback = require("jj.review.feedback")
 local process = require("jj.process")
 local page = require("jj.review.page")
 local review_comments = require("jj.review.comments")
@@ -170,7 +171,7 @@ describe("lazy JJ review", function()
 			vim.ui.select = function(items, _, callback)
 				callback(items[1])
 			end
-			local ok, err = pcall(review.pick_file, buffer)
+			local ok, err = pcall(require("jj.review.navigation").pick_file, buffer)
 			vim.ui.select = select
 			assert(ok, err)
 			assert.are.equal(row("M a.lua"), vim.api.nvim_win_get_cursor(0)[1])
@@ -275,6 +276,51 @@ describe("lazy JJ review", function()
 			end
 		)
 	end
+
+	it("reads existing version 1 comments and independent change and bookmark progress", function()
+		local repo_key = vim.fs.basename(directory):gsub("[^%w._-]", "_")
+			.. "-"
+			.. vim.fn.sha256(directory):sub(1, 12)
+		local base = directory .. "/comments/" .. repo_key
+		vim.fn.mkdir(base .. "/progress", "p")
+		local function write(path, value)
+			assert.are.equal(0, vim.fn.writefile({ vim.json.encode(value) }, path))
+		end
+		local id = revision.change_id
+		write(base .. "/" .. id .. ".json", {
+			version = 1,
+			change_id = id,
+			comments = {
+				{
+					id = "original",
+					scope = "file",
+					path = "a.lua",
+					commit_id = revision.commit_id,
+					body = "Existing feedback",
+					lines = {},
+				},
+			},
+		})
+		for key, version in pairs({ ["change:" .. id] = "c", ["bookmark:feature"] = "d" }) do
+			local prefix = base .. "/progress/" .. vim.fn.sha256(directory .. "\n" .. key)
+			write(prefix .. ".json", { files = { ["a.lua"] = version } })
+			write(prefix .. ".checkpoint.json", { commit_id = string.rep(version, 40) })
+		end
+		local progress = require("jj.review.progress")
+		for _, kind in ipairs({ "revision", "bookmark" }) do
+			local comparison = {
+				source = { kind = kind, name = "feature" },
+				revision = revision,
+				title = "Review",
+			}
+			local version = kind == "revision" and "c" or "d"
+			assert.are.equal(version, progress.load(directory, comparison).files["a.lua"])
+			assert.are.equal(string.rep(version, 40), progress.checkpoint(directory, comparison))
+			buffer = review.open_comparison(directory, comparison)
+			finish(#requests, files({ "a.lua" }))
+			assert.matches("Existing feedback", feedback.review_prompt(buffer), 1, true)
+		end
+	end)
 
 	it("preserves a checkpoint saved during a concurrent file mark", function()
 		local progress = require("jj.review.progress")
@@ -412,10 +458,10 @@ describe("lazy JJ review", function()
 		assert.matches("line = 1", contents(), 1, true)
 		assert.matches("Page 1", contents(), 1, true)
 		assert.is_true(vim.api.nvim_buf_line_count(buffer) < page.max_lines + 20)
-		review.turn_page(buffer, 1)
+		require("jj.review.navigation").turn_page(buffer, 1)
 		assert.matches("Page 2", contents(), 1, true)
 		assert.is_nil(contents():find("\nline = 1\n", 1, true))
-		review.turn_page(buffer, -1)
+		require("jj.review.navigation").turn_page(buffer, -1)
 		assert.matches("\nline = 1\n", contents(), 1, true)
 		review.toggle(buffer)
 		assert.is_nil(contents():find("\nline = 1\n", 1, true))
@@ -721,6 +767,97 @@ describe("lazy JJ review", function()
 		assert(ok, err)
 	end)
 
+	it("ignores a working jump once another file is focused", function()
+		finish(1, files({ "a.lua", "b.lua" }))
+		review.toggle(buffer)
+		finish(2, patch(3))
+		vim.api.nvim_win_set_cursor(0, { row("line = 1"), 0 })
+		vim.fn.maparg("gf", "n", false, true).callback()
+		vim.fn.maparg("]f", "n", false, true).callback()
+		assert.is_true(requests[3].job.cancelled)
+		finish(4, patch(1))
+		finish(3, revision.commit_id)
+		assert.are.equal(4, #requests)
+		assert.matches("M b.lua", contents(), 1, true)
+		assert.is_nil(vim.uv.fs_stat(requests[3].job.path))
+	end)
+
+	it("does not finish a working jump in a second window showing the same review", function()
+		finish(1, files({ "a.lua" }))
+		review.toggle(buffer)
+		finish(2, patch(3))
+		vim.api.nvim_win_set_cursor(0, { row("line = 1"), 0 })
+		vim.fn.maparg("gf", "n", false, true).callback()
+		vim.cmd.vsplit()
+		finish(3, revision.commit_id)
+		vim.cmd.close()
+		assert.are.equal(3, #requests)
+	end)
+
+	it("keeps a later line seek when a context request completes", function()
+		finish(1, files({ "a.lua" }))
+		review.toggle(buffer)
+		finish(2, patch(4))
+		vim.api.nvim_win_set_cursor(0, { row("line = 1"), 0 })
+		vim.fn.maparg("+", "n", false, true).callback()
+		local input = vim.ui.input
+		vim.ui.input = function(_, cb)
+			cb("3")
+		end
+		local ok, err = pcall(vim.fn.maparg("gl", "n", false, true).callback)
+		vim.ui.input = input
+		assert(ok, err)
+		assert.are.equal("line = 3", vim.api.nvim_get_current_line())
+		finish(3, patch(5))
+		assert.is_true(requests[3].job.cancelled)
+		assert.is_nil(vim.uv.fs_stat(requests[3].job.path))
+		assert.is_not_nil(vim.uv.fs_stat(requests[2].job.path))
+		assert.are.equal("line = 3", vim.api.nvim_get_current_line())
+	end)
+
+	it("keeps the newer page selected in a second window during context replacement", function()
+		local max = page.max_lines
+		page.max_lines = 2
+		local ok, err = pcall(function()
+			finish(1, files({ "a.lua" }))
+			review.toggle(buffer)
+			local patch_text = "@@ -0,0 +1 @@\n+a\n@@ -0,0 +4 @@\n+b\n"
+			finish(2, patch_text)
+			vim.fn.maparg("+", "n", false, true).callback()
+			vim.cmd.vsplit()
+			vim.fn.maparg("]p", "n", false, true).callback()
+			local cursor = vim.api.nvim_win_get_cursor(0)
+			finish(3, patch_text)
+			assert.is_nil(vim.uv.fs_stat(requests[3].job.path))
+			assert.matches("Page 2", contents(), 1, true)
+			assert.are.same(cursor, vim.api.nvim_win_get_cursor(0))
+		end)
+		page.max_lines = max
+		if vim.api.nvim_get_current_win() ~= original_win then
+			vim.cmd.close()
+		end
+		assert(ok, err)
+	end)
+
+	it("finishes a newer working jump even if a context request completes first", function()
+		finish(1, files({ "a.lua" }))
+		review.toggle(buffer)
+		finish(2, patch(3))
+		vim.api.nvim_win_set_cursor(0, { row("line = 1"), 0 })
+		vim.fn.maparg("+", "n", false, true).callback()
+		vim.fn.maparg("gf", "n", false, true).callback()
+		finish(3, patch(5))
+		assert.is_nil(vim.uv.fs_stat(requests[3].job.path))
+		finish(4, revision.commit_id)
+		finish(5, "")
+		local content = "line = 1\nline = 2\nline = 3\n"
+		write_raw(directory .. "/a.lua", content)
+		finish(6, content)
+		assert.are.equal(directory .. "/a.lua", vim.api.nvim_buf_get_name(0))
+		assert.are.equal("line = 1", vim.api.nvim_get_current_line())
+		vim.api.nvim_buf_delete(0, { force = true })
+	end)
+
 	it("yields while finding an unknown last page and cancels on file switch", function()
 		local max = page.max_lines
 		page.max_lines = 2
@@ -841,6 +978,153 @@ describe("lazy JJ review", function()
 		finish(number, new_file_patch(texts))
 	end
 
+	for _, evict in ipairs({ false, true }) do
+		it(
+			"opens the original deletion from feedback after "
+				.. (evict and "eviction" or "collapse"),
+			function()
+				local function key(lhs)
+					vim.fn.maparg(lhs, "n", false, true).callback()
+				end
+				local paths = { "a.lua" }
+				for i = 1, 16 do
+					table.insert(paths, "other" .. i .. ".lua")
+				end
+				local edit = table.concat({
+					"diff --git a/a.lua b/a.lua",
+					"--- a/a.lua",
+					"+++ b/a.lua",
+					"@@ -1,3 +1,3 @@",
+					" alpha",
+					"-before",
+					"+after",
+					" last",
+					"",
+				}, "\n")
+				finish(1, files(paths))
+				key("<CR>")
+				finish(2, edit)
+				vim.api.nvim_win_set_cursor(0, { row("before"), 0 })
+				key("c")
+				write_comment("Keep this line.")
+				vim.api.nvim_win_set_cursor(0, { row("last"), 0 })
+				key("-")
+				if evict then
+					for i = 2, #paths do
+						select_file(paths[i])
+						key("<CR>")
+						finish(#requests, patch(1))
+						key("-")
+					end
+				end
+				local count = #requests
+				key("gP")
+				key("o")
+				assert.are.equal(count + (evict and 1 or 0), #requests)
+				if evict then
+					finish(#requests, edit)
+				end
+				assert.are.equal("before", vim.api.nvim_get_current_line())
+				assert.matches("Keep this line.", marks_text(), 1, true)
+			end
+		)
+	end
+
+	it("seeks a pending quote in the window that selected it", function()
+		finish(1, files({ "a.lua" }))
+		expand_a(2, { "first", "second", "quoted" })
+		vim.api.nvim_win_set_cursor(0, { row("quoted"), 0 })
+		vim.fn.maparg("c", "n", false, true).callback()
+		write_comment("Check the last line")
+		buffer = review.open(directory, revision)
+		finish(3, files({ "a.lua" }))
+		review.toggle(buffer)
+		vim.cmd.vsplit()
+		local split = vim.api.nvim_get_current_win()
+		local origin = vim.api.nvim_win_get_cursor(original_win)
+		vim.fn.maparg("gP", "n", false, true).callback()
+		vim.fn.maparg("o", "n", false, true).callback()
+		finish(4, new_file_patch({ "first", "second", "quoted" }))
+		local selected = vim.api.nvim_get_current_line()
+		vim.api.nvim_win_close(split, true)
+		assert.are.equal("quoted", selected)
+		assert.are.same(origin, vim.api.nvim_win_get_cursor(original_win))
+		assert.are.equal(4, #requests)
+	end)
+
+	for _, scheduled in ipairs({ false, true }) do
+		it(
+			"keeps a selected header during "
+				.. (scheduled and "a last-page search" or "a backward file load"),
+			function()
+				local max = page.max_lines
+				page.max_lines = 2
+				local ok, err = pcall(function()
+					local function key(lhs)
+						vim.fn.maparg(lhs, "n", false, true).callback()
+					end
+					finish(1, files({ "a.lua", "b.lua" }))
+					select_file("a.lua")
+					key("c")
+					write_comment("Whole file")
+					select_file("b.lua")
+					key("<CR>")
+					finish(2, "@@ -0,0 +1 @@\n+other\n")
+					key("[c")
+					local patch_text = "@@ -0,0 +1 @@\n+first\n@@ -0,0 +4 @@\n+last\n"
+					if scheduled then
+						finish(3, patch_text)
+					end
+					key("gP")
+					key("o")
+					if not scheduled then
+						finish(3, patch_text)
+					end
+					vim.wait(20)
+					assert.matches("M a.lua", vim.api.nvim_get_current_line(), 1, true)
+					assert.matches("Page 1", contents(), 1, true)
+					assert.are.equal(3, #requests)
+					key("]p")
+					assert.matches("Page 2", contents(), 1, true)
+				end)
+				page.max_lines = max
+				assert(ok, err)
+			end
+		)
+	end
+
+	it("gives a visible hunk priority over a delayed quote and context request", function()
+		local max = page.max_lines
+		page.max_lines = 4
+		local ok, err = pcall(function()
+			local function key(lhs)
+				vim.fn.maparg(lhs, "n", false, true).callback()
+			end
+			finish(1, files({ "a.lua" }))
+			review.toggle(buffer)
+			local patch_text = "@@ -0,0 +1 @@\n+a\n@@ -0,0 +4 @@\n+b\n@@ -0,0 +7 @@\n+quoted\n"
+			finish(2, patch_text)
+			key("]p")
+			vim.api.nvim_win_set_cursor(0, { row("quoted"), 0 })
+			key("c")
+			write_comment("Verify this")
+			key("[p")
+			key("+")
+			key("gP")
+			key("o")
+			key("]c")
+			local cursor = vim.api.nvim_win_get_cursor(0)
+			finish(3, patch_text)
+			vim.wait(20)
+			assert.is_nil(vim.uv.fs_stat(requests[3].job.path))
+			assert.matches("Page 1", contents(), 1, true)
+			assert.are.same(cursor, vim.api.nvim_win_get_cursor(0))
+			assert.matches("@@", vim.api.nvim_get_current_line(), 1, true)
+		end)
+		page.max_lines = max
+		assert(ok, err)
+	end)
+
 	it("persists a visual multi-line comment and redraws it after reopening the change", function()
 		finish(1, files({ "a.lua" }))
 		expand_a(2, { "alpha", "beta", "gamma" })
@@ -856,10 +1140,10 @@ describe("lazy JJ review", function()
 
 		buffer = review.open(directory, revision)
 		finish(3, files({ "a.lua" }))
-		assert.matches("(unverified quote)", review.review_prompt(buffer), 1, true)
+		assert.matches("(unverified quote)", feedback.review_prompt(buffer), 1, true)
 		expand_a(4, { "alpha", "beta", "gamma" })
 		assert.are.equal(2, #comment_marks())
-		local prompt = review.review_prompt(buffer)
+		local prompt = feedback.review_prompt(buffer)
 		assert.matches(
 			"## 1. a.lua:1-2\n\n```diff\n+alpha\n+beta\n```\n\nRename these.\nThey are unclear.",
 			prompt,
@@ -930,12 +1214,12 @@ describe("lazy JJ review", function()
 			)
 			assert.matches(row("M a.lua") .. ":  ▎   was: gamma", marks, 1, true)
 
-			local prompt = review.review_prompt(buffer)
+			local prompt = feedback.review_prompt(buffer)
 			assert.matches("## 1. a.lua:3\n\n```diff\n+beta\n```\n\nKeep beta", prompt, 1, true)
 			assert.is_nil(prompt:find("Drop gamma", 1, true))
 			assert.matches(
 				"## 2. a.lua:3 (outdated)\n\n```diff\n+gamma\n```\n\nDrop gamma",
-				review.review_prompt(buffer, true),
+				feedback.review_prompt(buffer, true),
 				1,
 				true
 			)
@@ -949,12 +1233,35 @@ describe("lazy JJ review", function()
 		buffer = review.open(directory, revision)
 		finish(2, files({ "b.lua" }))
 		assert.matches("File concern", marks_text(), 1, true)
-		assert.is_nil(review.review_prompt(buffer))
-		assert.matches("a.lua (outdated)", review.review_prompt(buffer, true), 1, true)
+		assert.is_nil(feedback.review_prompt(buffer))
+		assert.matches("a.lua (outdated)", feedback.review_prompt(buffer, true), 1, true)
 		vim.fn.maparg("gP", "n", false, true).callback()
 		assert.matches("[ ]", vim.api.nvim_get_current_line(), 1, true)
 		vim.fn.maparg("q", "n", false, true).callback()
 	end)
+	it("submits only unchanged copied points after a concurrent edit", function()
+		finish(1, files({ "a.lua" }))
+		for _, body in ipairs({ "First", "Second" }) do
+			vim.fn.maparg("gC", "n", false, true).callback()
+			write_comment(body)
+		end
+		local setreg = vim.fn.setreg
+		vim.fn.setreg = function() end
+		local ok, err = pcall(feedback.copy_review_prompt, buffer, true)
+		vim.fn.setreg = setreg
+		assert(ok, err)
+		local stored = review_comments.load(directory, revision.change_id)
+		assert.is_nil(stored[1].status)
+		assert.is_nil(stored[2].status)
+		stored[1].body = "Changed on disk"
+		assert.is_nil(review_comments.save(directory, revision.change_id, stored))
+		vim.fn.maparg("gs", "n", false, true).callback()
+		stored = review_comments.load(directory, revision.change_id)
+		assert.are.equal("Changed on disk", stored[1].body)
+		assert.is_nil(stored[1].status)
+		assert.are.equal("submitted", stored[2].status)
+	end)
+
 	it("copies a single question, then selects remaining feedback and resolves manually", function()
 		local function key(lhs)
 			vim.fn.maparg(lhs, "n", false, true).callback()
