@@ -1,6 +1,44 @@
 local M = {}
 local uv = vim.uv
 
+--- Build read-only JJ arguments, pinning multi-request lookups to a recorded operation.
+local function inspection_args(args, operation)
+	local command = {
+		"--at-operation=" .. (operation or "@"),
+		"--ignore-working-copy",
+		"--no-pager",
+		"--color",
+		"never",
+	}
+	vim.list_extend(command, args)
+	return command
+end
+
+--- Runs inspection without snapshotting files, importing Git refs, or advancing the operation log.
+---@param args string[]
+---@param repo? string
+---@return string? output
+---@return string? error
+function M.run(args, repo)
+	local command = inspection_args(args)
+	table.insert(command, 1, "jj")
+	local ok, result = pcall(function()
+		return vim.system(command, { cwd = repo, text = true }):wait(10000)
+	end)
+	if not ok then
+		return nil,
+			"JJ unavailable: "
+				.. tostring(result)
+				.. "\nUse Git history/blame: glh / glf / gbl / gbf"
+	end
+	if result.code ~= 0 then
+		return nil,
+			vim.trim(result.stderr or "") ~= "" and vim.trim(result.stderr)
+				or "JJ inspection failed (exit " .. result.code .. ")"
+	end
+	return result.stdout or ""
+end
+
 ---@class jj.review.Job
 ---@field path? string Private output if created; caller deletes it after completion.
 ---@field cancel fun() Stops the process; completion still fires with an error.
@@ -24,14 +62,7 @@ function M.start(repo, args, limit, complete, operation)
 		end)
 		return job
 	end
-	local command = {
-		"--at-operation=" .. (operation or "@"),
-		"--ignore-working-copy",
-		"--no-pager",
-		"--color",
-		"never",
-	}
-	vim.list_extend(command, args)
+	local command = inspection_args(args, operation)
 	local stderr = assert(uv.new_pipe(false))
 	local timer = assert(uv.new_timer())
 	local message, failure = "", nil

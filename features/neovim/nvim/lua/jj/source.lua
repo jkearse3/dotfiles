@@ -1,3 +1,4 @@
+local query = require("jj.query")
 local M = {}
 local process = require("jj.process")
 local diff = require("jj.diff")
@@ -21,17 +22,6 @@ local diff = require("jj.diff")
 ---@field title string Human-readable comparison, including the base policy.
 ---@field source jj.review.Source Identity resolved on explicit refresh.
 ---@field focus? jj.review.Focus File header to focus without loading its patch.
-
---- Encodes an exact root-relative fileset, including control bytes and metacharacters.
----@param path string
----@return string
-function M.fileset(path)
-	return 'root-file:"'
-		.. path:gsub('[\\"%c]', function(char)
-			return string.format("\\x%02x", char:byte())
-		end)
-		.. '"'
-end
 
 --- Refuses navigation/attribution unless disk and every loaded alias match a recorded blob.
 --- Byte reads are bounded to 1 MiB; DOS line endings and UTF-8 BOMs are normalized for buffers.
@@ -85,15 +75,7 @@ local function revision(run, revset)
 		return nil, err
 	end
 	local ok, value = pcall(vim.json.decode, output)
-	if
-		not ok
-		or type(value) ~= "table"
-		or type(value.commit_id) ~= "string"
-		or not value.commit_id:match("^%x+$")
-		or type(value.change_id) ~= "string"
-		or not value.change_id:match("^[a-z]+$")
-		or type(value.description) ~= "string"
-	then
+	if not ok or not query.is_revision(value) or not value.change_id:match("^[a-z]+$") then
 		return nil, "Source no longer resolves to exactly one JJ revision"
 	end
 	return value
@@ -160,7 +142,7 @@ local function resolve(repo, source, run)
 			"-T",
 			'""',
 			"--",
-			M.fileset(source.path),
+			query.fileset(source.path),
 		})
 		if not expected then
 			return nil, err
@@ -325,21 +307,8 @@ function M.cancel_pending()
 	end
 end
 
-local function root()
-	local file = vim.api.nvim_buf_get_name(0)
-	local cwd = vim.bo.buftype == "" and file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd()
-	local repo, err = require("jj.history").run({ "root" }, cwd)
-	if not repo then
-		vim.notify(
-			(err or "JJ repository unavailable") .. "\nGit alternatives: glh / glf / gbl / gbf",
-			vim.log.levels.WARN
-		)
-		return
-	end
-	return vim.trim(repo)
-end
-
-local function inspect(repo, source, callback)
+--- Discard late results when the initiating window, buffer or contents changed.
+function M.inspect(repo, source, callback)
 	M.cancel_pending()
 	local buffer, window = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
 	local tick = vim.api.nvim_buf_get_changedtick(buffer)
@@ -359,159 +328,6 @@ local function inspect(repo, source, callback)
 		end
 		callback(result)
 	end)
-end
-
---- Looks up renamed file history with the same cancellation and initiating-buffer guards as ja.
----@param repo string
----@param path string Recorded root-relative file path.
----@param callback fun(result: jj.file_history.Result)
-function M.inspect_file_history(repo, path, callback)
-	inspect(repo, { kind = "file-history", path = path }, callback)
-end
-
---- Open one unambiguous JJ ID. Change IDs track rewrites, commit IDs stay pinned.
-function M.open_id(id)
-	local kind
-	if id:match("^[k-z]+$") then
-		kind = "revision"
-	elseif id:match("^%x+$") then
-		kind = "fixed"
-	else
-		return vim.notify("JjReview expects a JJ change ID or commit ID", vim.log.levels.WARN)
-	end
-	local repo = vim.b.jj_review_repo or root()
-	if repo then
-		inspect(repo, { kind = kind, name = id }, function(comparison)
-			require("jj.review").open_comparison(repo, comparison)
-		end)
-	end
-end
-
---- Open recorded @. Subsequent refreshes follow this change even if @ moves.
-function M.open_working()
-	local repo = root()
-	if repo then
-		inspect(repo, { kind = "working" }, function(comparison)
-			require("jj.review").open_comparison(repo, comparison)
-		end)
-	end
-end
-
---- Keeps the unstyled name in its own search field. The hidden index survives
---- fzf stripping the label and subject colors on selection.
----@param bookmarks jj.diff.BookmarkChoice[]
----@return string[] entries
----@return integer initial
-local function bookmark_entries(bookmarks)
-	local name_width = 0
-	local initial
-	for index, bookmark in ipairs(bookmarks) do
-		if bookmark.nearest and not initial then
-			initial = index
-		end
-		name_width = math.max(name_width, vim.fn.strdisplaywidth(bookmark.display))
-	end
-
-	local entries = {}
-	local ansi = require("fzf-lua.utils").ansi_from_hl
-	local column = math.min(name_width, math.floor(vim.o.columns / 2))
-	for index, bookmark in ipairs(bookmarks) do
-		local label =
-			ansi(bookmark.nearest and "Special" or "Comment", ("%-6s"):format(bookmark.relation))
-		local padding =
-			string.rep(" ", math.max(1, column - vim.fn.strdisplaywidth(bookmark.display) + 1))
-		local subject = ansi("Comment", bookmark.subject)
-		entries[index] = table.concat({ index, label, bookmark.display, padding .. subject }, "\t")
-	end
-	return entries, initial or 1
-end
-
---- Selects a local bookmark, then opens its first-parent bookmark or trunk range in the shared
---- overview, or lists the range's revisions in the revision picker.
-function M.pick_bookmark()
-	local repo = root()
-	if not repo then
-		return
-	end
-	inspect(repo, { kind = "bookmarks" }, function(bookmarks)
-		if #bookmarks == 0 then
-			vim.notify("No local JJ bookmarks", vim.log.levels.INFO)
-			return
-		end
-		local entries, initial = bookmark_entries(bookmarks)
-		require("fzf-lua").fzf_exec(entries, {
-			prompt = "JJ bookmark range> ",
-			keymap = require("lib.fzf_cursor").start_on(initial),
-			fzf_opts = {
-				["--sync"] = true,
-				["--ansi"] = true,
-				["--delimiter"] = "\t",
-				["--tabstop"] = "1",
-				["--with-nth"] = "2..",
-				-- fzf numbers search fields after hiding the entry ID.
-				["--nth"] = "2",
-				-- The default length tie-break counts the subject too.
-				["--tiebreak"] = "index",
-				["--header"] = "Nearest older first-parent bookmark or trunk fork point -> selected bookmark\nEnter: file overview (no patches loaded)  Ctrl-L: list its revisions",
-			},
-			actions = function()
-				local function selected_range(open)
-					return function(selected)
-						local id = selected[1] and selected[1]:match("^(%d+)\t")
-						local bookmark = bookmarks[tonumber(id)]
-						if not bookmark then
-							return
-						end
-						vim.schedule(function()
-							inspect(repo, { kind = "bookmark", name = bookmark.name }, open)
-						end)
-					end
-				end
-				return {
-					enter = selected_range(function(comparison)
-						require("jj.review").open_comparison(repo, comparison)
-					end),
-					["ctrl-l"] = selected_range(function(comparison)
-						if comparison.range_error then
-							return vim.notify(comparison.range_error, vim.log.levels.WARN)
-						end
-						require("jj.history").pick(repo, nil, nil, nil, {
-							revisions = comparison.revisions,
-							name = comparison.source.name,
-							title = comparison.title,
-						})
-					end),
-				}
-			end,
-		})
-	end)
-end
-
---- Inspects the recorded origin of the current source line, focusing its historical file header.
---- Unsaved/unrecorded/stale text is refused rather than snapshotted or attributed at wrong offsets.
-function M.open_line()
-	local buffer = vim.api.nvim_get_current_buf()
-	local file = vim.api.nvim_buf_get_name(buffer)
-	if vim.bo[buffer].buftype ~= "" or file == "" or vim.bo[buffer].modified then
-		vim.notify("JJ line origin requires a saved, named file buffer", vim.log.levels.WARN)
-		return
-	end
-	local repo = root()
-	if not repo then
-		return
-	end
-	local path = vim.fs.relpath(vim.uv.fs_realpath(repo) or repo, vim.uv.fs_realpath(file) or file)
-	if not path then
-		vim.notify("File is outside the JJ workspace", vim.log.levels.WARN)
-		return
-	end
-	inspect(
-		repo,
-		{ kind = "line", path = path, line = vim.api.nvim_win_get_cursor(0)[1] },
-		function(comparison)
-			require("jj.review").open_comparison(repo, comparison)
-		end
-	)
 end
 
 vim.api.nvim_create_autocmd("VimLeavePre", {

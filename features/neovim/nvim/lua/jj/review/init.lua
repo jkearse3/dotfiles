@@ -56,14 +56,14 @@ local function text(value)
 	return (value:gsub("[%c]", " "))
 end
 
-local fileset = sources.fileset
+local query = require("jj.query")
 
 local function comparison_args(session)
-	local base = session.since or session.comparison.from
-	if base then
-		return { "diff", "--from", base, "--to", session.revision.commit_id }
-	end
-	return { "diff", "-r", session.revision.commit_id }
+	return query.comparison_args({
+		repo = session.repo,
+		from = session.since or session.comparison.from,
+		target = session.revision.commit_id,
+	})
 end
 
 local function unlink(path)
@@ -865,10 +865,13 @@ open_file = function(session, index, context)
 	end
 	local args = { "--config", "diff.git.show-path-prefix=true" }
 	vim.list_extend(args, comparison_args(session))
-	vim.list_extend(
-		args,
-		{ "--git", "--context", tostring(context or file.context or 3), "--", fileset(file.path) }
-	)
+	vim.list_extend(args, {
+		"--git",
+		"--context",
+		tostring(context or file.context or 3),
+		"--",
+		query.fileset(file.path),
+	})
 	local job
 	job = process.start(session.repo, args, patch_limit, function(err)
 		local live = session.active and session.jobs[job] and file.job == job
@@ -1213,7 +1216,7 @@ local function working_line(session, command)
 				return
 			end
 			request(
-				{ "file", "show", "-r", commit, "-T", '""', "--", fileset(path) },
+				{ "file", "show", "-r", commit, "-T", '""', "--", query.fileset(path) },
 				function(expected)
 					local err = working_file_error(session.repo, path, expected)
 					if err then

@@ -113,42 +113,34 @@ require("lib.config").run({
 	end,
 })
 
+local inspection = require("jj")
 -- JJ inspection: every complete comparison uses the same retained, lazy overview.
-local jj_history = require("jj.history")
-local jj_sources = require("jj.source")
 vim.keymap.set(
 	"n",
 	"<leader>jd",
-	jj_sources.open_working,
+	inspection.open_working,
 	{ desc = "JJ: Review recorded working change" }
 )
-vim.keymap.set("n", "<leader>jl", jj_history.pick_stack, { desc = "JJ: Change stack" })
-vim.keymap.set("n", "<leader>jf", jj_history.pick_file, { desc = "JJ: File history" })
-local jj_review = require("jj.review")
-vim.keymap.set("n", "<leader>jb", jj_sources.pick_bookmark, { desc = "JJ: Bookmark range" })
-vim.keymap.set("n", "<leader>ja", jj_sources.open_line, { desc = "JJ: Inspect line origin" })
-vim.keymap.set("n", "<leader>jr", jj_review.resume, { desc = "JJ: Resume review" })
-local jj_comment_inventory = require("jj.review.inventory")
-vim.keymap.set(
-	"n",
-	"<leader>jc",
-	jj_comment_inventory.pick_current,
-	{ desc = "JJ: Commented changes" }
-)
+vim.keymap.set("n", "<leader>jl", inspection.pick_stack, { desc = "JJ: Change stack" })
+vim.keymap.set("n", "<leader>jf", inspection.pick_file, { desc = "JJ: File history" })
+vim.keymap.set("n", "<leader>jb", inspection.pick_bookmark, { desc = "JJ: Bookmark range" })
+vim.keymap.set("n", "<leader>ja", inspection.open_line, { desc = "JJ: Inspect line origin" })
+vim.keymap.set("n", "<leader>jr", inspection.resume, { desc = "JJ: Resume review" })
+vim.keymap.set("n", "<leader>jc", inspection.pick_comments, { desc = "JJ: Commented changes" })
 vim.api.nvim_create_user_command("JjReview", function(opts)
-	jj_sources.open_id(opts.args)
+	inspection.open_id(opts.args)
 end, { nargs = 1, desc = "Review a JJ change or commit ID against its parents" })
-vim.api.nvim_create_user_command("JjReviewComments", jj_comment_inventory.pick_current, {
+vim.api.nvim_create_user_command("JjReviewComments", inspection.pick_comments, {
 	desc = "Browse JJ changes with review comments",
 })
 vim.api.nvim_create_user_command("JjReviewCommentsPrune", function(opts)
-	jj_comment_inventory.prune_current(opts.bang)
+	inspection.prune_comments(opts.bang)
 end, {
 	bang = true,
 	desc = "Delete review comments of gone changes; ! also deletes landed changes",
 })
 vim.keymap.set("n", "<leader>jx", function()
-	jj_review.cancel()
+	inspection.cancel()
 end, { desc = "JJ: Cancel inspection" })
 
 -- Read-only history; action allowlists are installed by config.search.

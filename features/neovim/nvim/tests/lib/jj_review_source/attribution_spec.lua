@@ -1,6 +1,6 @@
+local inspection = require("jj")
 local fixture = require("tests.lib.jj_review_source.fixture")
 local sources = require("jj.source")
-local history = require("jj.history")
 local review = require("jj.review")
 local process = require("jj.process")
 
@@ -12,7 +12,7 @@ describe("unified JJ review sources", function()
 		function()
 			local before = case.operation()
 			vim.api.nvim_win_set_cursor(0, { 1, 0 })
-			sources.open_line()
+			inspection.open_line()
 			case.wait_for("changed files")
 			assert.matches(case.base:sub(1, 8) .. " vs parents", case.text(), 1, true)
 			assert.matches("Origin in this revision: file.txt:1", case.text(), 1, true)
@@ -34,7 +34,7 @@ describe("unified JJ review sources", function()
 		local before = case.operation()
 		local comparison, err = case.resolve({ kind = "line", path = path, line = 2 })
 		assert.is_not_nil(comparison, err)
-		local bytes = assert(history.run({
+		local bytes = assert(process.run({
 			"file",
 			"show",
 			"-r",
@@ -42,7 +42,7 @@ describe("unified JJ review sources", function()
 			"-T",
 			'""',
 			"--",
-			sources.fileset(comparison.focus.path),
+			require("jj.query").fileset(comparison.focus.path),
 		}, case.repo))
 		assert.are.equal("first", vim.split(bytes, "\n", { plain = true })[comparison.focus.line])
 		local review_buffer = review.open_comparison(case.repo, comparison)
@@ -113,23 +113,23 @@ describe("unified JJ review sources", function()
 			error("Invalid source must not start a request")
 		end
 		vim.bo.modified = true
-		sources.open_line()
+		inspection.open_line()
 		vim.bo.modified = false
 		assert.matches("saved, named file buffer", case.messages[#case.messages], 1, true)
 		vim.bo.buftype = "nofile"
-		sources.open_line()
+		inspection.open_line()
 		vim.bo.buftype = ""
 		assert.matches("saved, named file buffer", case.messages[#case.messages], 1, true)
-		local run = history.run
-		history.run = function()
+		local run = process.run
+		process.run = function()
 			return "/outside-workspace"
 		end
-		local ok, err = pcall(sources.open_line)
-		history.run = run
+		local ok, err = pcall(inspection.open_line)
+		process.run = run
 		assert.is_true(ok, err)
 		assert.matches("outside the JJ workspace", case.messages[#case.messages], 1, true)
 		vim.api.nvim_set_current_buf(vim.api.nvim_create_buf(true, false))
-		sources.open_line()
+		inspection.open_line()
 		assert.matches("saved, named file buffer", case.messages[#case.messages], 1, true)
 	end)
 
@@ -195,7 +195,7 @@ describe("unified JJ review sources", function()
 			if vim.tbl_contains(args, "--git") then
 				patches = patches + 1
 				assert.are.equal("--", args[#args - 1])
-				assert.are.equal(sources.fileset("file.txt"), args[#args])
+				assert.are.equal(require("jj.query").fileset("file.txt"), args[#args])
 			end
 			return case.original_start(root, args, ...)
 		end
@@ -248,7 +248,7 @@ describe("unified JJ review sources", function()
 				end
 			end, op)
 		end
-		sources.open_line()
+		inspection.open_line()
 		vim.api.nvim_set_current_buf(case.original_buffer)
 		assert.is_true(vim.wait(5000, function()
 			return finished

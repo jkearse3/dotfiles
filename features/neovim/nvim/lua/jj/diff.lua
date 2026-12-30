@@ -1,3 +1,4 @@
+local query = require("jj.query")
 --- Provides Git-patch parsing and JJ comparison/attribution queries for the shared review.
 --- Query callers must supply a read-only runner; this module owns no jobs, buffers, or UI.
 ---@class jj.diff
@@ -111,42 +112,16 @@ local function valid_commit_id(value)
 	return type(value) == "string" and value:match("^[0-9a-f]+$") ~= nil
 end
 
---- Builds JJ diff arguments for a revision or explicit range comparison.
----@param comparison jj.diff.Comparison
----@return string[]
-local function comparison_args(comparison)
-	local args = { "diff" }
-	if comparison.from then
-		vim.list_extend(args, { "--from", comparison.from, "--to", comparison.target })
-	else
-		vim.list_extend(args, { "-r", comparison.target })
-	end
-	return args
-end
-
---- Quotes a root-relative path as an exact JJ `root-file` fileset.
----@param path string
----@return string
-local function fileset_path(path)
-	local escaped = path:gsub('[\\"%c]', function(char)
-		if char == "\\" or char == '"' then
-			return "\\" .. char
-		end
-		return string.format("\\x%02x", char:byte())
-	end)
-	return 'root-file:"' .. escaped .. '"'
-end
-
 --- Builds arguments for a stable, uncolored Git-format patch.
 ---@param comparison jj.diff.Comparison
 ---@param path? string Optional root-relative path scope.
 ---@return string[]
 local function comparison_patch_args(comparison, path)
 	local args = { "--config", "diff.git.show-path-prefix=true" }
-	vim.list_extend(args, comparison_args(comparison))
+	vim.list_extend(args, query.comparison_args(comparison))
 	vim.list_extend(args, { "--git", "--color", "never" })
 	if path then
-		vim.list_extend(args, { "--", fileset_path(path) })
+		vim.list_extend(args, { "--", query.fileset(path) })
 	end
 	return args
 end

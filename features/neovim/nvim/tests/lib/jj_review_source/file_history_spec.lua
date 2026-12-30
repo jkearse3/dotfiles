@@ -1,5 +1,5 @@
+local inspection = require("jj")
 local fixture = require("tests.lib.jj_review_source.fixture")
-local history = require("jj.history")
 local review = require("jj.review")
 local process = require("jj.process")
 local fzf = require("fzf-lua")
@@ -28,7 +28,7 @@ describe("unified JJ review sources", function()
 		fzf.fzf_exec = function(items, opts)
 			entries, options = items, opts
 		end
-		history.pick_file()
+		inspection.pick_file()
 		assert.is_true(vim.wait(5000, function()
 			return entries ~= nil
 		end))
@@ -137,7 +137,7 @@ describe("unified JJ review sources", function()
 		fzf.fzf_exec = function()
 			opened = true
 		end
-		history.pick_file()
+		inspection.pick_file()
 		review.cancel()
 		vim.wait(200, function()
 			return false

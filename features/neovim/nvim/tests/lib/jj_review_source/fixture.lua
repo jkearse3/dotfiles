@@ -1,6 +1,5 @@
 local fixture = require("tests.lib.jj_fixture")
 local sources = require("jj.source")
-local history = require("jj.history")
 local review = require("jj.review")
 local process = require("jj.process")
 local fzf = require("fzf-lua")
@@ -80,7 +79,7 @@ function M.setup()
 
 	function case.operation()
 		return assert(
-			history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, case.repo)
+			process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, case.repo)
 		)
 	end
 

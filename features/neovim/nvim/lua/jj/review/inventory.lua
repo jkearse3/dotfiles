@@ -2,7 +2,8 @@
 --- change is still reviewable, and browses or prunes those comment stores.
 ---@class jj.review.inventory
 local M = {}
-local history = require("jj.history")
+local process = require("jj.process")
+local query = require("jj.query")
 local jj_id = require("jj.id")
 local review_comments = require("jj.review.comments")
 
@@ -76,7 +77,7 @@ end
 local function current_repo()
 	local file = vim.api.nvim_buf_get_name(0)
 	local cwd = vim.bo.buftype == "" and file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd()
-	local repo, err = history.run({ "root" }, cwd)
+	local repo, err = process.run({ "root" }, cwd)
 	if not repo then
 		vim.notify(err, vim.log.levels.ERROR)
 		return nil
@@ -112,7 +113,7 @@ function M.list(repo)
 		return entries
 	end
 
-	local output, err = history.run({
+	local output, err = process.run({
 		"log",
 		"--no-graph",
 		"--revisions",
@@ -127,13 +128,7 @@ function M.list(repo)
 	for line in output:gmatch("[^\r\n]+") do
 		local ok, row = pcall(vim.json.decode, line)
 		local revision = ok and type(row) == "table" and row[1]
-		if
-			type(revision) ~= "table"
-			or type(revision.change_id) ~= "string"
-			or type(revision.commit_id) ~= "string"
-			or type(revision.description) ~= "string"
-			or type(row[2]) ~= "boolean"
-		then
+		if not query.is_revision(revision) or type(row[2]) ~= "boolean" then
 			return nil, "JJ returned invalid revision data"
 		end
 		-- Divergent changes list several revisions; the first in log order is the newest.
@@ -199,7 +194,7 @@ end
 
 --- Browses commented changes: Enter opens a review, Ctrl-X deletes a change's comments.
 ---@param repo string
-function M.pick(repo)
+function M.pick(repo, open_revision)
 	local entries, err = M.list(repo)
 	if not entries then
 		vim.notify(err, vim.log.levels.ERROR)
@@ -262,14 +257,14 @@ function M.pick(repo)
 						)
 						return
 					end
-					require("jj.review").open(repo, entry.revision)
+					open_revision(repo, entry.revision)
 				end),
 				["ctrl-x"] = selected_action(function(entry)
 					local question = "Delete review comments for " .. describe(entry) .. "?"
 					if vim.fn.confirm(question, "&Delete\n&Cancel", 2) == 1 then
 						delete(repo, entry)
 					end
-					M.pick(repo)
+					M.pick(repo, open_revision)
 				end),
 				["ctrl-y"] = selected_action(function(entry)
 					vim.fn.setreg("+", entry.change_id)
@@ -280,10 +275,10 @@ function M.pick(repo)
 end
 
 --- Browses commented changes in the current file's repository, falling back to cwd.
-function M.pick_current()
+function M.pick_current(open_revision)
 	local repo = current_repo()
 	if repo then
-		M.pick(repo)
+		M.pick(repo, open_revision)
 	end
 end
 

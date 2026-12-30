@@ -1,3 +1,5 @@
+local inspection = require("jj")
+local process = require("jj.process")
 local fixture = require("tests.lib.jj_fixture")
 local history = require("jj.history")
 local fzf = require("fzf-lua")
@@ -75,8 +77,18 @@ describe("read-only JJ history", function()
 		vim.fn.delete(directory, "rf")
 	end)
 
+	it("preserves trailing spaces in the workspace root", function()
+		local path = repo .. " "
+		assert(vim.uv.fs_rename(repo, path))
+		vim.cmd.edit(vim.fn.fnameescape(path .. "/file.txt"))
+		entries = nil
+		inspection.pick_stack()
+		assert.is_not_nil(entries)
+		assert.matches("first revision", table.concat(entries, "\n"), 1, true)
+	end)
+
 	it("uses the file repository and preserves IDs and bookmarks in the stack", function()
-		history.pick_stack()
+		inspection.pick_stack()
 		assert.are.equal("JJ stack> ", options.prompt)
 		local revisions = assert(history.list(repo))
 		local found
@@ -93,7 +105,7 @@ describe("read-only JJ history", function()
 
 	--- The text after each stack row's IDs.
 	local function stack_rows()
-		history.pick_stack()
+		inspection.pick_stack()
 		return vim.tbl_map(function(entry)
 			local plain = fzf.utils.strip_ansi_coloring(entry)
 			return assert(plain:match("^%d+\t[^\t]+\t%l+  %x+  ([^\t]*)\t"), plain)
@@ -141,7 +153,7 @@ describe("read-only JJ history", function()
 		two_stacks()
 		for _, style in ipairs({ "curved", "ascii-large" }) do
 			jj("config", "set", "--repo", "ui.graph.style", style)
-			history.pick_stack()
+			inspection.pick_stack()
 			local drawn = {}
 			for _, entry in ipairs(entries) do
 				local fields =
@@ -199,7 +211,7 @@ describe("read-only JJ history", function()
 
 	it("opens the stack's starting revision on Enter without typing", function()
 		fzf.fzf_exec = original_exec
-		fzf_terminal.type_into(history.pick_stack, { { "3/3", "\r" } })
+		fzf_terminal.type_into(inspection.pick_stack, { { "3/3", "\r" } })
 		wait_overview()
 		assert.matches("first revision", review_text(), 1, true)
 	end)
@@ -214,7 +226,7 @@ describe("read-only JJ history", function()
 
 	it("opens the best stack match on Enter when the cursor started on another row", function()
 		fzf.fzf_exec = original_exec
-		fzf_terminal.type_into(history.pick_stack, {
+		fzf_terminal.type_into(inspection.pick_stack, {
 			{ "3/3", ambiguous_prefix() },
 			{ "2/3", "\r" },
 		})
@@ -224,7 +236,7 @@ describe("read-only JJ history", function()
 
 	it("opens the best stack match on Enter when a cancelled search is resumed", function()
 		fzf.fzf_exec = original_exec
-		fzf_terminal.type_into(history.pick_stack, {
+		fzf_terminal.type_into(inspection.pick_stack, {
 			{ "3/3", ambiguous_prefix() },
 			{ "2/3", "\3" },
 		})
@@ -236,7 +248,7 @@ describe("read-only JJ history", function()
 	it("searches a stack row's text but not its graph", function()
 		two_stacks()
 		jj("config", "set", "--repo", "revsets.log", 'description(substring:"stack") | root()')
-		history.pick_stack()
+		inspection.pick_stack()
 		assert.matches("elided", table.concat(entries), 1, true)
 		assert.are.same({}, filter_stack("elided"))
 		assert.are.same({}, filter_stack("○"))
@@ -244,8 +256,8 @@ describe("read-only JJ history", function()
 	end)
 
 	it("reports unreadable stack output instead of listing part of it", function()
-		local run = history.run
-		history.run = function(args, cwd)
+		local run = process.run
+		process.run = function(args, cwd)
 			local output, err = run(args, cwd)
 			return args[1] == "log" and output .. "○  \t[broken\n" or output, err
 		end
@@ -254,8 +266,8 @@ describe("read-only JJ history", function()
 			message = value
 		end
 		entries = nil
-		local ok, err = pcall(history.pick_stack)
-		history.run = run
+		local ok, err = pcall(inspection.pick_stack)
+		process.run = run
 		assert(ok, err)
 		assert.is_nil(entries)
 		assert.are.equal("JJ returned invalid history data", message)
@@ -264,7 +276,7 @@ describe("read-only JJ history", function()
 	it("ranks a typed change-ID prefix above earlier scattered description matches", function()
 		local prefix = first_change:sub(1, 4)
 		jj("describe", "-m", "decoy " .. table.concat(vim.split(prefix, ""), " "))
-		history.pick_stack()
+		inspection.pick_stack()
 		local matches = filter_stack(prefix)
 		assert.is_true(#matches >= 2)
 		assert.are.equal(first_change, history.list(repo)[2].change_id)
@@ -275,9 +287,9 @@ describe("read-only JJ history", function()
 		"previews and opens patches without snapshotting dirty files or changing the operation log",
 		function()
 			local before =
-				assert(history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo))
+				assert(process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo))
 			vim.fn.writefile({ "not snapshotted" }, repo .. "/file.txt")
-			history.pick_stack()
+			inspection.pick_stack()
 			local selected
 			for _, entry in ipairs(entries) do
 				if entry:find(first_commit:sub(1, 8), 1, true) then
@@ -324,14 +336,14 @@ describe("read-only JJ history", function()
 			)
 			assert.are.equal(
 				before,
-				history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo)
+				process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo)
 			)
 			assert.are.same({ "not snapshotted" }, vim.fn.readfile(repo .. "/file.txt"))
 		end
 	)
 
 	it("replaces inherited picker actions with an explicit inspection allowlist", function()
-		history.pick_stack()
+		inspection.pick_stack()
 		local normalized = require("fzf-lua.config").normalize_opts(
 			vim.tbl_extend("force", options, { no_hide = true }),
 			{}
@@ -373,7 +385,7 @@ describe("read-only JJ history", function()
 		vim.fn.writefile({ "rewritten" }, repo .. "/file.txt")
 		jj("describe", "-m", "after rewrite")
 		local before =
-			assert(history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo))
+			assert(process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo))
 		local versions = assert(history.list(repo, "@"))
 		local old
 		for _, version in ipairs(versions) do
@@ -391,7 +403,11 @@ describe("read-only JJ history", function()
 			end
 		end
 		assert.is_true(content_step)
-		history.pick(repo, versions[1].commit_id)
+		require("jj.picker").revisions(
+			repo,
+			require("jj.review").open,
+			{ evolution = versions[1].commit_id }
+		)
 		assert.are.equal("Previous drafts> ", options.prompt)
 		assert.matches(versions[1].recorded_at, entries[1], 1, true)
 		assert.matches("\t[selected]", entries[1], 1, true)
@@ -431,14 +447,14 @@ describe("read-only JJ history", function()
 		expand_file("file.txt", "\nrewritten\n")
 		assert.are.equal(
 			before,
-			history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo)
+			process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo)
 		)
 	end)
 
 	it(
 		"opens the selected stack revision's evolution rather than defaulting to the workspace",
 		function()
-			history.pick_stack()
+			inspection.pick_stack()
 			for _, entry in ipairs(entries) do
 				if entry:find(first_commit:sub(1, 8), 1, true) then
 					options.actions()["ctrl-e"]({ entry })
@@ -478,7 +494,7 @@ describe("read-only JJ history", function()
 			vim.fn.bufload(buffer)
 			vim.api.nvim_win_set_buf(0, buffer)
 			options, entries = nil, nil
-			history.pick_file()
+			inspection.pick_file()
 			assert.is_true(vim.wait(5000, function()
 				return options ~= nil
 			end))
@@ -509,7 +525,7 @@ describe("read-only JJ history", function()
 		end
 		vim.api.nvim_win_set_buf(0, vim.api.nvim_create_buf(false, true))
 		entries, options = nil, nil
-		local ok, err = pcall(history.pick_file)
+		local ok, err = pcall(inspection.pick_file)
 		vim.notify = notify
 		assert(ok, err)
 		assert.is_nil(entries)
@@ -528,27 +544,30 @@ describe("read-only JJ history", function()
 		local ok, err = pcall(dofile, "lua/config/git.lua")
 		package.loaded["lib.config"] = config
 		assert(ok, err)
-		assert.are.equal(history.pick_stack, vim.fn.maparg("<leader>jl", "n", false, true).callback)
+		assert.are.equal(
+			inspection.pick_stack,
+			vim.fn.maparg("<leader>jl", "n", false, true).callback
+		)
 		assert.are.equal("", vim.fn.maparg("<leader>gdr", "n"))
 		for _, key in ipairs({ "gdb", "gdl", "gds" }) do
 			assert.are.equal("", vim.fn.maparg("<leader>" .. key, "n"))
 		end
 		assert.are.equal(
-			require("jj.source").pick_bookmark,
+			inspection.pick_bookmark,
 			vim.fn.maparg("<leader>jb", "n", false, true).callback
 		)
 		assert.are.equal(
-			require("jj.source").open_line,
+			inspection.open_line,
 			vim.fn.maparg("<leader>ja", "n", false, true).callback
 		)
-		assert.are.equal(
-			require("jj.review").resume,
-			vim.fn.maparg("<leader>jr", "n", false, true).callback
-		)
+		assert.are.equal(inspection.resume, vim.fn.maparg("<leader>jr", "n", false, true).callback)
 		assert.are.equal("function", type(vim.fn.maparg("<leader>jx", "n", false, true).callback))
 		assert.are.equal("", vim.fn.maparg("<leader>je", "n"))
 		assert.is_nil(history.pick_evolution)
-		assert.are.equal(history.pick_file, vim.fn.maparg("<leader>jf", "n", false, true).callback)
+		assert.are.equal(
+			inspection.pick_file,
+			vim.fn.maparg("<leader>jf", "n", false, true).callback
+		)
 		assert.are.equal(
 			require("lib.git_history").pick_file,
 			vim.fn.maparg("<leader>glf", "n", false, true).callback
@@ -702,7 +721,7 @@ describe("read-only JJ history", function()
 			assert.are.equal(buffer, vim.api.nvim_get_current_buf())
 			jj("describe", "-m", "record edit")
 			local before =
-				assert(history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo))
+				assert(process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo))
 			messages = {}
 			vim.fn.maparg("gf", "n", false, true).callback()
 			assert.is_true(vim.wait(5000, function()
@@ -721,7 +740,7 @@ describe("read-only JJ history", function()
 			assert.are.equal(2, vim.api.nvim_win_get_cursor(0)[1])
 			assert.are.equal(
 				before,
-				history.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo)
+				process.run({ "op", "log", "--no-graph", "--limit", "1", "-T", "id" }, repo)
 			)
 		end
 	)
@@ -731,7 +750,7 @@ describe("read-only JJ history", function()
 		vim.system = function()
 			error("jj executable unavailable")
 		end
-		local ok, output, err = pcall(history.run, { "root" }, repo)
+		local ok, output, err = pcall(process.run, { "root" }, repo)
 		vim.system = system
 		assert.is_true(ok)
 		assert.is_nil(output)
@@ -740,15 +759,15 @@ describe("read-only JJ history", function()
 	end)
 
 	it("reports malformed data and command failures without opening a picker", function()
-		local run = history.run
-		history.run = function()
+		local run = process.run
+		process.run = function()
 			return "not json"
 		end
 		local result, err = history.list(repo)
-		history.run = run
+		process.run = run
 		assert.is_nil(result)
 		assert.matches("invalid history data", err, 1, true)
-		local output, command_err = history.run({ "log" }, directory)
+		local output, command_err = process.run({ "log" }, directory)
 		assert.is_nil(output)
 		assert.is_not_nil(command_err)
 	end)

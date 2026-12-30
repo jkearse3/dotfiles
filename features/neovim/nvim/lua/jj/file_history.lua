@@ -1,3 +1,4 @@
+local query = require("jj.query")
 --- Traces recorded file identity through conservative, metadata-only rename transitions.
 local M = {}
 local jj_id = require("jj.id")
@@ -6,8 +7,6 @@ local jj_id = require("jj.id")
 ---@field revisions jj.history.Revision[] Newest first; each carries its historical path.
 ---@field boundary string Why traversal ended; never implies unexamined history is complete.
 
-local history_template =
-	'"[" ++ json(self) ++ "," ++ json(local_bookmarks.map(|b| b.name())) ++ "]\\n"'
 local diff_template =
 	'"{\\"status\\":" ++ json(status) ++ ",\\"source\\":" ++ json(stringify(source.path())) ++ ",\\"target\\":" ++ json(stringify(target.path())) ++ "}\\n"'
 
@@ -26,11 +25,7 @@ end
 local function decode_revision(row)
 	local revision, bookmarks = row[1], row[2]
 	if
-		type(revision) ~= "table"
-		or type(revision.commit_id) ~= "string"
-		or not revision.commit_id:match("^%x+$")
-		or type(revision.change_id) ~= "string"
-		or type(revision.description) ~= "string"
+		not query.is_revision(revision)
 		or type(revision.parents) ~= "table"
 		or type(bookmarks) ~= "table"
 	then
@@ -92,7 +87,7 @@ end
 ---@return string? error
 function M.trace(path, run)
 	local started, inspected = vim.uv.hrtime(), 0
-	local fileset = require("jj.source").fileset
+	local fileset = query.fileset
 	local present, err =
 		run({ "file", "list", "-r", "@", "-T", '"present\\n"', "--", fileset(path) })
 	if not present then
@@ -115,7 +110,7 @@ function M.trace(path, run)
 			"-r",
 			"first_ancestors(" .. cursor .. ") & (files(" .. fileset(path) .. ") | merges())",
 			"-T",
-			history_template,
+			query.revision_template,
 		})
 		if not output then
 			return nil, err

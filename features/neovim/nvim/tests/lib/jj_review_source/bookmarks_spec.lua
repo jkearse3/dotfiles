@@ -1,5 +1,5 @@
+local inspection = require("jj")
 local fixture = require("tests.lib.jj_review_source.fixture")
-local sources = require("jj.source")
 local review = require("jj.review")
 local process = require("jj.process")
 local fzf = require("fzf-lua")
@@ -7,6 +7,27 @@ local fzf_terminal = require("tests.lib.fzf_terminal")
 
 describe("unified JJ review sources", function()
 	local case = fixture.setup()
+
+	it("keeps the combined review usable when the revision list exceeds its limit", function()
+		-- Lower only the range log's cap so the real process rejects its output.
+		local cap
+		process.start = function(repo, args, limit, complete, op)
+			if args[1] == "log" and args[4] and args[4]:find("..commit_id(", 1, true) then
+				cap, limit = limit, 1
+			end
+			return case.original_start(repo, args, limit, complete, op)
+		end
+		local comparison = assert(case.resolve({ kind = "bookmark", name = "feature" }))
+		assert.are.equal(2 * 1024 * 1024, cap)
+		assert.are.equal(case.base, comparison.from)
+		assert.are.equal(case.target, comparison.revision.commit_id)
+		assert.matches("exceeded", comparison.range_error)
+		review.open_comparison(case.repo, comparison)
+		case.wait_for("1 changed files")
+		assert.matches("Revisions unavailable", case.text(), 1, true)
+		case.expand("file.txt")
+		case.wait_for("\nsecond\nthird\n")
+	end)
 
 	it("opens bookmark ranges lazily and refreshes when only the base moves", function()
 		local before = case.operation()
@@ -119,7 +140,7 @@ describe("unified JJ review sources", function()
 		fzf.fzf_exec = function(items, opts)
 			entries, options = items, opts
 		end
-		sources.pick_bookmark()
+		inspection.pick_bookmark()
 		assert.is_true(vim.wait(5000, function()
 			return entries ~= nil
 		end))
@@ -217,7 +238,7 @@ describe("unified JJ review sources", function()
 	it("opens the best name match on Enter when the cursor started on another row", function()
 		case.jj("bookmark", "create", "current-feature", "-r", case.middle)
 		case.jj("edit", case.middle)
-		fzf_terminal.type_into(sources.pick_bookmark, {
+		fzf_terminal.type_into(inspection.pick_bookmark, {
 			{ "4/4", "feature" },
 			{ "2/4", "\r" },
 		})
@@ -227,7 +248,7 @@ describe("unified JJ review sources", function()
 	it("opens the best name match on Enter when a cancelled search is resumed", function()
 		case.jj("bookmark", "create", "current-feature", "-r", case.middle)
 		case.jj("edit", case.middle)
-		fzf_terminal.type_into(sources.pick_bookmark, {
+		fzf_terminal.type_into(inspection.pick_bookmark, {
 			{ "4/4", "feature" },
 			{ "2/4", "\3" },
 		})
