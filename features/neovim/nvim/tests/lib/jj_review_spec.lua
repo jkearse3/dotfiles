@@ -25,6 +25,7 @@ local function patch(count)
 end
 
 describe("lazy JJ review", function()
+	local original_column
 	local directory, original_start, original_store, original_buf, original_win, requests, buffer
 	local revision = {
 		commit_id = string.rep("a", 40),
@@ -77,6 +78,7 @@ describe("lazy JJ review", function()
 				{ repo = repo, args = args, limit = limit, complete = complete, job = job }
 			return job
 		end
+		original_column = vim.wo.statuscolumn
 		buffer = review.open(directory, revision)
 	end)
 
@@ -131,15 +133,23 @@ describe("lazy JJ review", function()
 		local before = { vim.wo.winbar, vim.wo.statuscolumn, vim.wo.statusline }
 		vim.cmd("vsplit")
 		local split = vim.api.nvim_get_current_win()
-		vim.wo[split].statuscolumn = "CUSTOM"
 		local temporary = vim.api.nvim_create_buf(false, true)
 		vim.api.nvim_win_set_buf(0, temporary)
 		local editing_column = vim.wo.statuscolumn
+		vim.wo.signcolumn, vim.wo.numberwidth = "yes", 7
+		vim.cmd.enew()
+		assert.are.equal("yes", vim.wo.signcolumn)
+		assert.are.equal(7, vim.wo.numberwidth)
+		review.resume()
+		assert.are.equal(12, vim.wo.numberwidth)
+		vim.cmd.enew()
+		assert.are.equal("yes", vim.wo.signcolumn)
+		assert.are.equal(7, vim.wo.numberwidth)
 		vim.api.nvim_win_set_buf(0, buffer)
 		local restored = { vim.wo.winbar, vim.wo.statuscolumn, vim.wo.statusline }
 		vim.api.nvim_win_close(split, true)
 		assert.are.same(before, restored)
-		assert.are_not.equal(before[2], editing_column)
+		assert.are.equal(original_column, editing_column)
 		vim.api.nvim_buf_delete(temporary, { force = true })
 		vim.api.nvim_win_set_buf(0, original_buf)
 		assert.are_not.equal(before[3], vim.wo.statusline)

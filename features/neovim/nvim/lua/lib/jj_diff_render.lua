@@ -260,7 +260,7 @@ local review_window_options = {
 	"cursorline",
 }
 
-local function restore_window(window, buffer, keep_state)
+local function restore_window(window, buffer)
 	local state = window_states[window]
 	if not state or state.buffer ~= buffer then
 		return
@@ -270,10 +270,25 @@ local function restore_window(window, buffer, keep_state)
 			vim.wo[window][option] = value
 		end
 	end
-	if not keep_state then
-		window_states[window] = nil
-	end
+	window_states[window] = nil
 end
+
+-- Splitting the current buffer fires WinNew without another BufWinEnter.
+-- Carry the source window's editing options into the new review window.
+vim.api.nvim_create_autocmd("WinNew", {
+	group = autocmd_group,
+	callback = function(event)
+		local origin = vim.fn.win_getid(vim.fn.winnr("#"))
+		local state = window_states[origin]
+		if
+			state
+			and state.buffer == event.buf
+			and vim.api.nvim_win_get_buf(origin) == event.buf
+		then
+			window_states[vim.api.nvim_get_current_win()] = vim.deepcopy(state)
+		end
+	end,
+})
 
 vim.api.nvim_create_autocmd("BufEnter", {
 	group = autocmd_group,
@@ -281,7 +296,7 @@ vim.api.nvim_create_autocmd("BufEnter", {
 		local window = vim.api.nvim_get_current_win()
 		local state = window_states[window]
 		if state and vim.api.nvim_win_get_buf(window) ~= state.buffer then
-			restore_window(window, state.buffer, true)
+			restore_window(window, state.buffer)
 		end
 	end,
 })
