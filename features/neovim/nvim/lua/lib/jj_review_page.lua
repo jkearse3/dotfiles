@@ -84,8 +84,6 @@ function M.read(spool, path, deleted, position)
 				item.kind = "hunk"
 				item.new_line = state.new
 				result.hunk_rows[#result.hunk_rows + 1] = row
-			elseif line:match("^diff %-%-git ") then
-				state.hunk = false
 			elseif state.hunk then
 				local prefix = line:sub(1, 1)
 				if prefix == " " or prefix == "+" or prefix == "-" then

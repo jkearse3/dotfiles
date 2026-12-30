@@ -91,6 +91,60 @@ describe("lazy JJ review", function()
 		vim.fn.delete(directory, "rf")
 	end)
 
+	it("decorates the opened patch and restores window options on exit", function()
+		local render = require("lib.jj_diff_render")
+		assert.are.equal(" JJ review", render.winbar())
+		finish(1, files({ "a.lua", "odd\nname.lua" }))
+		assert.matches("odd name.lua", contents(), 1, true)
+		select_file("a.lua")
+		review.toggle(buffer)
+		finish(
+			2,
+			table.concat({
+				"diff --git a/a.lua b/a.lua",
+				"--- a/a.lua",
+				"+++ b/a.lua",
+				"@@ -1 +1 @@",
+				"-local before = 1",
+				"+local after = 1",
+			}, "\n")
+		)
+		local groups = {}
+		for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buffer, -1, 0, -1, { details = true })) do
+			groups[mark[4].hl_group] = true
+		end
+		for _, group in ipairs({
+			"@keyword",
+			"DiffAdd",
+			"DiffDelete",
+			"JjDiffAddedText",
+			"JjDiffDeletedText",
+		}) do
+			assert.is_true(groups[group], group)
+		end
+		assert.matches("a.lua", render.winbar(), 1, true)
+		assert.matches("file 1/2 · hunk 1/1", render.winbar(), 1, true)
+		assert.matches("Pinned JJ review", render.statusline(), 1, true)
+		local items = vim.fn.getqflist()
+		assert.are.same({ 1, 2 }, { items[1].lnum, items[2].lnum })
+		assert.are.equal(12, vim.wo.numberwidth)
+		local before = { vim.wo.winbar, vim.wo.statuscolumn, vim.wo.statusline }
+		vim.cmd("vsplit")
+		local split = vim.api.nvim_get_current_win()
+		vim.wo[split].statuscolumn = "CUSTOM"
+		local temporary = vim.api.nvim_create_buf(false, true)
+		vim.api.nvim_win_set_buf(0, temporary)
+		local editing_column = vim.wo.statuscolumn
+		vim.api.nvim_win_set_buf(0, buffer)
+		local restored = { vim.wo.winbar, vim.wo.statuscolumn, vim.wo.statusline }
+		vim.api.nvim_win_close(split, true)
+		assert.are.same(before, restored)
+		assert.are_not.equal(before[2], editing_column)
+		vim.api.nvim_buf_delete(temporary, { force = true })
+		vim.api.nvim_win_set_buf(0, original_buf)
+		assert.are_not.equal(before[3], vim.wo.statusline)
+	end)
+
 	it(
 		"opens only metadata and navigates collapsed file headers without fetching patches",
 		function()

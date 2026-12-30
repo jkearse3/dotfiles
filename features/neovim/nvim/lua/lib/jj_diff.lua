@@ -70,8 +70,6 @@ local jj_id = require("lib.jj_id")
 ---@class lib.jj_diff.ParsedPatch
 ---@field files lib.jj_diff.ParsedFile[]
 ---@field rows table<integer, lib.jj_diff.Location> Navigable locations keyed by patch-buffer row.
----@field lines string[] Patch-buffer contents.
----@field quickfix lib.jj_diff.PatchIndexEntry[] File and hunk entries for the patch quickfix list.
 
 --- Decodes newline-delimited JSON, ignoring empty lines.
 ---@param output string
@@ -584,20 +582,20 @@ local function patch_lines(patch)
 	return lines
 end
 
---- Parses a Git patch into files, hunks, navigable rows, and quickfix entries.
+--- Parses a Git patch into files, hunks and navigable rows.
 ---
---- Rows and source locations are one-based to match Neovim buffer and quickfix APIs. Deleted
+--- Rows and source locations are one-based to match Neovim buffer APIs. Deleted
 --- files and deleted lines intentionally have no navigable location.
 ---@param patch string
 ---@return lib.jj_diff.ParsedPatch
 function M.parse_patch(patch)
-	local parsed = { files = {}, rows = {}, lines = patch_lines(patch), quickfix = {} }
+	local parsed = { files = {}, rows = {} }
 	local file
 	local hunk
 	local old_line
 	local new_line
 
-	for row, line in ipairs(parsed.lines) do
+	for row, line in ipairs(patch_lines(patch)) do
 		if line:match("^diff %-%-git ") then
 			local old_path, new_path = diff_header_paths(line)
 			file = { row = row, old_path = old_path, new_path = new_path, hunks = {} }
@@ -652,20 +650,6 @@ function M.parse_patch(patch)
 		end
 	end
 
-	for _, parsed_file in ipairs(parsed.files) do
-		if parsed_file.new_path then
-			table.insert(parsed.quickfix, {
-				lnum = parsed_file.row,
-				text = parsed_file.new_path,
-			})
-			for _, parsed_hunk in ipairs(parsed_file.hunks) do
-				table.insert(parsed.quickfix, {
-					lnum = parsed_hunk.row,
-					text = string.format("%s:%d", parsed_file.new_path, parsed_hunk.new_start),
-				})
-			end
-		end
-	end
 	return parsed
 end
 

@@ -521,8 +521,6 @@ local function redraw(session)
 	vim.bo[session.buffer].modifiable = false
 	vim.bo[session.buffer].readonly = true
 	session.rendered = result
-	render.decorate(session.buffer, result)
-	show_comments(session, result, notice_row)
 	local count, changed = 0, 0
 	for _, file in ipairs(session.files) do
 		local mark = review_mark(session, file)
@@ -534,11 +532,12 @@ local function redraw(session)
 	end
 	local summary = count + changed > 0 and (" · %d/%d reviewed"):format(count, #session.files)
 		or ""
-	render.set_review_state(
+	render.decorate(
 		session.buffer,
-		"Pinned JJ review: " .. comparison_title(session) .. summary,
-		"fresh"
+		result,
+		"Pinned JJ review: " .. comparison_title(session) .. summary
 	)
+	show_comments(session, result, notice_row)
 	local items = {}
 	for _, item in ipairs(result.quickfix) do
 		items[#items + 1] = { bufnr = session.buffer, lnum = item.lnum, text = item.text }
