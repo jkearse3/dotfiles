@@ -233,6 +233,49 @@ describe("lazy JJ review", function()
 		assert.matches("b.lua  ✓", contents(), 1, true)
 	end)
 
+	for _, focused in ipairs({ false, true }) do
+		it(
+			"wraps past unchanged A to rewritten B from C in "
+				.. (focused and "a file" or "the overview"),
+			function()
+				local function overview(identity)
+					local lines = {}
+					for _, name in ipairs({ "a.lua", "b.lua", "c.lua" }) do
+						table.insert(
+							lines,
+							vim.json.encode({
+								path = name,
+								display = name,
+								status = "M",
+								identity = name == "b.lua" and identity or name,
+							})
+						)
+					end
+					return table.concat(lines, "\n")
+				end
+				local function advance()
+					vim.fn.maparg("M", "n", false, true).callback()
+				end
+				finish(1, overview("one"))
+				advance()
+				advance()
+				buffer = review.open(
+					directory,
+					vim.tbl_extend("force", revision, { commit_id = string.rep("b", 40) })
+				)
+				finish(2, overview("two"))
+				select_file("c.lua")
+				if focused then
+					review.toggle(buffer)
+					finish(3, patch(1))
+				end
+				advance()
+				assert.matches("M b.lua", vim.api.nvim_get_current_line(), 1, true)
+				assert.matches("2/3 reviewed", require("jj.review.window").statusline(), 1, true)
+			end
+		)
+	end
+
 	it("preserves a checkpoint saved during a concurrent file mark", function()
 		local progress = require("jj.review.progress")
 		local old = { source = { kind = "revision" }, revision = revision }

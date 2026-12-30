@@ -7,6 +7,12 @@ local M = {}
 ---@class jj.review.window.Line
 ---@field kind jj.review.window.LineKind
 ---@field text string
+---@field section? boolean
+---@field revision? jj.history.Revision
+---@field has_body? boolean
+---@field header? integer
+---@field description_toggle? boolean
+---@field fold? string
 ---@field path? string
 ---@field old_line? integer
 ---@field new_line? integer
@@ -24,6 +30,8 @@ local M = {}
 ---@field rows table<integer, jj.review.window.Line>
 ---@field quickfix jj.diff.PatchIndexEntry[]
 ---@field syntax_fragments jj.review.window.SyntaxFragment[]
+---@field focused? integer
+---@field total? integer
 ---@field file_rows integer[]
 ---@field hunk_rows integer[]
 

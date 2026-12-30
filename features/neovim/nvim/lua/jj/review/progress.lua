@@ -1,6 +1,33 @@
 --- Local progress belongs to a repository and a comparison, independent of comments.
 local M = {}
 
+---@param session jj.review.Session
+---@param file jj.review.File
+---@return "disabled"|"unreviewed"|"reviewed"|"changed"
+function M.status(session, file)
+	if session.since then
+		return "disabled"
+	end
+	local previous = session.progress and session.progress.files[file.path]
+	if not previous then
+		return "unreviewed"
+	end
+	return previous == file.identity and "reviewed" or "changed"
+end
+
+function M.count(session)
+	local reviewed, changed = 0, 0
+	for _, file in ipairs(session.files) do
+		local status = M.status(session, file)
+		if status == "reviewed" then
+			reviewed = reviewed + 1
+		elseif status == "changed" then
+			changed = changed + 1
+		end
+	end
+	return reviewed, changed
+end
+
 local function path_for(repo, comparison)
 	local source = comparison.source
 	local key = source.kind == "bookmark" and "bookmark:" .. source.name

@@ -7,13 +7,12 @@ local jj_id = require("jj.id")
 local sources = require("jj.source")
 local review_comments = require("jj.review.comments")
 local group = vim.api.nvim_create_augroup("JjLazyReview", { clear = true })
-local comment_namespace = vim.api.nvim_create_namespace("jj-review-comments")
 
 ---@class jj.review.File
 ---@field path string
 ---@field display string
 ---@field status string
----@field expanded? boolean
+---@field identity? string
 ---@field spool? string
 ---@field job? jj.review.Job
 ---@field error? string
@@ -26,7 +25,6 @@ local comment_namespace = vim.api.nvim_create_namespace("jj-review-comments")
 ---@class jj.review.Session
 ---@field buffer integer
 ---@field repo string
----@field revision jj.history.Revision
 ---@field comparison jj.review.Comparison
 ---@field files jj.review.File[]
 ---@field files_loaded? boolean The changed-file overview for this comparison has loaded.
@@ -35,7 +33,12 @@ local comment_namespace = vim.api.nvim_create_namespace("jj-review-comments")
 ---@field jobs table<jj.review.Job, boolean>
 ---@field rows integer[] File header rows, including collapsed files.
 ---@field rendered? jj.review.window.Result
----@field notice string
+---@field notice {kind: "status"|"cancelled"|"refresh_failed", message: string}
+---@field focused? integer Index of the single open file, absent in the overview.
+---@field since? string
+---@field progress? {files: table<string, string>}
+---@field collapsed boolean
+---@field expanded table<string,boolean> Revision bodies keyed by commit ID.
 ---@field description_expanded? boolean Shows the description body below its subject line.
 ---@field active boolean
 ---@field clock integer
@@ -52,9 +55,9 @@ local buffer_name = "jj-review://revision"
 local patch_limit = 32 * 1024 * 1024
 local metadata_limit = 2 * 1024 * 1024
 
-local function text(value)
-	return (value:gsub("[%c]", " "))
-end
+local rows = require("jj.review.rows")
+local text = rows.text
+local redraw = require("jj.review.render").redraw
 
 local query = require("jj.query")
 
@@ -62,7 +65,7 @@ local function comparison_args(session)
 	return query.comparison_args({
 		repo = session.repo,
 		from = session.since or session.comparison.from,
-		target = session.revision.commit_id,
+		target = session.comparison.revision.commit_id,
 	})
 end
 
@@ -123,446 +126,6 @@ local function current_file(session)
 	return file_at(session, vim.api.nvim_win_get_cursor(0)[1])
 end
 
----@param session jj.review.Session
----@param result jj.review.window.Result
----@return jj.review.comments.View
-local function comment_view(session, result)
-	local view = {
-		commit_id = session.revision.commit_id,
-		rendered = result,
-	}
-	if not session.files_loaded then
-		return view
-	end
-
-	view.files = {}
-	for index, file in ipairs(session.files) do
-		local rows = {}
-		if file.expanded and file.body then
-			local last = #result.lines
-			for row = session.rows[index] + 1, last do
-				if review_comments.is_source_row(result.rows[row]) then
-					rows[#rows + 1] = row
-				end
-			end
-		end
-		view.files[file.path] = {
-			rows = rows,
-			complete = file.expanded and file.body ~= nil and file.page == 1 and not file.next,
-		}
-	end
-	return view
-end
-
-local comment_tags = {
-	carried = " (carried from an earlier version)",
-	stale = " (stale: commented code has changed)",
-	outside = " (stale: file is no longer in this diff)",
-}
-
----@param item jj.review.LocatedComment
----@return table[] virt_lines
-local function comment_virt_lines(item)
-	local outdated = item.placement == "stale" or item.placement == "outside"
-	local highlight = (outdated or item.comment.status == "resolved") and "JjReviewCommentStale"
-		or "JjReviewComment"
-	local lines = {}
-	if item.comment.status or item.comment.scope then
-		table.insert(lines, {
-			{
-				"  ▎ "
-					.. (item.comment.scope and review_comments.label(item.comment) .. " · " or "")
-					.. (item.comment.status or "draft"),
-				"Comment",
-			},
-		})
-	end
-	if outdated then
-		table.insert(lines, {
-			{
-				"  ▎ "
-					.. text(review_comments.label(item.comment, item.lines))
-					.. comment_tags[item.placement],
-				highlight,
-			},
-		})
-		if item.lines[1] then
-			table.insert(lines, { { "  ▎   was: " .. text(item.lines[1].text), highlight } })
-		end
-	elseif comment_tags[item.placement] then
-		lines[#lines + 1] = { { "  ▎" .. comment_tags[item.placement], highlight } }
-	end
-	for _, line in ipairs(vim.split(vim.trim(item.comment.body), "\n", { plain = true })) do
-		local part = ""
-		for char in text(line):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-			if
-				vim.fn.strdisplaywidth(part .. char)
-				> math.max(16, math.min(86, vim.api.nvim_win_get_width(0) - 18))
-			then
-				table.insert(lines, { { "  ▎ " .. part, highlight } })
-				part = ""
-			end
-			part = part .. char
-		end
-		table.insert(lines, { { "  ▎ " .. part, highlight } })
-	end
-	return lines
-end
-
---- Places stored comments in the rendered review and draws them as virtual lines.
----@param session jj.review.Session
----@param result jj.review.window.Result
----@param notice_row integer Row that lists comments on files outside the comparison.
-local function show_comments(session, result, notice_row)
-	vim.api.nvim_set_hl(
-		0,
-		"JjReviewComment",
-		{ link = "DiagnosticVirtualTextInfo", default = true }
-	)
-	vim.api.nvim_set_hl(
-		0,
-		"JjReviewCommentStale",
-		{ link = "DiagnosticVirtualTextWarn", default = true }
-	)
-	vim.api.nvim_set_hl(0, "JjReviewCommentCount", { link = "DiagnosticInfo", default = true })
-	vim.api.nvim_buf_clear_namespace(session.buffer, comment_namespace, 0, -1)
-
-	local file_indexes = {}
-	for index, file in ipairs(session.files) do
-		file_indexes[file.path] = index
-	end
-	local located = review_comments.locate(session.comments, comment_view(session, result))
-	for order, item in ipairs(located) do
-		local index = file_indexes[item.comment.path]
-		item.row = item.first_row
-			or (index and (not session.focused or index == session.focused) and session.rows[index])
-			or (
-				(item.placement == "outside" or item.comment.scope == "review") and notice_row
-				or nil
-			)
-		item.order = order
-	end
-	table.sort(located, function(a, b)
-		local a_index = file_indexes[a.comment.path] or math.huge
-		local b_index = file_indexes[b.comment.path] or math.huge
-		if a_index ~= b_index then
-			return a_index < b_index
-		end
-		local a_line, b_line =
-			a.lines[1] and a.lines[1].line or 0, b.lines[1] and b.lines[1].line or 0
-		if a_line ~= b_line then
-			return a_line < b_line
-		end
-		return a.order < b.order
-	end)
-	session.located = located
-
-	local counts = {}
-	for _, item in ipairs(located) do
-		local count = counts[item.comment.path] or { total = 0, stale = 0 }
-		count.total = count.total + 1
-		if item.placement == "stale" then
-			count.stale = count.stale + 1
-		end
-		counts[item.comment.path] = count
-
-		local anchor_row = item.last_row or (item.placement ~= "unloaded" and item.row)
-		if anchor_row then
-			vim.api.nvim_buf_set_extmark(session.buffer, comment_namespace, anchor_row - 1, 0, {
-				virt_lines = comment_virt_lines(item),
-			})
-		end
-	end
-	for path, count in pairs(counts) do
-		local index = file_indexes[path]
-		if index and session.rows[index] and (not session.focused or index == session.focused) then
-			local label = count.total
-				.. (count.total == 1 and " comment" or " comments")
-				.. (count.stale > 0 and (", " .. count.stale .. " stale") or "")
-			vim.api.nvim_buf_set_extmark(
-				session.buffer,
-				comment_namespace,
-				session.rows[index] - 1,
-				0,
-				{
-					virt_text = { { "  " .. label, "JjReviewCommentCount" } },
-				}
-			)
-		end
-	end
-end
-
-local function review_mark(session, file)
-	if session.since then
-		return ""
-	end
-	local previous = session.progress and session.progress.files[file.path]
-	if not previous then
-		return ""
-	end
-	return previous == file.identity and "  ✓" or "  ↻"
-end
-
-local function comparison_title(session)
-	if session.since then
-		return ("Since checkpoint · %s → %s · %s"):format(
-			jj_id.short(session.since),
-			jj_id.short(session.revision.commit_id),
-			text(session.comparison.title)
-		)
-	end
-	return text(session.comparison.title)
-end
-
-local function revision_label(revision)
-	local subject = text(revision.description:match("[^\n]*"))
-	return jj_id.short(revision.change_id)
-		.. "  "
-		.. (subject ~= "" and subject or "(no description set)")
-end
-
--- Keep disclosure state with the combined view so gR can restore the exact row.
-local function append_revisions(session, append)
-	local comparison = session.comparison
-	if session.since then
-		return
-	end
-	if comparison.range_error then
-		append({
-			kind = "metadata",
-			text = "Revisions unavailable · " .. text(comparison.range_error),
-		})
-		return
-	end
-	local revisions = comparison.revisions or {}
-	if session.collapsed == nil then
-		session.collapsed = #revisions > 12
-	end
-	append({
-		kind = "metadata",
-		section = true,
-		text = (session.collapsed and "[+] " or "[-] ")
-			.. "Revisions ("
-			.. #revisions
-			.. ") · oldest first",
-	})
-	if session.collapsed then
-		return
-	end
-	for i = #revisions, 1, -1 do
-		local revision = revisions[i]
-		local body = vim.trim(revision.description:match("\n(.*)") or "")
-		local expanded = session.expanded[revision.commit_id]
-		local marker = body == "" and "    " or (expanded and "[-] " or "[+] ")
-		local header = append({
-			kind = "revision",
-			revision = revision,
-			has_body = body ~= "",
-			text = "  " .. marker .. revision_label(revision),
-		})
-		if expanded and body ~= "" then
-			for _, line in ipairs(vim.split(body, "\n", { plain = true })) do
-				append({
-					kind = "metadata",
-					revision = revision,
-					header = header,
-					has_body = true,
-					text = "      " .. text(line),
-				})
-			end
-		end
-	end
-end
-
-local function redraw(session)
-	if not session.active or not vim.api.nvim_buf_is_valid(session.buffer) then
-		return
-	end
-	local anchors = {}
-	for _, window in ipairs(vim.fn.win_findbuf(session.buffer)) do
-		anchors[window] = vim.api.nvim_win_call(window, vim.fn.winsaveview)
-	end
-	local result = {
-		lines = {},
-		rows = {},
-		quickfix = {},
-		syntax_fragments = {},
-		file_rows = {},
-		hunk_rows = {},
-	}
-	local function append(item)
-		local row = #result.lines + 1
-		result.lines[row], result.rows[row] = item.text, item
-		return row
-	end
-	local notice_row = 1
-	if not session.focused then
-		if session.comparison.from and not session.since then
-			append({
-				kind = "metadata",
-				text = "Combined · " .. text(
-					session.comparison.range_title or session.comparison.title
-				) .. " · " .. jj_id.short(session.revision.commit_id) .. " vs " .. jj_id.short(
-					session.comparison.from
-				),
-			})
-		else
-			append({
-				kind = "metadata",
-				text = "JJ "
-					.. jj_id.short(session.revision.change_id)
-					.. " / "
-					.. jj_id.short(session.revision.commit_id)
-					.. " vs "
-					.. (session.since and jj_id.short(session.since) or session.comparison.from and jj_id.short(
-						session.comparison.from
-					) or "parents")
-					.. " · "
-					.. comparison_title(session)
-					.. (session.comparison.source.kind == "fixed" and " · pinned" or " · latest"),
-			})
-		end
-		if session.comparison.focus and session.comparison.focus.line then
-			append({
-				kind = "metadata",
-				text = "Origin in this revision: "
-					.. text(session.comparison.focus.path)
-					.. ":"
-					.. session.comparison.focus.line
-					.. " — expand/page to inspect; header selected",
-			})
-		end
-		if session.comparison.from then
-			append_revisions(session, append)
-		else
-			local description =
-				vim.split(vim.trim(session.revision.description), "\n", { plain = true })
-			local has_body = #description > 1
-			append({
-				kind = "metadata",
-				description_toggle = has_body,
-				text = (has_body and (session.description_expanded and "[-] " or "[+] ") or "")
-					.. (description[1] ~= "" and text(description[1]) or "(no description set)"),
-			})
-			if has_body and session.description_expanded then
-				for index = 2, #description do
-					append({ kind = "metadata", text = text(description[index]) })
-				end
-			end
-		end
-		notice_row = append({
-			kind = "metadata",
-			text = session.notice
-				.. (session.comparison.from and not session.since and " · gr: revisions · za: expand" or "")
-				.. " · g?: keys",
-		})
-	elseif
-		session.notice:match("^Refresh failed") or session.notice:match("^Requests cancelled")
-	then
-		append({ kind = "metadata", text = session.notice })
-	end
-	session.rows = {}
-	local first, last = session.focused or 1, session.focused or #session.files
-	result.focused = session.focused
-	result.total = #session.files
-	for index = first, last do
-		local file = session.files[index]
-		local state = (file.job or file.seeking) and "loading…" or file.error
-		local directory = file.path:match("^(.*)/")
-		local previous = session.files[index - 1]
-		local fold = not session.focused
-				and directory
-				and (previous and previous.path:match("^(.*)/") == directory and "1" or ">1")
-			or "0"
-		local row =
-			append({
-				kind = "file",
-				fold = fold,
-				path = file.path,
-				text = (file.expanded and "[-] " or "[+] ") .. file.status .. " " .. text(
-					file.display
-				) .. review_mark(session, file) .. (state and "  " .. text(state) or ""),
-			})
-		session.rows[index] = row
-		result.file_rows[#result.file_rows + 1] = row
-		result.quickfix[#result.quickfix + 1] = { lnum = row, text = text(file.display) }
-		if file.expanded and file.body then
-			local offset = #result.lines
-			for _, item in ipairs(file.body.rows) do
-				append(item)
-			end
-			for _, hunk in ipairs(file.body.hunk_rows) do
-				result.hunk_rows[#result.hunk_rows + 1] = hunk + offset
-				result.quickfix[#result.quickfix + 1] =
-					{ lnum = hunk + offset, text = text(file.path) .. " (hunk)" }
-			end
-			for _, fragment in ipairs(file.body.syntax_fragments) do
-				local rows = {}
-				for source, target in pairs(fragment.rows) do
-					rows[source] = target + offset
-				end
-				result.syntax_fragments[#result.syntax_fragments + 1] =
-					{ path = fragment.path, lines = fragment.lines, rows = rows }
-			end
-			if file.next or file.page > 1 then
-				append({
-					kind = "metadata",
-					text = "  Page "
-						.. file.page
-						.. (file.next and " — ]p: next page" or " — end of patch")
-						.. (file.page > 1 and " — [p: previous page" or ""),
-				})
-			end
-		end
-	end
-	vim.bo[session.buffer].readonly = false
-	vim.bo[session.buffer].modifiable = true
-	vim.api.nvim_buf_set_lines(session.buffer, 0, -1, false, result.lines)
-	vim.bo[session.buffer].modifiable = false
-	vim.bo[session.buffer].readonly = true
-	session.rendered = result
-	local count, changed = 0, 0
-	for _, file in ipairs(session.files) do
-		local mark = review_mark(session, file)
-		if mark == "  ✓" then
-			count = count + 1
-		elseif mark ~= "" then
-			changed = changed + 1
-		end
-	end
-	local summary = count + changed > 0 and (" · %d/%d reviewed"):format(count, #session.files)
-		or ""
-	render.decorate(
-		session.buffer,
-		result,
-		"Pinned JJ review: " .. comparison_title(session) .. summary
-	)
-	show_comments(session, result, notice_row)
-	local items = {}
-	for _, item in ipairs(result.quickfix) do
-		items[#items + 1] = { bufnr = session.buffer, lnum = item.lnum, text = item.text }
-	end
-	local list = session.quickfix and vim.fn.getqflist({ id = session.quickfix, nr = 0 })
-	if list and list.id == session.quickfix then
-		vim.fn.setqflist(
-			{},
-			"r",
-			{ id = session.quickfix, title = comparison_title(session), items = items }
-		)
-		if vim.api.nvim_get_current_buf() == session.buffer then
-			vim.cmd("silent chistory " .. list.nr)
-		end
-	else
-		vim.fn.setqflist({}, " ", { title = comparison_title(session), items = items })
-		session.quickfix = vim.fn.getqflist({ id = 0 }).id
-	end
-	for window, view in pairs(anchors) do
-		vim.api.nvim_win_call(window, function()
-			vim.fn.winrestview(view)
-		end)
-	end
-end
-
 local function capture(session, args, callback, limit)
 	local job
 	job = process.start(session.repo, args, limit or metadata_limit, function(err)
@@ -583,7 +146,7 @@ end
 
 --- Replaces the session's comments with the target change's store, keeping none on read failure.
 local function load_comments(session)
-	local stored, err = review_comments.load(session.repo, session.revision.change_id)
+	local stored, err = review_comments.load(session.repo, session.comparison.revision.change_id)
 	session.comments = stored or {}
 	if err then
 		vim.notify(err, vim.log.levels.WARN)
@@ -603,9 +166,14 @@ local function load_files(session)
 	vim.list_extend(args, { "-T", template })
 	capture(session, args, function(output, err)
 		if err then
-			session.notice = (
-				session.since and "Checkpoint comparison unavailable · gu for full diff · " or ""
-			) .. text(err)
+			session.notice = {
+				kind = "status",
+				message = (
+					session.since
+						and "Checkpoint comparison unavailable · gu for full diff · "
+					or ""
+				) .. text(err),
+			}
 			redraw(session)
 			return
 		end
@@ -620,7 +188,8 @@ local function load_files(session)
 				or type(file.status) ~= "string"
 				or #files >= 10000
 			then
-				session.notice = "Invalid or oversized JJ file overview"
+				session.notice =
+					{ kind = "status", message = "Invalid or oversized JJ file overview" }
 				redraw(session)
 				return
 			end
@@ -629,13 +198,13 @@ local function load_files(session)
 					file.display,
 					file.status,
 					file.identity,
-					file.conflict and session.revision.commit_id or "",
+					file.conflict and session.comparison.revision.commit_id or "",
 				}))
 			end
 			files[#files + 1] = file
 		end
 		session.files, session.files_loaded = files, true
-		session.notice = #files .. " changed files"
+		session.notice = { kind = "status", message = #files .. " changed files" }
 		redraw(session)
 		if vim.api.nvim_get_current_buf() ~= session.buffer then
 			return
@@ -664,7 +233,8 @@ local function load_files(session)
 				end
 			end
 			session.restore = nil
-			session.notice = session.notice .. " — selected path is not in this comparison"
+			session.notice.message = session.notice.message
+				.. " — selected path is not in this comparison"
 			redraw(session)
 		end
 
@@ -828,7 +398,6 @@ local function leave_file(session)
 	file.edge = nil
 	file.scan = nil
 	file.pending_line = nil
-	file.expanded = false
 	session.focused = nil
 	return index
 end
@@ -855,7 +424,7 @@ open_file = function(session, index, context)
 	end
 	session.focused = index
 	make_room(session, file)
-	file.expanded, file.error = true, nil
+	file.error = nil
 	if file.spool and not context then
 		read_page(session, file, file.page or 1)
 		vim.fn.winrestview(
@@ -1012,7 +581,7 @@ local function mark_reviewed(session, advance)
 	if advance then
 		for step = 1, #session.files - 1 do
 			local next_index = (index + step - 1) % #session.files + 1
-			if review_mark(session, session.files[next_index]) ~= "  ✓" then
+			if progress.status(session, session.files[next_index]) ~= "reviewed" then
 				if session.focused then
 					open_file(session, next_index)
 				else
@@ -1062,7 +631,7 @@ function M.turn_page(buffer, direction)
 	local session = sessions[buffer]
 	local index = session and current_file(session)
 	local file = index and session.files[index]
-	if not file or not file.expanded or not file.spool then
+	if not file or session.focused ~= index or not file.spool then
 		return
 	end
 	local number = (file.page or 1) + direction
@@ -1080,7 +649,8 @@ function M.cancel(buffer)
 	local session = sessions[buffer or vim.fn.bufnr(buffer_name)]
 	if session then
 		cancel(session)
-		session.notice = "Requests cancelled — R refreshes the overview"
+		session.notice =
+			{ kind = "cancelled", message = "Requests cancelled — R refreshes the overview" }
 		redraw(session)
 	end
 end
@@ -1091,7 +661,7 @@ local function set_checkpoint(session)
 		return vim.notify("Set the checkpoint from a loaded full diff")
 	end
 	if progress.set_checkpoint(session.repo, session.comparison) then
-		vim.notify("Checkpoint set at " .. jj_id.short(session.revision.commit_id))
+		vim.notify("Checkpoint set at " .. jj_id.short(session.comparison.revision.commit_id))
 	end
 end
 
@@ -1112,7 +682,7 @@ local function toggle_checkpoint(session)
 	session.since = baseline
 	session.focused, session.restore = nil, nil
 	session.files, session.rows, session.files_loaded = {}, {}, false
-	session.notice = "Loading comparison…"
+	session.notice = { kind = "status", message = "Loading comparison…" }
 	redraw(session)
 	load_files(session)
 end
@@ -1125,7 +695,7 @@ function M.refresh(buffer)
 		return
 	end
 	cancel(session)
-	session.notice = "Resolving review source…"
+	session.notice = { kind = "status", message = "Resolving review source…" }
 	redraw(session)
 	local job
 	job = sources.start(session.repo, session.comparison.source, function(comparison, err)
@@ -1134,7 +704,10 @@ function M.refresh(buffer)
 		end
 		session.jobs[job] = nil
 		if err then
-			session.notice = "Refresh failed; retained pinned comparison: " .. text(err)
+			session.notice = {
+				kind = "refresh_failed",
+				message = "Refresh failed; retained pinned comparison: " .. text(err),
+			}
 			redraw(session)
 			return
 		end
@@ -1146,20 +719,20 @@ function M.refresh(buffer)
 		if session.comparison.focus then
 			comparison.focus = { path = session.comparison.focus.path }
 		end
-		local change_id = session.revision.change_id
-		session.comparison, session.revision = comparison, comparison.revision
+		local change_id = session.comparison.revision.change_id
+		session.comparison = comparison
 		if not session.navigation then
 			session.expanded = {}
-			session.collapsed = nil
+			session.collapsed = #(comparison.revisions or {}) > 12
 		end
 		session.focused = nil
 		session.copied = nil
 		session.restore = nil
 		session.files, session.rows, session.files_loaded = {}, {}, false
-		if session.revision.change_id ~= change_id then
+		if session.comparison.revision.change_id ~= change_id then
 			load_comments(session)
 		end
-		session.notice = "Loading changed-file overview…"
+		session.notice = { kind = "status", message = "Loading changed-file overview…" }
 		redraw(session)
 		load_files(session)
 	end)
@@ -1205,7 +778,7 @@ local function working_line(session, command)
 			"diff",
 			"--git",
 			"--from",
-			session.revision.commit_id,
+			session.comparison.revision.commit_id,
 			"--to",
 			commit,
 		}, function(patch)
@@ -1307,7 +880,7 @@ local function update_comments(session, change_id, mutate)
 		vim.notify(err, vim.log.levels.ERROR)
 		return false
 	end
-	if session.active and session.revision.change_id == change_id then
+	if session.active and session.comparison.revision.change_id == change_id then
 		session.comments = stored
 		redraw(session)
 	end
@@ -1367,7 +940,7 @@ end
 ---@param session jj.review.Session
 ---@param draft jj.review.comments.Comment
 local function open_comment_editor(session, draft)
-	local change_id = session.revision.change_id
+	local change_id = session.comparison.revision.change_id
 	local editor = vim.api.nvim_create_buf(false, true)
 	vim.api.nvim_buf_set_name(editor, "jj-review-comment://" .. draft.id)
 	vim.bo[editor].buftype = "acwrite"
@@ -1426,7 +999,7 @@ local function open_comment_editor(session, draft)
 			return
 		end
 		vim.api.nvim_win_close(window, false)
-		if copy and session.active and session.revision.change_id == change_id then
+		if copy and session.active and session.comparison.revision.change_id == change_id then
 			for _, item in ipairs(session.located) do
 				if item.comment.id == draft.id then
 					M.copy_review_prompt(session.buffer, true, { item })
@@ -1462,7 +1035,7 @@ function M.edit_comment(buffer, first_row, last_row, is_new)
 		choose_comment(existing, "Edit review comment", function(item)
 			local draft = vim.deepcopy(item.comment)
 			if item.first_row then
-				draft.lines, draft.commit_id = item.lines, session.revision.commit_id
+				draft.lines, draft.commit_id = item.lines, session.comparison.revision.commit_id
 			end
 			open_comment_editor(session, draft)
 		end)
@@ -1479,7 +1052,7 @@ function M.edit_comment(buffer, first_row, last_row, is_new)
 			id = review_comments.new_id(),
 			scope = "file",
 			path = selected.path,
-			commit_id = session.revision.commit_id,
+			commit_id = session.comparison.revision.commit_id,
 			lines = {},
 			body = "",
 		})
@@ -1492,7 +1065,7 @@ function M.edit_comment(buffer, first_row, last_row, is_new)
 	open_comment_editor(session, {
 		id = review_comments.new_id(),
 		path = path,
-		commit_id = session.revision.commit_id,
+		commit_id = session.comparison.revision.commit_id,
 		lines = lines,
 		body = "",
 	})
@@ -1511,7 +1084,7 @@ function M.delete_comment(buffer)
 		return
 	end
 	choose_comment(items, "Delete review comment", function(item)
-		update_comments(session, session.revision.change_id, function(stored)
+		update_comments(session, session.comparison.revision.change_id, function(stored)
 			local index = comment_index(stored, item.comment.id)
 			if index then
 				table.remove(stored, index)
@@ -1583,8 +1156,8 @@ function M.review_prompt(buffer, include_stale, selection)
 		return nil
 	end
 	return review_comments.compose_prompt({
-		change_id = session.revision.change_id,
-		commit_id = session.revision.commit_id,
+		change_id = session.comparison.revision.change_id,
+		commit_id = session.comparison.revision.commit_id,
 		diff_command = "jj " .. table.concat(comparison_args(session), " "),
 	}, selection or session.located, include_stale)
 end
@@ -1622,7 +1195,7 @@ local function submitted(session)
 	end
 	local count = 0
 	if
-		update_comments(session, session.revision.change_id, function(stored)
+		update_comments(session, session.comparison.revision.change_id, function(stored)
 			for _, comment in ipairs(stored) do
 				if
 					vim.deep_equal(session.copied[comment.id], comment)
@@ -1645,7 +1218,7 @@ local function feedback(session)
 		return vim.notify("No review comments")
 	end
 	local items = session.located
-	local change_id = session.revision.change_id
+	local change_id = session.comparison.revision.change_id
 	local selected = {}
 	local buffer = vim.api.nvim_create_buf(false, true)
 	vim.bo[buffer].bufhidden = "wipe"
@@ -1693,7 +1266,7 @@ local function feedback(session)
 		vim.keymap.set("n", key, function()
 			if
 				not session.active
-				or session.revision.change_id ~= change_id
+				or session.comparison.revision.change_id ~= change_id
 				or session.located ~= items
 			then
 				close()
@@ -1732,7 +1305,7 @@ local function feedback(session)
 		for index, file in ipairs(session.files) do
 			if file.path == item.comment.path then
 				local line = item.lines[1]
-				if line and item.comment.commit_id == session.revision.commit_id then
+				if line and item.comment.commit_id == session.comparison.revision.commit_id then
 					file.pending_line = line
 				end
 				open_file(session, index)
@@ -1826,7 +1399,7 @@ open_revision = function(session, revision)
 	if not session.navigation and not session.since then
 		home = {
 			path = file and file.path,
-			open = file and file.expanded,
+			open = session.focused ~= nil,
 			view = vim.fn.winsaveview(),
 			collapsed = session.collapsed,
 			expanded = session.expanded,
@@ -1837,11 +1410,11 @@ open_revision = function(session, revision)
 	M.open_comparison(session.repo, {
 		revision = revision,
 		source = { kind = "fixed", name = revision.commit_id },
-		title = "Revision · " .. revision_label(revision),
+		title = "Revision · " .. rows.revision_label(revision),
 	}, {
 		combined = combined,
 		home = home,
-		restore = file and { path = file.path, open = file.expanded },
+		restore = file and { path = file.path, open = session.focused ~= nil },
 	})
 end
 
@@ -1862,7 +1435,7 @@ local function pick_revision(session)
 	for i = #revisions, 1, -1 do
 		local rev = revisions[i]
 		table.insert(items, {
-			label = revision_label(rev),
+			label = rows.revision_label(rev),
 			revision = rev,
 		})
 	end
@@ -1910,7 +1483,6 @@ function M.open_comparison(repo, comparison, navigation)
 	local session = {
 		buffer = buffer,
 		repo = repo,
-		revision = vim.deepcopy(comparison.revision),
 		navigation = navigation and navigation.combined and navigation,
 		restore = navigation and navigation.restore,
 		collapsed = navigation and navigation.restore and navigation.restore.collapsed,
@@ -1921,10 +1493,13 @@ function M.open_comparison(repo, comparison, navigation)
 		rows = {},
 		comments = {},
 		located = {},
-		notice = "Loading changed-file overview…",
+		notice = { kind = "status", message = "Loading changed-file overview…" },
 		active = true,
 		clock = 0,
 	}
+	if session.collapsed == nil then
+		session.collapsed = #(comparison.revisions or {}) > 12
+	end
 	sessions[buffer] = session
 	load_comments(session)
 	-- :bdelete unlists the buffer, and closing an unlisted one skips the BufDelete cleanup.
@@ -2075,7 +1650,7 @@ function M.open_comparison(repo, comparison, navigation)
 			id = review_comments.new_id(),
 			scope = "review",
 			path = "",
-			commit_id = session.revision.commit_id,
+			commit_id = session.comparison.revision.commit_id,
 			lines = {},
 			body = "",
 		})
@@ -2136,7 +1711,7 @@ end
 ---@param change_id string
 function M.reload_comments(repo, change_id)
 	for _, session in pairs(sessions) do
-		if session.repo == repo and session.revision.change_id == change_id then
+		if session.repo == repo and session.comparison.revision.change_id == change_id then
 			load_comments(session)
 			redraw(session)
 		end
