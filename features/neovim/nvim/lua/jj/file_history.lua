@@ -1,9 +1,9 @@
 --- Traces recorded file identity through conservative, metadata-only rename transitions.
 local M = {}
-local jj_id = require("lib.jj_id")
+local jj_id = require("jj.id")
 
----@class lib.jj_file_history.Result
----@field revisions lib.jj_history.Revision[] Newest first; each carries its historical path.
+---@class jj.file_history.Result
+---@field revisions jj.history.Revision[] Newest first; each carries its historical path.
 ---@field boundary string Why traversal ended; never implies unexamined history is complete.
 
 local history_template =
@@ -88,11 +88,11 @@ end
 --- 30-second budget checked between candidates. Query failures discard partial results.
 ---@param path string Exact recorded root-relative path.
 ---@param run fun(args: string[]): string?, string?
----@return lib.jj_file_history.Result? result
+---@return jj.file_history.Result? result
 ---@return string? error
 function M.trace(path, run)
 	local started, inspected = vim.uv.hrtime(), 0
-	local fileset = require("lib.jj_review_source").fileset
+	local fileset = require("jj.source").fileset
 	local present, err =
 		run({ "file", "list", "-r", "@", "-T", '"present\\n"', "--", fileset(path) })
 	if not present then

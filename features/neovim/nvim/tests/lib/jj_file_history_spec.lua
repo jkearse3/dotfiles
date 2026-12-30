@@ -1,4 +1,4 @@
-local history = require("lib.jj_file_history")
+local history = require("jj.file_history")
 
 local function revisions(count)
 	local rows = {}

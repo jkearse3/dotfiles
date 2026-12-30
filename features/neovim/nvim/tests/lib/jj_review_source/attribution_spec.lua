@@ -1,8 +1,8 @@
 local fixture = require("tests.lib.jj_review_source.fixture")
-local sources = require("lib.jj_review_source")
-local history = require("lib.jj_history")
-local review = require("lib.jj_review")
-local process = require("lib.jj_review_process")
+local sources = require("jj.source")
+local history = require("jj.history")
+local review = require("jj.review")
+local process = require("jj.process")
 
 describe("unified JJ review sources", function()
 	local case = fixture.setup()

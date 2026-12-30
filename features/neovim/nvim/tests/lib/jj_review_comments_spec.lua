@@ -1,4 +1,4 @@
-local review_comments = require("lib.jj_review_comments")
+local review_comments = require("jj.review.comments")
 
 describe("JJ review comments", function()
 	local function rows(texts)

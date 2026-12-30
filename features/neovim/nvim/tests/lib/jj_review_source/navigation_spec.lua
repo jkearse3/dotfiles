@@ -1,11 +1,11 @@
 local fixture = require("tests.lib.jj_review_source.fixture")
-local review = require("lib.jj_review")
+local review = require("jj.review")
 
 describe("unified JJ review sources", function()
 	local case = fixture.setup()
 
 	it("shows both edits since a checkpoint after reopening the rewritten change", function()
-		local comments = require("lib.jj_review_comments")
+		local comments = require("jj.review.comments")
 		local original = comments.store_directory
 		comments.store_directory = function()
 			return case.directory .. "/comments"
@@ -73,7 +73,7 @@ describe("unified JJ review sources", function()
 			end))
 			assert.are.equal(5, vim.wo.numberwidth)
 			assert.are.equal("yes", vim.wo.signcolumn)
-			assert.is_nil(vim.wo.statuscolumn:find("jj_diff_render", 1, true))
+			assert.is_nil(vim.wo.statuscolumn:find("jj.review.window", 1, true))
 			vim.cmd.close()
 			assert.are.equal(b, vim.api.nvim_get_current_buf())
 		end

@@ -1,22 +1,22 @@
 --- Finds every JJ change with stored review comments in a repository, classifies whether each
 --- change is still reviewable, and browses or prunes those comment stores.
----@class lib.jj_review_comment_inventory
+---@class jj.review.inventory
 local M = {}
-local history = require("lib.jj_history")
-local jj_id = require("lib.jj_id")
-local review_comments = require("lib.jj_review_comments")
+local history = require("jj.history")
+local jj_id = require("jj.id")
+local review_comments = require("jj.review.comments")
 
----@alias lib.jj_review_comment_inventory.ChangeState
+---@alias jj.review.inventory.ChangeState
 ---| "open" The change is visible and mutable.
 ---| "landed" The change is visible but immutable, such as after merging into trunk.
 ---| "gone" No visible revision has the change ID, such as after abandoning or squashing it.
 ---| "unreadable" The comment store is malformed, so its comments cannot be counted.
 
----@class lib.jj_review_comment_inventory.Entry
+---@class jj.review.inventory.Entry
 ---@field change_id string
----@field state lib.jj_review_comment_inventory.ChangeState
----@field comments lib.jj_review_comments.Comment[] Empty when the store is unreadable.
----@field revision? lib.jj_history.Revision Newest visible revision of the change.
+---@field state jj.review.inventory.ChangeState
+---@field comments jj.review.comments.Comment[] Empty when the store is unreadable.
+---@field revision? jj.history.Revision Newest visible revision of the change.
 
 local revision_template = '"[" ++ json(self) ++ "," ++ json(immutable) ++ "]\\n"'
 
@@ -25,7 +25,7 @@ local function display(value)
 end
 
 --- Summarizes an entry on one line for pickers and confirmation prompts.
----@param entry lib.jj_review_comment_inventory.Entry
+---@param entry jj.review.inventory.Entry
 ---@return string
 local function describe(entry)
 	local count = #entry.comments
@@ -42,7 +42,7 @@ local function describe(entry)
 end
 
 ---@param repo string
----@param entry lib.jj_review_comment_inventory.Entry
+---@param entry jj.review.inventory.Entry
 ---@return string[]
 local function preview_lines(repo, entry)
 	local lines = { describe(entry), "" }
@@ -61,14 +61,14 @@ end
 
 --- Deletes an entry's comment store and refreshes any review showing that change.
 ---@param repo string
----@param entry lib.jj_review_comment_inventory.Entry
+---@param entry jj.review.inventory.Entry
 local function delete(repo, entry)
 	local err = review_comments.save(repo, entry.change_id, {})
 	if err then
 		vim.notify(err, vim.log.levels.ERROR)
 		return
 	end
-	require("lib.jj_review").reload_comments(repo, entry.change_id)
+	require("jj.review").reload_comments(repo, entry.change_id)
 end
 
 --- Resolves the JJ root of the current file's directory, or of cwd for non-file buffers.
@@ -86,7 +86,7 @@ end
 
 --- Lists the repository's comment stores, newest-first in JJ log order with gone changes last.
 ---@param repo string Repository root.
----@return lib.jj_review_comment_inventory.Entry[]? entries
+---@return jj.review.inventory.Entry[]? entries
 ---@return string? err
 function M.list(repo)
 	local entries, by_change, change_ids = {}, {}, {}
@@ -262,7 +262,7 @@ function M.pick(repo)
 						)
 						return
 					end
-					require("lib.jj_review").open(repo, entry.revision)
+					require("jj.review").open(repo, entry.revision)
 				end),
 				["ctrl-x"] = selected_action(function(entry)
 					local question = "Delete review comments for " .. describe(entry) .. "?"

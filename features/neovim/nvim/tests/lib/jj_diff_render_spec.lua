@@ -1,6 +1,6 @@
-local render = require("lib.jj_diff_render")
+local render = require("jj.review.window")
 
-local page = require("lib.jj_review_page")
+local page = require("jj.review.page")
 
 local function read_page(lines, path)
 	local spool = vim.fn.tempname()

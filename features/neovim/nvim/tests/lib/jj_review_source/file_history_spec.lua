@@ -1,7 +1,7 @@
 local fixture = require("tests.lib.jj_review_source.fixture")
-local history = require("lib.jj_history")
-local review = require("lib.jj_review")
-local process = require("lib.jj_review_process")
+local history = require("jj.history")
+local review = require("jj.review")
+local process = require("jj.process")
 local fzf = require("fzf-lua")
 
 describe("unified JJ review sources", function()

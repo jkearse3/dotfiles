@@ -6,7 +6,7 @@ local function path_for(repo, comparison)
 	local key = source.kind == "bookmark" and "bookmark:" .. source.name
 		or "change:" .. comparison.revision.change_id
 	return vim.fs.joinpath(
-		require("lib.jj_review_comments").repo_store_directory(repo),
+		require("jj.review.comments").repo_store_directory(repo),
 		"progress",
 		vim.fn.sha256(repo .. "\n" .. key) .. ".json"
 	)

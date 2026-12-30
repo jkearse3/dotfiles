@@ -1,4 +1,4 @@
-local jj_diff = require("lib.jj_diff")
+local jj_diff = require("jj.diff")
 
 describe("jj diff patches", function()
 	it("parses files, hunks, quoted paths, and navigable rows", function()

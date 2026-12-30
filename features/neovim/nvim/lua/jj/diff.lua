@@ -1,54 +1,54 @@
 --- Provides Git-patch parsing and JJ comparison/attribution queries for the shared review.
 --- Query callers must supply a read-only runner; this module owns no jobs, buffers, or UI.
----@class lib.jj_diff
+---@class jj.diff
 local M = {}
-local jj_id = require("lib.jj_id")
+local jj_id = require("jj.id")
 
----@alias lib.jj_diff.Runner fun(args: string[], cwd?: string): string?, string?
+---@alias jj.diff.Runner fun(args: string[], cwd?: string): string?, string?
 
----@class lib.jj_diff.Comparison
+---@class jj.diff.Comparison
 ---@field repo string Repository root.
 ---@field target string Commit ID or revset at the new side of the comparison.
 ---@field from? string Commit ID or revset at the old side of an explicit range.
 
----@class lib.jj_diff.ReviewSource
+---@class jj.diff.ReviewSource
 ---@field kind "revision"|"bookmark"
 ---@field name string Change ID or bookmark name used to resolve the latest comparison.
 
----@class lib.jj_diff.ReviewComparison: lib.jj_diff.Comparison
+---@class jj.diff.ReviewComparison: jj.diff.Comparison
 ---@field title string Display title used by patch views.
 ---@field description? string Revision description displayed above preview stats.
----@field source? lib.jj_diff.ReviewSource Identity used to refresh rewritten revisions or bookmarks.
+---@field source? jj.diff.ReviewSource Identity used to refresh rewritten revisions or bookmarks.
 
----@class lib.jj_diff.Revision
+---@class jj.diff.Revision
 ---@field commit_id string
 ---@field change_id string
 ---@field description? string
 ---@field bookmarks? string[]
 
----@class lib.jj_diff.Attribution
+---@class jj.diff.Attribution
 ---@field commit_id string
 ---@field change_id string
 ---@field line_number integer
 ---@field original_line_number integer
 
----@class lib.jj_diff.Bookmark
+---@class jj.diff.Bookmark
 ---@field name string
 ---@field target any[] Targets reported by JJ; normal bookmarks have exactly one commit ID.
 ---@field remote? boolean
 
----@class lib.jj_diff.BookmarkChoice
+---@class jj.diff.BookmarkChoice
 ---@field name string Original local bookmark name for range resolution.
 ---@field display string Single-line name for the picker.
 ---@field subject string First description line, empty if undescribed, or a conflict label.
 ---@field relation "above"|"here"|"below"|"trunk"|"other" Position relative to the working copy.
 ---@field nearest boolean One of the initial candidates, including ties.
 
----@class lib.jj_diff.Location
+---@class jj.diff.Location
 ---@field path string Root-relative working-copy path.
 ---@field line integer One-based line number.
 
----@class lib.jj_diff.Hunk
+---@class jj.diff.Hunk
 ---@field row integer One-based patch-buffer row containing the hunk header.
 ---@field old_start integer
 ---@field old_count integer
@@ -56,20 +56,20 @@ local jj_id = require("lib.jj_id")
 ---@field new_count integer
 ---@field line_map table<integer, integer> Surviving old lines keyed by one-based line number.
 
----@class lib.jj_diff.ParsedFile
+---@class jj.diff.ParsedFile
 ---@field row integer One-based patch-buffer row containing the file header.
 ---@field old_path? string
 ---@field new_path? string
 ---@field copy? boolean Whether the patch describes a copy rather than a rename.
----@field hunks lib.jj_diff.Hunk[]
+---@field hunks jj.diff.Hunk[]
 
----@class lib.jj_diff.PatchIndexEntry
+---@class jj.diff.PatchIndexEntry
 ---@field lnum integer One-based patch-buffer row.
 ---@field text string Path or path-and-line label.
 
----@class lib.jj_diff.ParsedPatch
----@field files lib.jj_diff.ParsedFile[]
----@field rows table<integer, lib.jj_diff.Location> Navigable locations keyed by patch-buffer row.
+---@class jj.diff.ParsedPatch
+---@field files jj.diff.ParsedFile[]
+---@field rows table<integer, jj.diff.Location> Navigable locations keyed by patch-buffer row.
 
 --- Decodes newline-delimited JSON, ignoring empty lines.
 ---@param output string
@@ -112,7 +112,7 @@ local function valid_commit_id(value)
 end
 
 --- Builds JJ diff arguments for a revision or explicit range comparison.
----@param comparison lib.jj_diff.Comparison
+---@param comparison jj.diff.Comparison
 ---@return string[]
 local function comparison_args(comparison)
 	local args = { "diff" }
@@ -138,7 +138,7 @@ local function fileset_path(path)
 end
 
 --- Builds arguments for a stable, uncolored Git-format patch.
----@param comparison lib.jj_diff.Comparison
+---@param comparison jj.diff.Comparison
 ---@param path? string Optional root-relative path scope.
 ---@return string[]
 local function comparison_patch_args(comparison, path)
@@ -169,8 +169,8 @@ end
 ---@param repo string Repository root.
 ---@param path string Root-relative working-copy path.
 ---@param line integer One-based working-copy line number.
----@param runner lib.jj_diff.Runner Read-only query runner.
----@return lib.jj_diff.Attribution? attribution
+---@param runner jj.diff.Runner Read-only query runner.
+---@return jj.diff.Attribution? attribution
 ---@return string? error
 function M.annotate_line(repo, path, line, runner)
 	if type(line) ~= "number" or line < 1 or line % 1 ~= 0 then
@@ -230,8 +230,8 @@ end
 
 --- Lists local bookmarks with at least one target for range resolution.
 ---@param repo string Repository root.
----@param runner lib.jj_diff.Runner Read-only query runner.
----@return lib.jj_diff.Bookmark[]? bookmarks
+---@param runner jj.diff.Runner Read-only query runner.
+---@return jj.diff.Bookmark[]? bookmarks
 ---@return string? error
 function M.list_bookmarks(repo, runner)
 	local refs, err = bookmark_rows(repo, runner, {
@@ -270,8 +270,8 @@ end
 --- boundary. Tied candidates stay together in name order. Unrelated bookmarks
 --- come last in name order.
 ---@param repo string Repository root.
----@param runner lib.jj_diff.Runner Read-only query runner.
----@return lib.jj_diff.BookmarkChoice[]? choices
+---@param runner jj.diff.Runner Read-only query runner.
+---@return jj.diff.BookmarkChoice[]? choices
 ---@return string? error
 function M.list_bookmark_choices(repo, runner)
 	local template = [[
@@ -343,7 +343,7 @@ function M.list_bookmark_choices(repo, runner)
 end
 
 --- Finds sorted normal bookmark names that point to a commit.
----@param bookmarks lib.jj_diff.Bookmark[]
+---@param bookmarks jj.diff.Bookmark[]
 ---@param commit_id string
 ---@return string[]
 local function normal_bookmarks_at(bookmarks, commit_id)
@@ -359,8 +359,8 @@ end
 
 --- Describes a selected revision's commit-relative diff.
 ---@param repo string Repository root.
----@param revision lib.jj_diff.Revision
----@return lib.jj_diff.ReviewComparison
+---@param revision jj.diff.Revision
+---@return jj.diff.ReviewComparison
 function M.revision_comparison(repo, revision)
 	return {
 		repo = repo,
@@ -377,10 +377,10 @@ end
 --- bookmark forked from an older trunk commit compares against its fork point.
 --- Fails when either endpoint cannot be resolved to one unambiguous commit.
 ---@param repo string Repository root.
----@param bookmark lib.jj_diff.Bookmark Selected bookmark.
----@param bookmarks lib.jj_diff.Bookmark[] Local bookmarks available as possible bases.
----@param runner lib.jj_diff.Runner Read-only query runner.
----@return lib.jj_diff.ReviewComparison? comparison
+---@param bookmark jj.diff.Bookmark Selected bookmark.
+---@param bookmarks jj.diff.Bookmark[] Local bookmarks available as possible bases.
+---@param runner jj.diff.Runner Read-only query runner.
+---@return jj.diff.ReviewComparison? comparison
 ---@return string? error
 function M.bookmark_comparison(repo, bookmark, bookmarks, runner)
 	if #bookmark.target ~= 1 or not valid_commit_id(bookmark.target[1]) then
@@ -431,9 +431,9 @@ function M.bookmark_comparison(repo, bookmark, bookmarks, runner)
 end
 
 --- Renders a comparison as an uncolored Git patch.
----@param comparison lib.jj_diff.Comparison
+---@param comparison jj.diff.Comparison
 ---@param path? string Optional root-relative path scope.
----@param runner lib.jj_diff.Runner Read-only query runner.
+---@param runner jj.diff.Runner Read-only query runner.
 ---@return string? patch
 ---@return string? error
 function M.patch(comparison, path, runner)
@@ -587,7 +587,7 @@ end
 --- Rows and source locations are one-based to match Neovim buffer APIs. Deleted
 --- files and deleted lines intentionally have no navigable location.
 ---@param patch string
----@return lib.jj_diff.ParsedPatch
+---@return jj.diff.ParsedPatch
 function M.parse_patch(patch)
 	local parsed = { files = {}, rows = {} }
 	local file
@@ -706,9 +706,9 @@ end
 ---@param repo string Repository root.
 ---@param path string Root-relative working-copy path.
 ---@param line integer One-based working-copy line number.
----@param runner lib.jj_diff.Runner Read-only query runner.
----@return lib.jj_diff.ReviewComparison? comparison
----@return lib.jj_diff.Location|string? location_or_error
+---@param runner jj.diff.Runner Read-only query runner.
+---@return jj.diff.ReviewComparison? comparison
+---@return jj.diff.Location|string? location_or_error
 function M.resolve_line_revision(repo, path, line, runner)
 	local attribution, err = M.annotate_line(repo, path, line, runner)
 	if not attribution then

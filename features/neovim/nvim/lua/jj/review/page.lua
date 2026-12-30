@@ -1,12 +1,12 @@
 local M = {}
-local render = require("lib.jj_diff_render")
-local process = require("lib.jj_review_process")
+local render = require("jj.review.window")
+local process = require("jj.process")
 
 -- Most patches render whole; larger ones page so redraws and highlighting stay responsive.
 M.max_lines = 10000
 M.max_bytes = 2 * 1024 * 1024
 
----@class lib.jj_review.Position
+---@class jj.review.Position
 ---@field offset integer Byte offset in the cached patch.
 ---@field old integer Next old-side line number.
 ---@field new integer Next new-side line number.
@@ -18,9 +18,9 @@ M.max_bytes = 2 * 1024 * 1024
 ---@param spool string
 ---@param path string Destination path from JJ's changed-file list.
 ---@param deleted boolean
----@param position lib.jj_review.Position
----@return lib.jj_diff_render.Result? rendered
----@return lib.jj_review.Position? next_position
+---@param position jj.review.Position
+---@return jj.review.window.Result? rendered
+---@return jj.review.Position? next_position
 ---@return string? error
 function M.read(spool, path, deleted, position)
 	local content, err = process.read(spool, M.max_bytes, position.offset)

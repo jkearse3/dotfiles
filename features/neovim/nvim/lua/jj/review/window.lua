@@ -1,33 +1,33 @@
 --- Decorates retained review buffers and manages their window options.
----@class lib.jj_diff_render
+---@class jj.review.window
 local M = {}
 
----@alias lib.jj_diff_render.LineKind "file"|"revision"|"metadata"|"hunk"|"context"|"add"|"delete"
+---@alias jj.review.window.LineKind "file"|"revision"|"metadata"|"hunk"|"context"|"add"|"delete"
 
----@class lib.jj_diff_render.Line
----@field kind lib.jj_diff_render.LineKind
+---@class jj.review.window.Line
+---@field kind jj.review.window.LineKind
 ---@field text string
 ---@field path? string
 ---@field old_line? integer
 ---@field new_line? integer
----@field location? lib.jj_diff.Location
+---@field location? jj.diff.Location
 ---@field changed_start? integer Zero-based byte column where an exact edit begins.
 ---@field changed_end? integer Zero-based exclusive byte column where an exact edit ends.
 
----@class lib.jj_diff_render.SyntaxFragment
+---@class jj.review.window.SyntaxFragment
 ---@field path string
 ---@field lines string[]
 ---@field rows table<integer, integer> Rendered rows keyed by one-based fragment row.
 
----@class lib.jj_diff_render.Result
+---@class jj.review.window.Result
 ---@field lines string[]
----@field rows table<integer, lib.jj_diff_render.Line>
----@field quickfix lib.jj_diff.PatchIndexEntry[]
----@field syntax_fragments lib.jj_diff_render.SyntaxFragment[]
+---@field rows table<integer, jj.review.window.Line>
+---@field quickfix jj.diff.PatchIndexEntry[]
+---@field syntax_fragments jj.review.window.SyntaxFragment[]
 ---@field file_rows integer[]
 ---@field hunk_rows integer[]
 
----@class lib.jj_diff_render.WindowState
+---@class jj.review.window.WindowState
 ---@field buffer integer
 ---@field options table<string, any>
 
@@ -36,7 +36,7 @@ local autocmd_group = vim.api.nvim_create_augroup("JjDiffRender", { clear = true
 local rendered_buffers = {}
 local review_titles = {}
 
----@type table<integer, lib.jj_diff_render.WindowState>
+---@type table<integer, jj.review.window.WindowState>
 local window_states = {}
 
 vim.api.nvim_create_autocmd("WinClosed", {
@@ -240,9 +240,9 @@ local function apply_syntax_fragment(buffer, fragment)
 	end
 end
 
-local review_statuscolumn = "%!v:lua.require'lib.jj_diff_render'.statuscolumn()"
-local review_statusline = "%!v:lua.require'lib.jj_diff_render'.statusline()"
-local review_winbar = "%!v:lua.require'lib.jj_diff_render'.winbar()"
+local review_statuscolumn = "%!v:lua.require'jj.review.window'.statuscolumn()"
+local review_statusline = "%!v:lua.require'jj.review.window'.statusline()"
+local review_winbar = "%!v:lua.require'jj.review.window'.winbar()"
 
 local review_window_options = {
 	"foldmethod",
@@ -346,9 +346,9 @@ end
 local function configure_window(window, buffer)
 	M.prepare_window(window, buffer)
 
-	if vim.wo[window].foldexpr ~= "v:lua.require'lib.jj_diff_render'.fold()" then
-		vim.wo[window].foldexpr = "v:lua.require'lib.jj_diff_render'.fold()"
-		vim.wo[window].foldtext = "v:lua.require'lib.jj_diff_render'.fold_text()"
+	if vim.wo[window].foldexpr ~= "v:lua.require'jj.review.window'.fold()" then
+		vim.wo[window].foldexpr = "v:lua.require'jj.review.window'.fold()"
+		vim.wo[window].foldtext = "v:lua.require'jj.review.window'.fold_text()"
 		vim.wo[window].foldmethod = "expr"
 		vim.wo[window].foldlevel = 99
 		vim.wo[window].foldenable = true
@@ -366,7 +366,7 @@ end
 
 --- Applies review highlights and gutter behavior to a rendered buffer.
 ---@param buffer integer
----@param rendered lib.jj_diff_render.Result
+---@param rendered jj.review.window.Result
 ---@param title string Pinned comparison title.
 function M.decorate(buffer, rendered, title)
 	review_titles[buffer] = title

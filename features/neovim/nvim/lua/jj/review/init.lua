@@ -1,52 +1,52 @@
 local M = {}
-local process = require("lib.jj_review_process")
-local progress = require("lib.jj_review_progress")
-local page = require("lib.jj_review_page")
-local render = require("lib.jj_diff_render")
-local jj_id = require("lib.jj_id")
-local sources = require("lib.jj_review_source")
-local review_comments = require("lib.jj_review_comments")
+local process = require("jj.process")
+local progress = require("jj.review.progress")
+local page = require("jj.review.page")
+local render = require("jj.review.window")
+local jj_id = require("jj.id")
+local sources = require("jj.source")
+local review_comments = require("jj.review.comments")
 local group = vim.api.nvim_create_augroup("JjLazyReview", { clear = true })
 local comment_namespace = vim.api.nvim_create_namespace("jj-review-comments")
 
----@class lib.jj_review.File
+---@class jj.review.File
 ---@field path string
 ---@field display string
 ---@field status string
 ---@field expanded? boolean
 ---@field spool? string
----@field job? lib.jj_review.Job
+---@field job? jj.review.Job
 ---@field error? string
----@field body? lib.jj_diff_render.Result
----@field positions? lib.jj_review.Position[]
----@field next? lib.jj_review.Position
+---@field body? jj.review.window.Result
+---@field positions? jj.review.Position[]
+---@field next? jj.review.Position
 ---@field page? integer
 ---@field touched? integer
 
----@class lib.jj_review.Session
+---@class jj.review.Session
 ---@field buffer integer
 ---@field repo string
----@field revision lib.jj_history.Revision
----@field comparison lib.jj_review.Comparison
----@field files lib.jj_review.File[]
+---@field revision jj.history.Revision
+---@field comparison jj.review.Comparison
+---@field files jj.review.File[]
 ---@field files_loaded? boolean The changed-file overview for this comparison has loaded.
----@field comments lib.jj_review_comments.Comment[] Comments stored for the target change.
----@field located lib.jj_review.LocatedComment[] Comments placed in the last redraw, in review order.
----@field jobs table<lib.jj_review.Job, boolean>
+---@field comments jj.review.comments.Comment[] Comments stored for the target change.
+---@field located jj.review.LocatedComment[] Comments placed in the last redraw, in review order.
+---@field jobs table<jj.review.Job, boolean>
 ---@field rows integer[] File header rows, including collapsed files.
----@field rendered? lib.jj_diff_render.Result
+---@field rendered? jj.review.window.Result
 ---@field notice string
 ---@field description_expanded? boolean Shows the description body below its subject line.
 ---@field active boolean
 ---@field clock integer
 ---@field quickfix? integer
----@field jump_job? lib.jj_review.Job
+---@field jump_job? jj.review.Job
 
----@class lib.jj_review.LocatedComment: lib.jj_review_comments.Located
+---@class jj.review.LocatedComment: jj.review.comments.Located
 ---@field row? integer Row a comment is listed and navigated at; nil before the overview loads.
 ---@field order integer Store position, breaking ties between comments on the same line.
 
----@type table<integer, lib.jj_review.Session>
+---@type table<integer, jj.review.Session>
 local sessions = {}
 local buffer_name = "jj-review://revision"
 local patch_limit = 32 * 1024 * 1024
@@ -123,9 +123,9 @@ local function current_file(session)
 	return file_at(session, vim.api.nvim_win_get_cursor(0)[1])
 end
 
----@param session lib.jj_review.Session
----@param result lib.jj_diff_render.Result
----@return lib.jj_review_comments.View
+---@param session jj.review.Session
+---@param result jj.review.window.Result
+---@return jj.review.comments.View
 local function comment_view(session, result)
 	local view = {
 		commit_id = session.revision.commit_id,
@@ -160,7 +160,7 @@ local comment_tags = {
 	outside = " (stale: file is no longer in this diff)",
 }
 
----@param item lib.jj_review.LocatedComment
+---@param item jj.review.LocatedComment
 ---@return table[] virt_lines
 local function comment_virt_lines(item)
 	local outdated = item.placement == "stale" or item.placement == "outside"
@@ -210,8 +210,8 @@ local function comment_virt_lines(item)
 end
 
 --- Places stored comments in the rendered review and draws them as virtual lines.
----@param session lib.jj_review.Session
----@param result lib.jj_diff_render.Result
+---@param session jj.review.Session
+---@param result jj.review.window.Result
 ---@param notice_row integer Row that lists comments on files outside the comparison.
 local function show_comments(session, result, notice_row)
 	vim.api.nvim_set_hl(
@@ -1206,7 +1206,7 @@ local function working_line(session, command)
 			"--to",
 			commit,
 		}, function(patch)
-			local diff = require("lib.jj_diff")
+			local diff = require("jj.diff")
 			local path, line = diff.map_line(patch, location.path, location.line)
 			if not path then
 				vim.notify("Patch line does not survive in the working copy", vim.log.levels.WARN)
@@ -1288,9 +1288,9 @@ end
 --- Applies a change to a change's comment store as read from disk, so concurrent editors do not
 --- lose each other's comments, then redraws if the session still shows that change. Unreadable
 --- stores are never overwritten.
----@param session lib.jj_review.Session
+---@param session jj.review.Session
 ---@param change_id string Change whose store to update, fixed when the edit began.
----@param mutate fun(stored: lib.jj_review_comments.Comment[])
+---@param mutate fun(stored: jj.review.comments.Comment[])
 ---@return boolean saved
 local function update_comments(session, change_id, mutate)
 	local stored, err = review_comments.load(session.repo, change_id)
@@ -1311,7 +1311,7 @@ local function update_comments(session, change_id, mutate)
 	return true
 end
 
----@param stored lib.jj_review_comments.Comment[]
+---@param stored jj.review.comments.Comment[]
 ---@param id string
 ---@return integer?
 local function comment_index(stored, id)
@@ -1323,9 +1323,9 @@ local function comment_index(stored, id)
 end
 
 --- Returns comments drawn on a row: anchored ranges covering it, or outdated comments listed there.
----@param session lib.jj_review.Session
+---@param session jj.review.Session
 ---@param row integer
----@return lib.jj_review.LocatedComment[]
+---@return jj.review.LocatedComment[]
 local function comments_at(session, row)
 	local found = {}
 	for _, item in ipairs(session.located) do
@@ -1338,9 +1338,9 @@ local function comments_at(session, row)
 	return found
 end
 
----@param items lib.jj_review.LocatedComment[]
+---@param items jj.review.LocatedComment[]
 ---@param prompt string
----@param callback fun(item: lib.jj_review.LocatedComment)
+---@param callback fun(item: jj.review.LocatedComment)
 local function choose_comment(items, prompt, callback)
 	if #items == 1 then
 		callback(items[1])
@@ -1361,8 +1361,8 @@ local function choose_comment(items, prompt, callback)
 end
 
 --- Opens a Markdown buffer for a comment. `:w` saves it; saving it empty deletes it.
----@param session lib.jj_review.Session
----@param draft lib.jj_review_comments.Comment
+---@param session jj.review.Session
+---@param draft jj.review.comments.Comment
 local function open_comment_editor(session, draft)
 	local change_id = session.revision.change_id
 	local editor = vim.api.nvim_create_buf(false, true)
@@ -1798,7 +1798,7 @@ end
 --- Opens a revision against its parents; optional path focuses a header without loading its patch.
 --- Fixed drafts reload the same commit on R; normal revisions follow the change's latest version.
 ---@param repo string
----@param revision lib.jj_history.Revision
+---@param revision jj.history.Revision
 ---@param path? string Root-relative path to focus.
 ---@param fixed? boolean Keep an exact historical draft pinned across refresh.
 ---@return integer buffer
@@ -1892,7 +1892,7 @@ end
 --- Opens/replaces the shared overview for immutable comparison endpoints. Only metadata loads.
 --- Expansion, pages, cache and callbacks belong to this session, regardless of its entry point.
 ---@param repo string
----@param comparison lib.jj_review.Comparison
+---@param comparison jj.review.Comparison
 ---@return integer buffer
 function M.open_comparison(repo, comparison, navigation)
 	sources.cancel_pending()

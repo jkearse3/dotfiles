@@ -1,5 +1,5 @@
 --- Formats JJ change and commit IDs for display.
----@class lib.jj_id
+---@class jj.id
 local M = {}
 
 --- Display length of JJ's default `format_short_id` alias (`id.shortest(8)`).

@@ -1,49 +1,49 @@
 --- Persists JJ review comments per change, re-anchors them to rendered diff rows, and composes
 --- agent review prompts from them.
----@class lib.jj_review_comments
+---@class jj.review.comments
 local M = {}
 
----@alias lib.jj_review_comments.Side "old"|"new" Diff side whose line numbers a line uses.
+---@alias jj.review.comments.Side "old"|"new" Diff side whose line numbers a line uses.
 
----@class lib.jj_review_comments.Line A commented diff line as it appeared when written.
----@field side lib.jj_review_comments.Side Deleted lines are old-side; others are new-side.
+---@class jj.review.comments.Line A commented diff line as it appeared when written.
+---@field side jj.review.comments.Side Deleted lines are old-side; others are new-side.
 ---@field kind "context"|"add"|"delete"
 ---@field line integer Line number on `side`.
 ---@field text string
 
----@class lib.jj_review_comments.Comment
+---@class jj.review.comments.Comment
 ---@field id string Stable identifier within the change's comment store.
 ---@field path string Root-relative path of the commented file.
 ---@field commit_id string Target commit whose diff the comment's lines were taken from.
----@field lines lib.jj_review_comments.Line[] Contiguous source lines in diff order; empty for file and review feedback.
+---@field lines jj.review.comments.Line[] Contiguous source lines in diff order; empty for file and review feedback.
 ---@field body string Markdown review text.
 ---@field scope? "review"|"file" Absent for anchored comments.
 ---@field status? "submitted"|"resolved" Absent for drafts, including legacy comments.
 
----@alias lib.jj_review_comments.Placement
+---@alias jj.review.comments.Placement
 ---| "current" Anchored in the commit it was written against.
 ---| "carried" Anchored by matching text after the change was rewritten.
 ---| "stale" The commented lines no longer appear in the file's complete diff.
 ---| "outside" The commented file is no longer part of the comparison.
 ---| "unloaded" The file's diff is collapsed or paged, so the anchor is unverified.
 
----@class lib.jj_review_comments.Located
----@field comment lib.jj_review_comments.Comment
----@field placement lib.jj_review_comments.Placement
+---@class jj.review.comments.Located
+---@field comment jj.review.comments.Comment
+---@field placement jj.review.comments.Placement
 ---@field first_row? integer First rendered row of an anchored comment.
 ---@field last_row? integer Last rendered row of an anchored comment.
----@field lines lib.jj_review_comments.Line[] Current lines when anchored, otherwise as written.
+---@field lines jj.review.comments.Line[] Current lines when anchored, otherwise as written.
 
----@class lib.jj_review_comments.FileView Rendered state of one file in the comparison.
+---@class jj.review.comments.FileView Rendered state of one file in the comparison.
 ---@field rows integer[] Rendered source rows of the file's loaded page, in diff order.
 ---@field complete boolean Whether `rows` cover the file's entire diff.
 
----@class lib.jj_review_comments.View
+---@class jj.review.comments.View
 ---@field commit_id string Target commit of the rendered comparison.
----@field rendered lib.jj_diff_render.Result
----@field files? table<string, lib.jj_review_comments.FileView> Absent until the file list loads.
+---@field rendered jj.review.window.Result
+---@field files? table<string, jj.review.comments.FileView> Absent until the file list loads.
 
----@class lib.jj_review_comments.PromptContext
+---@class jj.review.comments.PromptContext
 ---@field change_id string
 ---@field commit_id string Target commit of the comparison.
 ---@field diff_command string Shell command that reproduces the reviewed diff.
@@ -113,7 +113,7 @@ end
 --- never overwrite comments they could not read.
 ---@param repo string
 ---@param change_id string
----@return lib.jj_review_comments.Comment[]? comments
+---@return jj.review.comments.Comment[]? comments
 ---@return string? err
 function M.load(repo, change_id)
 	local path = M.store_path(repo, change_id)
@@ -135,7 +135,7 @@ end
 --- Replaces a change's comments atomically; an empty list removes the store.
 ---@param repo string
 ---@param change_id string
----@param comments lib.jj_review_comments.Comment[]
+---@param comments jj.review.comments.Comment[]
 ---@return string? err
 function M.save(repo, change_id, comments)
 	local path = M.store_path(repo, change_id)
@@ -170,8 +170,8 @@ function M.new_id()
 	return string.format("%x-%04x", vim.uv.hrtime(), math.random(0, 0xffff))
 end
 
----@param row lib.jj_diff_render.Line
----@return lib.jj_review_comments.Line
+---@param row jj.review.window.Line
+---@return jj.review.comments.Line
 local function source_line(row)
 	local side = row.kind == "delete" and "old" or "new"
 	return {
@@ -183,7 +183,7 @@ local function source_line(row)
 end
 
 --- Reports whether a rendered row is a commentable source line.
----@param row? lib.jj_diff_render.Line
+---@param row? jj.review.window.Line
 ---@return boolean
 function M.is_source_row(row)
 	return row ~= nil
@@ -192,9 +192,9 @@ function M.is_source_row(row)
 end
 
 --- Converts rendered rows into comment lines, skipping hunk headers and metadata between them.
----@param rows table<integer, lib.jj_diff_render.Line> Rendered rows keyed by row number.
+---@param rows table<integer, jj.review.window.Line> Rendered rows keyed by row number.
 ---@param numbers integer[] Row numbers in diff order.
----@return lib.jj_review_comments.Line[]? lines
+---@return jj.review.comments.Line[]? lines
 ---@return string? path
 ---@return string? err
 function M.anchor_lines(rows, numbers)
@@ -226,9 +226,9 @@ local function match_distance(rows, file_rows, start, lines)
 	return math.abs(source_line(rows[file_rows[start]]).line - lines[1].line)
 end
 
----@param comment lib.jj_review_comments.Comment
----@param view lib.jj_review_comments.View
----@return lib.jj_review_comments.Located
+---@param comment jj.review.comments.Comment
+---@param view jj.review.comments.View
+---@return jj.review.comments.Located
 local function locate_comment(comment, view)
 	local result = {
 		comment = comment,
@@ -275,9 +275,9 @@ local function locate_comment(comment, view)
 end
 
 --- Places every comment against the rendered comparison, preferring the nearest exact match.
----@param comments lib.jj_review_comments.Comment[]
----@param view lib.jj_review_comments.View
----@return lib.jj_review_comments.Located[]
+---@param comments jj.review.comments.Comment[]
+---@param view jj.review.comments.View
+---@return jj.review.comments.Located[]
 function M.locate(comments, view)
 	local located = {}
 	for _, comment in ipairs(comments) do
@@ -295,7 +295,7 @@ local function longest_backtick_run(value)
 end
 
 --- Labels new-side line ranges, falling back to old-side ranges for pure deletions.
----@param lines lib.jj_review_comments.Line[]
+---@param lines jj.review.comments.Line[]
 ---@return string
 function M.line_label(lines)
 	for _, side in ipairs({ "new", "old" }) do
@@ -326,7 +326,7 @@ function M.label(comment, lines)
 end
 
 ---@param number integer
----@param item lib.jj_review_comments.Located
+---@param item jj.review.comments.Located
 ---@param outdated boolean
 ---@return string
 local function prompt_section(number, item, outdated)
@@ -366,8 +366,8 @@ end
 
 --- Composes a Markdown prompt asking an agent to address the located comments.
 --- Stale and outside comments are omitted unless `include_stale` is set.
----@param context lib.jj_review_comments.PromptContext
----@param located lib.jj_review_comments.Located[] Comments in presentation order.
+---@param context jj.review.comments.PromptContext
+---@param located jj.review.comments.Located[] Comments in presentation order.
 ---@param include_stale? boolean
 ---@return string? prompt Nil when no comments qualify.
 function M.compose_prompt(context, located, include_stale)

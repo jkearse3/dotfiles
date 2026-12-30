@@ -1,7 +1,7 @@
 local M = {}
 local uv = vim.uv
 
----@class lib.jj_review.Job
+---@class jj.review.Job
 ---@field path? string Private output if created; caller deletes it after completion.
 ---@field cancel fun() Stops the process; completion still fires with an error.
 
@@ -13,7 +13,7 @@ local uv = vim.uv
 ---@param limit integer Maximum output bytes.
 ---@param complete fun(error: string?)
 ---@param operation? string Exact recorded operation for a multi-request resolution; defaults to @.
----@return lib.jj_review.Job
+---@return jj.review.Job
 function M.start(repo, args, limit, complete, operation)
 	local path = vim.fn.tempname()
 	local fd, open_err = uv.fs_open(path, "wx", 384)

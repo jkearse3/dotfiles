@@ -1,5 +1,5 @@
 local fixture = require("tests.lib.jj_fixture")
-local history = require("lib.jj_history")
+local history = require("jj.history")
 local fzf = require("fzf-lua")
 local fzf_terminal = require("tests.lib.fzf_terminal")
 
@@ -20,7 +20,7 @@ describe("read-only JJ history", function()
 		for row, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
 			if line:sub(1, 3) == "[+]" and line:find(path, 1, true) then
 				vim.api.nvim_win_set_cursor(0, { row, 0 })
-				require("lib.jj_review").toggle(vim.api.nvim_get_current_buf())
+				require("jj.review").toggle(vim.api.nvim_get_current_buf())
 				assert.is_true(vim.wait(5000, function()
 					return review_text():find(expected, 1, true) ~= nil
 				end))
@@ -315,7 +315,7 @@ describe("read-only JJ history", function()
 					break
 				end
 			end
-			require("lib.jj_review").toggle(buffer)
+			require("jj.review").toggle(buffer)
 			assert.is_true(
 				vim.wait(5000, function()
 					return content():find("\nfirst\n", 1, true) ~= nil
@@ -534,15 +534,15 @@ describe("read-only JJ history", function()
 			assert.are.equal("", vim.fn.maparg("<leader>" .. key, "n"))
 		end
 		assert.are.equal(
-			require("lib.jj_review_source").pick_bookmark,
+			require("jj.source").pick_bookmark,
 			vim.fn.maparg("<leader>jb", "n", false, true).callback
 		)
 		assert.are.equal(
-			require("lib.jj_review_source").open_line,
+			require("jj.source").open_line,
 			vim.fn.maparg("<leader>ja", "n", false, true).callback
 		)
 		assert.are.equal(
-			require("lib.jj_review").resume,
+			require("jj.review").resume,
 			vim.fn.maparg("<leader>jr", "n", false, true).callback
 		)
 		assert.are.equal("function", type(vim.fn.maparg("<leader>jx", "n", false, true).callback))
@@ -572,7 +572,7 @@ describe("read-only JJ history", function()
 	it(
 		"runs cancellable bounded async inspection without reconciling divergent operations",
 		function()
-			local worker = require("lib.jj_review_process")
+			local worker = require("jj.process")
 			local function request(args, limit, should_cancel)
 				local done, failure = false, nil
 				local job = worker.start(repo, args, limit, function(err)
@@ -624,7 +624,7 @@ describe("read-only JJ history", function()
 		vim.fn.writefile(lines, repo .. "/" .. path)
 		jj("--config", "snapshot.max-new-file-size=10485760", "describe", "-m", "large revision")
 		local revision = assert(history.list(repo))[1]
-		local review = require("lib.jj_review")
+		local review = require("jj.review")
 		local buffer = review.open(repo, revision)
 		local function content()
 			return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n") .. "\n"
@@ -645,7 +645,7 @@ describe("read-only JJ history", function()
 			content()
 		)
 		assert.is_true(
-			vim.api.nvim_buf_line_count(buffer) < require("lib.jj_review_page").max_lines + 20
+			vim.api.nvim_buf_line_count(buffer) < require("jj.review.page").max_lines + 20
 		)
 		review.turn_page(buffer, 1)
 		assert.matches("Page 2", content(), 1, true)
@@ -670,7 +670,7 @@ describe("read-only JJ history", function()
 					revision = item
 				end
 			end
-			local review = require("lib.jj_review")
+			local review = require("jj.review")
 			local buffer = review.open(repo, revision)
 			local function content()
 				return table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), "\n") .. "\n"

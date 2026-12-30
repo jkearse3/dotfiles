@@ -1,5 +1,5 @@
-local inventory = require("lib.jj_review_comment_inventory")
-local review_comments = require("lib.jj_review_comments")
+local inventory = require("jj.review.inventory")
+local review_comments = require("jj.review.comments")
 
 describe("JJ review comment inventory", function()
 	local directory, repo, config, original_store, original_confirm, original_notify

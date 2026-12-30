@@ -1,7 +1,7 @@
 local M = {}
-local jj_id = require("lib.jj_id")
+local jj_id = require("jj.id")
 
----@class lib.jj_history.Revision
+---@class jj.history.Revision
 ---@field commit_id string Exact version, including hidden evolutionary predecessors.
 ---@field change_id string Stable change identity.
 ---@field parents string[] Parent commit IDs, first parent first.
@@ -10,17 +10,17 @@ local jj_id = require("lib.jj_id")
 ---@field path? string Historical root-relative filename for rename-aware file-history selections.
 ---@field recorded_at? string Committer timestamp of this recorded draft, including timezone.
 ---@field has_predecessors? boolean Present on evolution entries; false identifies an initial draft.
----@field stack? lib.jj_history.StackState Present on stack entries only.
+---@field stack? jj.history.StackState Present on stack entries only.
 
----@class lib.jj_history.StackState
+---@class jj.history.StackState
 ---@field graph string JJ's drawing to the left of the revision, including its node.
 ---@field connectors string[] Graph lines below the revision, such as "├─╯" and elided gaps.
 ---@field working_copy boolean Whether this is the workspace's `@`.
 ---@field empty boolean No changes against its parents.
 ---@field conflict boolean
 
----@class lib.jj_history.Range
----@field revisions lib.jj_history.Revision[] Pinned range in JJ log order.
+---@class jj.history.Range
+---@field revisions jj.history.Revision[] Pinned range in JJ log order.
 ---@field name string Bookmark name shown in the prompt.
 ---@field title string Human-readable comparison the range was resolved from.
 
@@ -166,7 +166,7 @@ end
 
 --- Lists JJ's configured default log selection, capped at 200 revisions in graph order.
 ---@param repo string
----@return lib.jj_history.Revision[]? revisions
+---@return jj.history.Revision[]? revisions
 ---@return string? error
 ---@param evolution? string Commit/revset whose evolutionary predecessors to list instead.
 ---@param path? string Exact root-relative path; limits history to workspace ancestry, without rename following.
@@ -225,7 +225,7 @@ local draft_template = table.concat({
 
 --- Returns metadata and the parent-relative patch for an exact commit version.
 ---@param repo string
----@param revision lib.jj_history.Revision
+---@param revision jj.history.Revision
 ---@return string? patch
 ---@return string? error
 ---@param evolution? string Inspect the version's predecessor-relative interdiff when set.
@@ -270,7 +270,7 @@ end
 
 --- Lists changed paths with status letters (M/A/D/R/C) against the revision's parents.
 ---@param repo string
----@param revision lib.jj_history.Revision
+---@param revision jj.history.Revision
 ---@return string? summary
 ---@return string? error
 function M.changed_files(repo, revision)
@@ -328,7 +328,7 @@ end
 --- Formats each revision as one entry with the graph lines below it, so the cursor stops
 --- only on revisions. The tab-separated fields are the hidden index, the graph, the
 --- searchable text (IDs, subject, state tags and bookmarks) and the lines below.
----@param revisions lib.jj_history.Revision[]
+---@param revisions jj.history.Revision[]
 ---@return string[]
 local function stack_entries(revisions)
 	local graph_width = 0
@@ -369,7 +369,7 @@ end
 
 --- Finds the row to review first: `@`, or its first parent when `@` has no changes.
 --- An unlisted parent leaves the cursor on `@`, and an unlisted `@` on the first row.
----@param revisions lib.jj_history.Revision[]
+---@param revisions jj.history.Revision[]
 ---@return integer
 local function initial_stack_row(revisions)
 	local rows, working_copy = {}, nil
@@ -401,12 +401,12 @@ local stack_fzf_opts = {
 ---@param repo string
 ---@param evolution? string Revision to explore with evolog; absent selects stack history.
 ---@param path? string Exact root-relative file to inspect within workspace ancestry.
----@param file_history? lib.jj_file_history.Result Resolved rename-aware entries; internal callback input.
----@param range? lib.jj_history.Range Bookmark revisions to list instead of stack history.
+---@param file_history? jj.file_history.Result Resolved rename-aware entries; internal callback input.
+---@param range? jj.history.Range Bookmark revisions to list instead of stack history.
 function M.pick(repo, evolution, path, file_history, range)
 	if path and not evolution and not file_history then
 		vim.notify("Looking up recorded file history; <leader>jx cancels", vim.log.levels.INFO)
-		require("lib.jj_review_source").inspect_file_history(repo, path, function(result)
+		require("jj.source").inspect_file_history(repo, path, function(result)
 			M.pick(repo, nil, path, result)
 		end)
 		return
@@ -524,14 +524,14 @@ function M.pick(repo, evolution, path, file_history, range)
 			return {
 				[evolution and "ctrl-d" or "ctrl-e"] = selected_action(function(revision)
 					if evolution then
-						require("lib.jj_review").open(repo, revision, nil, true)
+						require("jj.review").open(repo, revision, nil, true)
 					else
 						M.pick(repo, revision.commit_id)
 					end
 				end),
 				["enter"] = selected_action(function(revision)
 					if not evolution then
-						require("lib.jj_review").open(repo, revision, revision.path or path)
+						require("jj.review").open(repo, revision, revision.path or path)
 						return
 					end
 					local content, patch_err = M.patch(repo, revision, evolution, path)

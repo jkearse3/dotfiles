@@ -1,26 +1,26 @@
 local M = {}
-local process = require("lib.jj_review_process")
-local diff = require("lib.jj_diff")
+local process = require("jj.process")
+local diff = require("jj.diff")
 
----@class lib.jj_review.Source
+---@class jj.review.Source
 ---@field kind "working"|"revision"|"fixed"|"bookmark"|"line"|"bookmarks"|"file-history"
 ---@field name? string Change or commit ID (possibly abbreviated), or local bookmark name.
 ---@field path? string Root-relative path for line attribution or file history.
 ---@field line? integer One-based recorded working-file line.
 
----@class lib.jj_review.Focus
+---@class jj.review.Focus
 ---@field path string Root-relative historical path.
 ---@field line? integer Informational source line; file starts collapsed.
 
----@class lib.jj_review.Comparison
----@field revision lib.jj_history.Revision Immutable target snapshot.
----@field revisions? lib.jj_history.Revision[] Pinned bookmark range, newest first.
+---@class jj.review.Comparison
+---@field revision jj.history.Revision Immutable target snapshot.
+---@field revisions? jj.history.Revision[] Pinned bookmark range, newest first.
 ---@field range_title? string Compact bookmark range without the base policy.
 ---@field range_error? string Why the revision list is unavailable.
 ---@field from? string Immutable base snapshot; absent means target's parents.
 ---@field title string Human-readable comparison, including the base policy.
----@field source lib.jj_review.Source Identity resolved on explicit refresh.
----@field focus? lib.jj_review.Focus File header to focus without loading its patch.
+---@field source jj.review.Source Identity resolved on explicit refresh.
+---@field focus? jj.review.Focus File header to focus without loading its patch.
 
 --- Encodes an exact root-relative fileset, including control bytes and metacharacters.
 ---@param path string
@@ -101,7 +101,7 @@ end
 
 local function resolve(repo, source, run)
 	if source.kind == "file-history" then
-		return require("lib.jj_file_history").trace(source.path, run)
+		return require("jj.file_history").trace(source.path, run)
 	end
 	if source.kind == "bookmarks" then
 		return diff.list_bookmark_choices(repo, run)
@@ -127,7 +127,7 @@ local function resolve(repo, source, run)
 			return nil, err
 		end
 		local revisions, range_error =
-			require("lib.jj_history").range_revisions(run, range.from, range.target)
+			require("jj.history").range_revisions(run, range.from, range.target)
 		local target = revisions and revisions[1]
 		-- Keep the combined view usable for empty ranges or oversized logs.
 		if not target or target.commit_id ~= range.target then
@@ -246,9 +246,9 @@ end
 --- callers decide whether to replace their view only after a complete successful result.
 --- Metadata is capped at 2 MiB; file verification and each line-analysis patch at 1 MiB.
 ---@param repo string
----@param source lib.jj_review.Source
----@param complete fun(result: lib.jj_review.Comparison|lib.jj_file_history.Result|table[]|nil, error: string?)
----@return lib.jj_review.Job request
+---@param source jj.review.Source
+---@param complete fun(result: jj.review.Comparison|jj.file_history.Result|table[]|nil, error: string?)
+---@return jj.review.Job request
 function M.start(repo, source, complete)
 	local active, job, operation = true, nil, nil
 	local request = {
@@ -328,7 +328,7 @@ end
 local function root()
 	local file = vim.api.nvim_buf_get_name(0)
 	local cwd = vim.bo.buftype == "" and file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd()
-	local repo, err = require("lib.jj_history").run({ "root" }, cwd)
+	local repo, err = require("jj.history").run({ "root" }, cwd)
 	if not repo then
 		vim.notify(
 			(err or "JJ repository unavailable") .. "\nGit alternatives: glh / glf / gbl / gbf",
@@ -364,7 +364,7 @@ end
 --- Looks up renamed file history with the same cancellation and initiating-buffer guards as ja.
 ---@param repo string
 ---@param path string Recorded root-relative file path.
----@param callback fun(result: lib.jj_file_history.Result)
+---@param callback fun(result: jj.file_history.Result)
 function M.inspect_file_history(repo, path, callback)
 	inspect(repo, { kind = "file-history", path = path }, callback)
 end
@@ -382,7 +382,7 @@ function M.open_id(id)
 	local repo = vim.b.jj_review_repo or root()
 	if repo then
 		inspect(repo, { kind = kind, name = id }, function(comparison)
-			require("lib.jj_review").open_comparison(repo, comparison)
+			require("jj.review").open_comparison(repo, comparison)
 		end)
 	end
 end
@@ -392,14 +392,14 @@ function M.open_working()
 	local repo = root()
 	if repo then
 		inspect(repo, { kind = "working" }, function(comparison)
-			require("lib.jj_review").open_comparison(repo, comparison)
+			require("jj.review").open_comparison(repo, comparison)
 		end)
 	end
 end
 
 --- Keeps the unstyled name in its own search field. The hidden index survives
 --- fzf stripping the label and subject colors on selection.
----@param bookmarks lib.jj_diff.BookmarkChoice[]
+---@param bookmarks jj.diff.BookmarkChoice[]
 ---@return string[] entries
 ---@return integer initial
 local function bookmark_entries(bookmarks)
@@ -469,13 +469,13 @@ function M.pick_bookmark()
 				end
 				return {
 					enter = selected_range(function(comparison)
-						require("lib.jj_review").open_comparison(repo, comparison)
+						require("jj.review").open_comparison(repo, comparison)
 					end),
 					["ctrl-l"] = selected_range(function(comparison)
 						if comparison.range_error then
 							return vim.notify(comparison.range_error, vim.log.levels.WARN)
 						end
-						require("lib.jj_history").pick(repo, nil, nil, nil, {
+						require("jj.history").pick(repo, nil, nil, nil, {
 							revisions = comparison.revisions,
 							name = comparison.source.name,
 							title = comparison.title,
@@ -509,7 +509,7 @@ function M.open_line()
 		repo,
 		{ kind = "line", path = path, line = vim.api.nvim_win_get_cursor(0)[1] },
 		function(comparison)
-			require("lib.jj_review").open_comparison(repo, comparison)
+			require("jj.review").open_comparison(repo, comparison)
 		end
 	)
 end
