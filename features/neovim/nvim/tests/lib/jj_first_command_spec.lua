@@ -1,0 +1,7 @@
+describe("JJ command registration", function()
+	it("opens the requested change on first and repeated use", function()
+		require("tests.lib.jj_first_use")(function(id)
+			vim.cmd("JjReview " .. id)
+		end)
+	end)
+end)

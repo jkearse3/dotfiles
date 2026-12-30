@@ -532,42 +532,16 @@ describe("read-only JJ history", function()
 		assert.matches("requires a named file buffer", message, 1, true)
 	end)
 
-	it("wires revision and file history without a standalone evolution mapping", function()
+	it("keeps explicit Git history without retired review mappings", function()
 		local config = package.loaded["lib.config"]
-		package.loaded["lib.config"] = {
-			run = function(spec)
-				if vim.tbl_contains(spec.plugins, "https://github.com/ibhagwan/fzf-lua") then
-					spec.setup()
-				end
-			end,
-		}
+		package.loaded["lib.config"] = { run = function() end }
 		local ok, err = pcall(dofile, "lua/config/git.lua")
 		package.loaded["lib.config"] = config
 		assert(ok, err)
-		assert.are.equal(
-			inspection.pick_stack,
-			vim.fn.maparg("<leader>jl", "n", false, true).callback
-		)
-		assert.are.equal("", vim.fn.maparg("<leader>gdr", "n"))
-		for _, key in ipairs({ "gdb", "gdl", "gds" }) do
+		require("config.jj")
+		for _, key in ipairs({ "gdr", "gdb", "gdl", "gds", "je" }) do
 			assert.are.equal("", vim.fn.maparg("<leader>" .. key, "n"))
 		end
-		assert.are.equal(
-			inspection.pick_bookmark,
-			vim.fn.maparg("<leader>jb", "n", false, true).callback
-		)
-		assert.are.equal(
-			inspection.open_line,
-			vim.fn.maparg("<leader>ja", "n", false, true).callback
-		)
-		assert.are.equal(inspection.resume, vim.fn.maparg("<leader>jr", "n", false, true).callback)
-		assert.are.equal("function", type(vim.fn.maparg("<leader>jx", "n", false, true).callback))
-		assert.are.equal("", vim.fn.maparg("<leader>je", "n"))
-		assert.is_nil(history.pick_evolution)
-		assert.are.equal(
-			inspection.pick_file,
-			vim.fn.maparg("<leader>jf", "n", false, true).callback
-		)
 		assert.are.equal(
 			require("lib.git_history").pick_file,
 			vim.fn.maparg("<leader>glf", "n", false, true).callback

@@ -79,11 +79,7 @@ describe("unified JJ review sources", function()
 		end
 	end)
 	it("opens an unbookmarked ID directly and preserves the view on lookup failure", function()
-		local config = package.loaded["lib.config"]
-		package.loaded["lib.config"] = { run = function() end }
-		local ok, err = pcall(dofile, "lua/config/git.lua")
-		package.loaded["lib.config"] = config
-		assert(ok, err)
+		require("config.jj")
 		local change = case.jj("log", "--no-graph", "-r", case.middle, "-T", "change_id")
 		local before = case.operation()
 		local by_change = assert(case.resolve({ kind = "revision", name = change:sub(1, 8) }))

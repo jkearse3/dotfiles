@@ -1,0 +1,7 @@
+describe("JJ mapping registration", function()
+	it("opens recorded work on first and repeated use", function()
+		require("tests.lib.jj_first_use")(function()
+			vim.fn.maparg("<leader>jd", "n", false, true).callback()
+		end)
+	end)
+end)

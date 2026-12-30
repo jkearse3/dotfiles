@@ -88,6 +88,24 @@ let
     	end
     end
 
+    local function check_jj_registration()
+    	for _, suffix in ipairs({ "jd", "jl", "jb", "jf", "ja", "jr", "jc", "jx", "glh", "glf", "gy" }) do
+    		if vim.fn.maparg("<leader>" .. suffix, "n") == "" then
+    			fail("missing mapping <leader>" .. suffix)
+    		end
+    	end
+    	for _, command in ipairs({ "JjReview", "JjReviewComments", "JjReviewCommentsPrune" }) do
+    		if vim.fn.exists(":" .. command) ~= 2 then
+    			fail("missing command " .. command)
+    		end
+    	end
+    	for name in pairs(package.loaded) do
+    		if name == "jj" or name:match("^jj%.") then
+    			fail("loaded before a JJ action: " .. name)
+    		end
+    	end
+    end
+
     local function check_plugins_load()
     	for _, module in ipairs(required_modules) do
     		local ok, err = pcall(require, module)
@@ -157,6 +175,7 @@ let
 
     local function run_checks()
     	check_startup_errors()
+    	check_jj_registration()
     	check_plugins_load()
     	check_runtimepath()
     	check_plugin_scripts_sourced_once()
