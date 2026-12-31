@@ -1,13 +1,14 @@
 describe("test runner configuration", function()
 	local globals, mappings, job, notifications, registers
-	local root, filetype, cargo
+	local root, filetype, cargo, output, source, start_result
 
 	before_each(function()
 		globals, mappings, notifications, registers = {}, {}, {}, {}
 		root, filetype, cargo = "/workspace", "lua", ""
-		job = nil
+		job, output, source, start_result = nil, nil, nil, 1
 
-		local environment = setmetatable({
+		local environment
+		environment = setmetatable({
 			vim = setmetatable({
 				g = globals,
 				bo = setmetatable({}, {
@@ -33,6 +34,8 @@ describe("test runner configuration", function()
 							command = command,
 							options = options,
 						}
+						output = vim.api.nvim_get_current_buf()
+						return start_result
 					end,
 				}, { __index = vim.fn }),
 				keymap = {
@@ -45,6 +48,9 @@ describe("test runner configuration", function()
 				end,
 			}, { __index = vim }),
 			require = function(name)
+				if name == "lib.test_runner" then
+					return setfenv(assert(loadfile("lua/lib/test_runner.lua")), environment)()
+				end
 				assert.are.equal("lib.config", name)
 				return {
 					run = function(spec)
@@ -57,16 +63,17 @@ describe("test runner configuration", function()
 	end)
 
 	after_each(function()
-		local bufnr = vim.fn.bufnr("[Test Output]")
-		if bufnr ~= -1 then
-			vim.api.nvim_buf_delete(bufnr, { force = true })
+		for _, buf in ipairs({ output, source }) do
+			if vim.api.nvim_buf_is_valid(buf) then
+				vim.api.nvim_buf_delete(buf, { force = true })
+			end
 		end
 		vim.cmd("only")
 	end)
 
 	it("appends both output streams and exit status to a reusable read-only split", function()
 		globals["test#custom_strategies"].scratch("test-command")
-		local bufnr = vim.fn.bufnr("[Test Output]")
+		local bufnr = output
 		assert.are.equal("test-command", job.command)
 		assert.is_true(job.options.stdout_buffered)
 		assert.is_true(job.options.stderr_buffered)
@@ -88,7 +95,7 @@ describe("test runner configuration", function()
 
 		local window_count = #vim.api.nvim_list_wins()
 		globals["test#custom_strategies"].scratch("next-command")
-		assert.are.equal(bufnr, vim.fn.bufnr("[Test Output]"))
+		assert.are.equal(bufnr, output)
 		assert.are.equal(window_count, #vim.api.nvim_list_wins())
 		assert.are.same(
 			{ "Running: next-command", "---", "" },
@@ -96,11 +103,41 @@ describe("test runner configuration", function()
 		)
 	end)
 
+	it("leaves unsaved source text untouched and ignores late callbacks", function()
+		source = vim.api.nvim_create_buf(true, false)
+		vim.api.nvim_buf_set_name(source, vim.fn.tempname() .. "/test.lua")
+		vim.api.nvim_set_current_buf(source)
+		vim.api.nvim_buf_set_lines(source, 0, -1, false, { "unsaved" })
+		local run = globals["test#custom_strategies"].scratch
+		run("first")
+		local old = job.options
+		assert.are_not.equal(output, source)
+		run("second")
+		old.on_stdout(1, { "old" })
+		old.on_exit(1, 0)
+		assert.are.same(
+			{ "Running: second", "---", "" },
+			vim.api.nvim_buf_get_lines(output, 0, -1, false)
+		)
+		vim.api.nvim_buf_delete(output, { force = true })
+		job.options.on_stderr(2, { "too late" })
+		job.options.on_exit(2, 1)
+		assert.are.same({ "unsaved" }, vim.api.nvim_buf_get_lines(source, 0, -1, false))
+		assert.is_true(vim.bo[source].modifiable)
+	end)
+
+	it("reports a failed start in the read-only output", function()
+		start_result = -1
+		globals["test#custom_strategies"].scratch("missing")
+		assert.matches("Failed to start test", vim.api.nvim_buf_get_lines(output, -2, -1, false)[1])
+		assert.is_false(vim.bo[output].modifiable)
+	end)
+
 	it("toggles the first output window without deleting its buffer", function()
 		mappings["<leader>tot"]()
 		assert.are.equal("No test buffer found. Run a test first.", notifications[1])
 		globals["test#custom_strategies"].scratch("test-command")
-		local bufnr = vim.fn.bufnr("[Test Output]")
+		local bufnr = output
 		mappings["<leader>tot"]()
 		assert.are.equal(0, #vim.fn.win_findbuf(bufnr))
 		mappings["<leader>tot"]()
