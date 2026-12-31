@@ -6,16 +6,14 @@ local function strategy_copy(cmd)
 	vim.notify("Copied: " .. cmd, vim.log.levels.INFO)
 end
 
---- Builds a mapping that copies a test command instead of running it.
----@param test_cmd string
----@return fun()
-local function yank_test_cmd(test_cmd)
-	return function()
-		local original = vim.g["test#strategy"]
-		vim.g["test#strategy"] = "copy"
-		vim.cmd(test_cmd)
-		vim.g["test#strategy"] = original
+--- vim-test routes colon commands to vimscript regardless of -strategy.
+---@param cmd string
+local function strategy_vimscript(cmd)
+	if vim.g["test#last_strategy"] == "copy" then
+		strategy_copy(cmd)
+		return
 	end
+	vim.fn["test#strategy#vimscript"](cmd)
 end
 
 ---@return string
@@ -32,43 +30,31 @@ local function test_project_root()
 end
 
 local function set_test_keymaps()
-	vim.keymap.set("n", "<leader>trn", "<cmd>TestNearest<cr>", { desc = "Test: Run nearest" })
-	vim.keymap.set("n", "<leader>trf", "<cmd>TestFile<cr>", { desc = "Test: Run file" })
-	vim.keymap.set("n", "<leader>trs", "<cmd>TestSuite<cr>", { desc = "Test: Run suite" })
-	vim.keymap.set("n", "<leader>trl", "<cmd>TestLast<cr>", { desc = "Test: Run last" })
+	-- TestLast otherwise repeats the previous strategy, including a copy.
+	for key, name in pairs({ n = "Nearest", f = "File", s = "Suite", l = "Last" }) do
+		local command = "<cmd>Test" .. name
+		vim.keymap.set(
+			"n",
+			"<leader>tr" .. key,
+			command .. " -strategy=scratch<cr>",
+			{ desc = "Test: Run " .. name:lower() }
+		)
+		vim.keymap.set(
+			"n",
+			"<leader>ty" .. key,
+			command .. " -strategy=copy<cr>",
+			{ desc = "Test: Yank " .. name:lower() .. " command" }
+		)
+	end
 	vim.keymap.set("n", "<leader>tv", "<cmd>TestVisit<cr>", { desc = "Test: Visit test file" })
 	vim.keymap.set("n", "<leader>tot", runner.toggle, { desc = "Test: Toggle output buffer" })
-
-	vim.keymap.set(
-		"n",
-		"<leader>tyn",
-		yank_test_cmd("TestNearest"),
-		{ desc = "Test: Yank nearest command" }
-	)
-	vim.keymap.set(
-		"n",
-		"<leader>tyf",
-		yank_test_cmd("TestFile"),
-		{ desc = "Test: Yank file command" }
-	)
-	vim.keymap.set(
-		"n",
-		"<leader>tys",
-		yank_test_cmd("TestSuite"),
-		{ desc = "Test: Yank suite command" }
-	)
-	vim.keymap.set(
-		"n",
-		"<leader>tyl",
-		yank_test_cmd("TestLast"),
-		{ desc = "Test: Yank last command" }
-	)
 end
 
 local function setup_test()
 	vim.g["test#project_root"] = test_project_root
 	vim.g["test#custom_strategies"] = {
 		copy = strategy_copy,
+		vimscript = strategy_vimscript,
 		scratch = runner.run,
 	}
 	vim.g["test#strategy"] = "scratch"

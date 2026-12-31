@@ -1,8 +1,6 @@
-# Runs the Neovim configuration's plenary specs against the plenary.nvim and
-# fzf-lua derivations from `features/neovim/plugins.nix`, the same ones Home
-# Manager installs, which `tests/minimal_init.lua` loads. The plugins sit under
-# the default `site` packpath because plenary's child Neovim processes reject an
-# extended packpath.
+# Runs the Neovim specs against the plugin derivations Home Manager installs.
+# The plugins sit under the default `site` packpath because
+# plenary's child Neovim processes reject an extended packpath.
 #
 # The feature's `checks.nix` registers this as the `neovim-lua-specs` check.
 {
@@ -55,6 +53,7 @@ runCommand "neovim"
     mkdir -p "$plugin_dir"
     ln -s ${neovimPlugins."plenary.nvim"} "$plugin_dir/plenary.nvim"
     ln -s ${neovimPlugins."fzf-lua"} "$plugin_dir/fzf-lua"
+    ln -s ${neovimPlugins."vim-test"} "$plugin_dir/vim-test"
 
     cp -R ${neovimTestSource} "$TMPDIR/nvim"
     chmod -R u+w "$TMPDIR/nvim"
