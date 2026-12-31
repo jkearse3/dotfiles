@@ -60,6 +60,22 @@ describe("read-only Git history", function()
 		vim.fn.delete(directory, "rf")
 	end)
 
+	it("passes the exact worktree root to the picker even with a trailing space", function()
+		local root = directory .. "/nested "
+		vim.fn.mkdir(root)
+		git("init", "--quiet", root)
+		vim.cmd.edit(root .. "/file")
+		local picker = fzf.git_commits
+		local cwd
+		fzf.git_commits = function(opts)
+			cwd = opts.cwd
+		end
+		local ok, err = pcall(history.pick_repository)
+		fzf.git_commits = picker
+		assert(ok, err)
+		assert.are.equal(root, cwd)
+	end)
+
 	it("replaces all default history actions after real fzf-lua normalization", function()
 		for _, name in ipairs({ "commits", "reflog" }) do
 			local opts = config.normalize_opts({ no_hide = true }, "git." .. name)

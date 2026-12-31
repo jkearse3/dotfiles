@@ -47,7 +47,8 @@ describe("native LazyGit terminal", function()
 						return start_result
 					end,
 				}, { __index = vim.fn }),
-				system = function(command)
+				system = function(command, opts)
+					assert.are.equal("0", opts.env.GIT_OPTIONAL_LOCKS)
 					git_command = command
 					if git_error then
 						error(git_error)
@@ -55,8 +56,8 @@ describe("native LazyGit terminal", function()
 					return {
 						wait = function()
 							return {
-								code = 0,
-								stdout = repository .. "\n",
+								code = repository and 0 or 128,
+								stdout = repository and repository .. "\n" or "",
 							}
 						end,
 					}
@@ -66,6 +67,10 @@ describe("native LazyGit terminal", function()
 				end,
 			}, { __index = vim }),
 		}, { __index = _G })
+		environment.require = function(name)
+			assert.are.equal("lib.git", name)
+			return setfenv(assert(loadfile("lua/lib/git.lua")), environment)()
+		end
 		lazygit = setfenv(assert(loadfile("lua/lib/lazygit.lua")), environment)()
 	end)
 
@@ -136,13 +141,23 @@ describe("native LazyGit terminal", function()
 	it("launches argv in the repository without changing editor cwd", function()
 		local cwd = vim.fn.getcwd()
 		lazygit.open()
-		assert.are.same({ "git", "-C", cwd, "rev-parse", "--show-toplevel" }, git_command)
+		assert.are.same(
+			{ "git", "--literal-pathspecs", "-C", cwd, "rev-parse", "--show-toplevel" },
+			git_command
+		)
 		assert.are.same({ "lazygit" }, jobs[1].command)
 		assert.are.equal(directory, jobs[1].options.cwd)
 		assert.is_true(jobs[1].options.term)
 		assert.are.equal(cwd, vim.fn.getcwd())
 		assert.is_false(vim.bo[jobs[1].buf].buflisted)
 		assert.are.equal("hide", vim.bo[jobs[1].buf].bufhidden)
+	end)
+
+	it("falls back to the starting directory outside a repository", function()
+		repository = nil
+		local cwd = vim.fn.getcwd()
+		lazygit.open()
+		assert.are.equal(cwd, jobs[1].options.cwd)
 	end)
 
 	it("reuses visible and hidden terminals and resizes the float", function()

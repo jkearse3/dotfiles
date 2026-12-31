@@ -1,3 +1,4 @@
+local git = require("lib.git")
 local M = {}
 
 ---@class lib.lazygit.Session
@@ -74,10 +75,7 @@ local function repository_directory()
 		cwd = vim.fs.dirname(resolved)
 	end
 
-	local result = vim.system({ "git", "-C", cwd, "rev-parse", "--show-toplevel" }, {
-		text = true,
-	}):wait()
-	return result.code == 0 and vim.trim(result.stdout) or cwd
+	return git.root(cwd) or cwd
 end
 
 --- Opens or resumes a fullscreen LazyGit terminal for the current repository.

@@ -1,3 +1,4 @@
+local git = require("lib.git")
 local M = {}
 
 --- Resolves standard GitHub HTTPS/SSH remotes without contacting the server.
@@ -45,18 +46,15 @@ end
 ---@param cwd string
 ---@param ... string
 ---@return vim.SystemCompleted
-local function git(cwd, ...)
-	return vim.system({ "git", "--literal-pathspecs", ... }, {
-		cwd = cwd,
-		env = { GIT_OPTIONAL_LOCKS = "0" },
-	}):wait(5000)
+local function read(cwd, ...)
+	return git.start(cwd, ...):wait(5000)
 end
 
 ---@param cwd string
 ---@param ... string
 ---@return string
 local function output(cwd, ...)
-	local result = git(cwd, ...)
+	local result = read(cwd, ...)
 	if result.code ~= 0 then
 		error("Git " .. select(1, ...) .. " failed: " .. vim.trim(result.stderr or ""), 0)
 	end
@@ -67,10 +65,10 @@ end
 ---@param repo string
 ---@return string
 local function select_remote(repo)
-	local branch = git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")
+	local branch = read(repo, "symbolic-ref", "--quiet", "--short", "HEAD")
 	if branch.code == 0 then
 		local remote =
-			git(repo, "config", "--get", "branch." .. vim.trim(branch.stdout) .. ".remote")
+			read(repo, "config", "--get", "branch." .. vim.trim(branch.stdout) .. ".remote")
 		if remote.code == 0 and vim.trim(remote.stdout) ~= "." then
 			return vim.trim(remote.stdout)
 		end
@@ -112,15 +110,18 @@ local function build_permalink(bufnr, first_line, last_line)
 		error("Permalink line range is outside the buffer", 0)
 	end
 
-	local repo = output(vim.fs.dirname(file), "rev-parse", "--show-toplevel"):gsub("\n$", "")
+	local repo, reason = git.root(vim.fs.dirname(file), 5000)
+	if not repo then
+		error(reason, 0)
+	end
 	local path = vim.fs.relpath(repo, file)
 	if not path then
 		error("File is outside its Git worktree", 0)
 	end
 	local commit = vim.trim(output(repo, "rev-parse", "--verify", "HEAD^{commit}"))
 	local blob = output(repo, "show", commit .. ":" .. path)
-	local diff = git(repo, "diff", "--no-ext-diff", "--no-textconv", "--quiet", commit, "--", path)
-	local staged = git(
+	local diff = read(repo, "diff", "--no-ext-diff", "--no-textconv", "--quiet", commit, "--", path)
+	local staged = read(
 		repo,
 		"diff",
 		"--cached",

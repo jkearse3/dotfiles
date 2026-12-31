@@ -1,3 +1,4 @@
+local git = require("lib.git")
 local M = {}
 
 --- Opens the selected commit as a disposable, read-only patch rather than checking it out.
@@ -14,8 +15,8 @@ function M.show_commit(selected, opts)
 		return
 	end
 
-	local result = vim.system({
-		"git",
+	local result = git.start(
+		opts.cwd or vim.fn.getcwd(),
 		"--no-pager",
 		"show",
 		"--no-ext-diff",
@@ -24,18 +25,15 @@ function M.show_commit(selected, opts)
 		"--stat",
 		"--patch",
 		commit,
-		"--",
-	}, {
-		cwd = opts.cwd,
-		text = true,
-	}):wait()
+		"--"
+	):wait()
 	if result.code ~= 0 then
 		vim.notify(vim.trim(result.stderr), vim.log.levels.ERROR)
 		return
 	end
 
 	local buf = vim.api.nvim_create_buf(true, true)
-	vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(result.stdout, "\n", { plain = true }))
+	vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(result.stdout, "\r?\n"))
 	vim.bo[buf].bufhidden = "wipe"
 	vim.bo[buf].filetype = "git"
 	vim.bo[buf].modifiable = false
@@ -88,23 +86,19 @@ local function file_previewer()
 		local commit = entry:match("^(%x+)")
 		local path = entry:find("\t", 1, true) and followed_path(entry, self.opts)
 			or vim.fs.relpath(self.opts.cwd, vim.api.nvim_buf_get_name(self.win.src_bufnr))
-		local result = vim.system({
-			"git",
-			"--literal-pathspecs",
+		local result = git.start(
+			self.opts.cwd,
 			"show",
 			"--no-ext-diff",
 			"--no-textconv",
 			"--format=fuller",
 			commit,
 			"--",
-			path,
-		}, {
-			cwd = self.opts.cwd,
-			text = true,
-		}):wait()
+			path
+		):wait()
 		local buffer = self:get_tmp_buffer()
 		local content = result.code == 0 and result.stdout or result.stderr
-		vim.api.nvim_buf_set_lines(buffer, 0, -1, false, vim.split(content, "\n", { plain = true }))
+		vim.api.nvim_buf_set_lines(buffer, 0, -1, false, vim.split(content, "\r?\n"))
 		vim.bo[buffer].filetype = "git"
 		self:set_preview_buf(buffer)
 	end
@@ -159,14 +153,12 @@ end
 local function repository_directory()
 	local file = vim.api.nvim_buf_get_name(0)
 	local cwd = vim.bo.buftype == "" and file ~= "" and vim.fs.dirname(file) or vim.fn.getcwd()
-	local result = vim.system({ "git", "-C", cwd, "rev-parse", "--show-toplevel" }, {
-		text = true,
-	}):wait()
-	if result.code ~= 0 then
+	local root = git.root(cwd)
+	if not root then
 		vim.notify("Current buffer is not in a Git repository", vim.log.levels.WARN)
 		return
 	end
-	return vim.trim(result.stdout)
+	return root
 end
 
 --- Browses repository history with patch inspection on Enter and SHA copying on Ctrl-Y.
