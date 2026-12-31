@@ -9,7 +9,38 @@ require("lib.config").run({
 			numhl = true,
 		})
 
+		--- Gitsigns omits the buffer's comparison base from its public status.
+		--- A local :Gitsigns change_base can override the global gutter setting.
+		local function can_stage()
+			local entry = require("gitsigns.cache").cache[vim.api.nvim_get_current_buf()]
+			if entry and (entry.file_mode or entry.git_obj.revision) then
+				vim.notify(
+					"Return to the Git index with <leader>gGc before staging",
+					vim.log.levels.WARN
+				)
+				return false
+			end
+			if
+				not entry
+				or not entry.git_obj.object_name
+				or entry.git_obj.has_conflicts
+				or vim.bo.buftype ~= ""
+			then
+				vim.notify("Staging requires a tracked file without conflicts", vim.log.levels.WARN)
+				return false
+			end
+			-- Resetting the base changes revision before replacing the old hunks.
+			if not entry.compare_text_head or not entry.hunks then
+				vim.notify("Waiting for Gitsigns to refresh. Try again.", vim.log.levels.WARN)
+				return false
+			end
+			return true
+		end
+
 		local function stage_hunk()
+			if not can_stage() then
+				return
+			end
 			gitsigns.stage_hunk({ vim.fn.line("."), vim.fn.line("v") })
 		end
 		vim.keymap.set(

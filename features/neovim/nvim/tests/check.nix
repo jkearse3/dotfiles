@@ -55,6 +55,7 @@ runCommand "neovim"
     ln -s ${neovimPlugins."fzf-lua"} "$plugin_dir/fzf-lua"
     ln -s ${neovimPlugins."vim-test"} "$plugin_dir/vim-test"
     ln -s ${neovimPlugins."nvim-dap"} "$plugin_dir/nvim-dap"
+    ln -s ${neovimPlugins."gitsigns.nvim"} "$plugin_dir/gitsigns.nvim"
 
     cp -R ${neovimTestSource} "$TMPDIR/nvim"
     chmod -R u+w "$TMPDIR/nvim"
