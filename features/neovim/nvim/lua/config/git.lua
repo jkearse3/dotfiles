@@ -9,16 +9,19 @@ require("lib.config").run({
 			numhl = true,
 		})
 
+		local cache = require("gitsigns.cache").cache
+
 		--- Gitsigns omits the buffer's comparison base from its public status.
 		--- A local :Gitsigns change_base can override the global gutter setting.
-		local function can_stage()
-			local entry = require("gitsigns.cache").cache[vim.api.nvim_get_current_buf()]
+		---@param previous? table Previous hunks when requesting a fresh diff.
+		local function staging_entry(previous)
+			local entry = cache[vim.api.nvim_get_current_buf()]
 			if entry and (entry.file_mode or entry.git_obj.revision) then
 				vim.notify(
 					"Return to the Git index with <leader>gGc before staging",
 					vim.log.levels.WARN
 				)
-				return false
+				return nil
 			end
 			if
 				not entry
@@ -27,18 +30,26 @@ require("lib.config").run({
 				or vim.bo.buftype ~= ""
 			then
 				vim.notify("Staging requires a tracked file without conflicts", vim.log.levels.WARN)
-				return false
+				return nil
 			end
-			-- Resetting the base changes revision before replacing the old hunks.
-			if not entry.compare_text_head or not entry.hunks then
+			-- The pinned plugin queues a second write before invalidating the first
+			-- patch. Do not enqueue a patch computed against the previous index.
+			if entry.git_obj.repo._lock._permits == 0 then
+				vim.notify("A Git index refresh is in progress. Try again.", vim.log.levels.WARN)
+				return nil
+			end
+
+			-- A base reset invalidates the HEAD text. A coalesced update can return
+			-- immediately with the exact same hunk table, before computing the diff.
+			if not entry.compare_text_head or not entry.hunks or entry.hunks == previous then
 				vim.notify("Waiting for Gitsigns to refresh. Try again.", vim.log.levels.WARN)
-				return false
+				return nil
 			end
-			return true
+			return entry
 		end
 
 		local function stage_hunk()
-			if not can_stage() then
+			if not staging_entry() then
 				return
 			end
 			gitsigns.stage_hunk({ vim.fn.line("."), vim.fn.line("v") })
@@ -57,25 +68,88 @@ require("lib.config").run({
 
 		vim.keymap.set("n", "<leader>gph", gitsigns.preview_hunk, { desc = "Git: Preview hunk" })
 
+		local async = require("gitsigns.async")
+		local manager = require("gitsigns.manager")
+
 		local function stage_buffer()
-			local file_path = vim.fn.expand("%:p")
-			vim.fn.system({ "git", "diff", "--quiet", "--", file_path })
-			local status = vim.v.shell_error
-			if status > 1 then
-				vim.notify("Failed to check git diff status", vim.log.levels.ERROR)
+			local entry = staging_entry()
+			if not entry then
 				return
 			end
 
-			local is_file_staged = status == 0
-			if is_file_staged then
-				gitsigns.reset_buffer_index()
-				vim.notify("Unstaged buffer", vim.log.levels.INFO)
-			else
-				gitsigns.stage_buffer()
-				vim.notify("Staged buffer", vim.log.levels.INFO)
-			end
+			-- Gitsigns stages cached hunks. Refresh this buffer before the debounce
+			-- expires, then recheck the target after the asynchronous update.
+			local buf = vim.api.nvim_get_current_buf()
+			local previous = entry.hunks
+			local tick = vim.api.nvim_buf_get_changedtick(buf)
+			async
+				.run(function()
+					manager.update(buf)
+					if
+						vim.api.nvim_get_current_buf() ~= buf
+						or vim.api.nvim_buf_get_changedtick(buf) ~= tick
+					then
+						vim.notify("Buffer changed before staging. Try again.", vim.log.levels.WARN)
+						return
+					end
+					if staging_entry(previous) == entry then
+						gitsigns.stage_buffer()
+					end
+				end)
+				:raise_on_error()
 		end
+
+		local function unstage_buffer()
+			local entry = staging_entry()
+			if not entry then
+				return
+			end
+
+			local git = entry.git_obj
+			local buf = entry.bufnr
+			local function viewing_index()
+				return cache[buf] == entry and not git.revision and not entry.file_mode
+			end
+
+			-- A queued manager update returns immediately. Fetch the new index
+			-- text under the reset lock so the diff pane can reload independently.
+			local function reset_index()
+				entry.staged_diffs = {}
+				git:unstage_file()
+				if not viewing_index() then
+					return
+				end
+
+				local err = git:refresh()
+				local text
+				if not err and viewing_index() then
+					text, err = git:get_show_text()
+				end
+				if not viewing_index() then
+					return
+				end
+				entry:invalidate(true)
+				if err then
+					error(err)
+				end
+				entry.compare_text = text
+			end
+
+			async
+				.run(function()
+					git:lock(reset_index)
+					if viewing_index() and vim.wo.diff then
+						require("gitsigns.actions.diffthis").update(buf)
+					end
+					if cache[buf] == entry then
+						manager.update(buf)
+					end
+				end)
+				:raise_on_error()
+		end
+
 		vim.keymap.set("n", "<leader>gsb", stage_buffer, { desc = "Git: Stage buffer" })
+		vim.keymap.set("n", "<leader>gub", unstage_buffer, { desc = "Git: Unstage buffer" })
 		vim.keymap.set("n", "<leader>grb", gitsigns.reset_buffer, { desc = "Git: Reset buffer" })
 		local function blame_line()
 			gitsigns.blame_line({ full = true })
