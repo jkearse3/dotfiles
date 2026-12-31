@@ -84,4 +84,39 @@ describe("floating notifications", function()
 		assert.are.equal(1, #floats())
 		assert.are.same({ "persistent" }, lines(floats()[1]))
 	end)
+
+	it("ends only the matching client and progress token", function()
+		require("config.lsp")
+		local function progress(id, token, kind, title)
+			vim.api.nvim_exec_autocmds("LspProgress", {
+				data = {
+					client_id = id,
+					params = { token = token, value = { kind = kind, title = title } },
+				},
+			})
+		end
+		local lookup = vim.lsp.get_client_by_id
+		vim.lsp.get_client_by_id = function()
+			return { name = "server" }
+		end
+		vim.api.nvim_exec_autocmds("LspProgress", {
+			data = { client_id = 1, params = { token = "partial", value = { "first result" } } },
+		})
+		vim.lsp.get_client_by_id = lookup
+		assert.are.equal(0, #floats())
+		progress(1, 1, "begin", "numeric")
+		progress(1, "1", "begin", "string")
+		progress(2, 1, "begin", "other client")
+		progress(1, 1, "report", "updated")
+		assert.are.equal(3, #floats())
+		progress(1, 1, "end")
+		local visible = vim.tbl_map(function(win)
+			return lines(win)[1]
+		end, floats())
+		table.sort(visible)
+		assert.are.same({ "other client", "string" }, visible)
+		progress(1, "1", "end")
+		progress(2, 1, "end")
+		assert.are.equal(0, #floats())
+	end)
 end)

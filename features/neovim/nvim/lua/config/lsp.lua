@@ -33,16 +33,22 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
 ---@param ev vim.api.keyset.create_autocmd.callback_args
 local function notify_lsp_progress(ev)
+	-- Partial results also arrive on LspProgress and have no completion event.
+	local val = ev.data.params.value
+	if
+		type(val) ~= "table" or (val.kind ~= "begin" and val.kind ~= "report" and val.kind ~= "end")
+	then
+		return
+	end
 	local id = ev.data.client_id
-	local key = "lsp:" .. id
-	local kind = ev.data.params.value.kind
-
-	if kind == "end" then
+	local token = ev.data.params.token
+	-- A client may report several tasks, and 1 and "1" are distinct tokens.
+	local key = "lsp:" .. id .. ":" .. type(token) .. ":" .. tostring(token)
+	if val.kind == "end" then
 		vim.notify("", nil, { key = key })
 		return
 	end
 
-	local val = ev.data.params.value
 	local client = vim.lsp.get_client_by_id(id)
 	local parts = {}
 	if client then
