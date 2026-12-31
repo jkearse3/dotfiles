@@ -54,6 +54,7 @@ runCommand "neovim"
     ln -s ${neovimPlugins."plenary.nvim"} "$plugin_dir/plenary.nvim"
     ln -s ${neovimPlugins."fzf-lua"} "$plugin_dir/fzf-lua"
     ln -s ${neovimPlugins."vim-test"} "$plugin_dir/vim-test"
+    ln -s ${neovimPlugins."nvim-dap"} "$plugin_dir/nvim-dap"
 
     cp -R ${neovimTestSource} "$TMPDIR/nvim"
     chmod -R u+w "$TMPDIR/nvim"

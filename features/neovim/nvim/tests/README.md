@@ -1,7 +1,7 @@
 # Neovim regression tests
 
 The `neovim-lua-specs` flake check runs every spec hermetically against the
-plenary.nvim, fzf-lua and vim-test derivations listed in
+plenary.nvim, fzf-lua, vim-test and nvim-dap derivations listed in
 `features/neovim/plugins.nix`, the same ones Home Manager installs. From the
 repository root:
 
@@ -13,8 +13,9 @@ nix build --no-link .#checks.aarch64-darwin.neovim-lua-specs --print-build-logs
 
 To run the specs by hand from `features/neovim/nvim`, a Home Manager switch must
 already have installed the plugin pack at `~/.local/share/nvim/site/pack/hm`,
-which includes plenary.nvim, fzf-lua and vim-test, and `cp`, `git`, `jj`, and
-`jjx` must be on PATH. Without that pack, run the flake check above instead.
+which includes plenary.nvim, fzf-lua, vim-test and nvim-dap, and `cp`, `git`,
+`jj`, and `jjx` must be on PATH. Without that pack, run the flake check above
+instead.
 
 ```sh
 XDG_CONFIG_HOME="$(mktemp -d)" nvim --headless -u tests/minimal_init.lua -i NONE \
