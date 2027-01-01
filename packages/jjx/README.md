@@ -7,7 +7,7 @@ dotfiles.
 
 | Command       | Purpose                                                      |
 | ------------- | ------------------------------------------------------------ |
-| `bookmark`    | Query, back up, rebase, and land bookmarks.                  |
+| `bookmark`    | Query, back up, and land bookmarks.                          |
 | `description` | Format a revision description.                               |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
@@ -32,6 +32,9 @@ as `\"` and a backslash as `\\`.
 
 Repeat `-b` for each bookmark. Never pass an empty selection to a bare push,
 which can push the default set.
+
+Use `jj rebase -b 'bookmarks(exact:"topic")' -d 'trunk()'` to move the branch of
+`topic`. Repeat `-b` for more branches.
 
 ## Pull
 

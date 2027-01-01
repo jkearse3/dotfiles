@@ -114,13 +114,6 @@ func Local(dir string) ([]string, error) {
 	return list(dir, "!remote && present", "--ignore-working-copy")
 }
 
-// LocalOrDeleted returns the names of the local bookmarks, and of those that are deleted
-// but still on a remote, from which a push deletes them. The user picks from them, so jj
-// first takes in what Git has changed.
-func LocalOrDeleted(dir string) ([]string, error) {
-	return list(dir, "!remote")
-}
-
 // Everywhere returns the names of the local bookmarks and of those on remotes.
 func Everywhere(dir string) ([]string, error) {
 	names, err := list(dir, "present", "--ignore-working-copy", "--all-remotes")

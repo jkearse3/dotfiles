@@ -67,3 +67,7 @@ func remotes(dir string) ([]string, error) {
 
 	return names, err
 }
+
+func nonEmptyLines(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return r == '\n' })
+}

@@ -4,7 +4,6 @@ package command
 import (
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -19,8 +18,6 @@ type Env struct {
 	Dir func() (string, error)
 	// WorkspaceRoot is that of the workspace jj util exec runs jjx for, or "".
 	WorkspaceRoot string
-	// Pick has the user pick from input, as fzf.Pick does.
-	Pick func(stderr io.Writer, input string, options ...string) (string, error)
 	// Now returns the current time.
 	Now func() time.Time
 }
@@ -33,8 +30,8 @@ func New(env Env) *cobra.Command {
 	}
 
 	root.AddCommand(
-		newGroup("bookmark", "query, back up, rebase, and land bookmarks",
-			append(newQueries(env), newBackup(env), newLand(env), newRebase(env))...),
+		newGroup("bookmark", "query, back up, and land bookmarks",
+			append(newQueries(env), newBackup(env), newLand(env))...),
 		newGroup("description", "format the description of a revision", newFormat(env)),
 		newEnsure(),
 		newPull(env),

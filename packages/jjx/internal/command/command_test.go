@@ -1,7 +1,6 @@
 package command_test
 
 import (
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -21,23 +20,15 @@ func TestMain(m *testing.M) {
 // desk is where a user of jjx sits.
 type desk struct {
 	repo jjtest.Checkout
-	// picks are what the user picks, one for each time that fzf starts. After the last
-	// one, they pick nothing.
-	picks []string
-	// pickError is why fzf fails after the last one instead.
-	pickError error
-	// offers are the inputs that fzf got.
-	offers []string
 	// workspaceRoot is what jj util exec sets.
 	workspaceRoot string
 }
 
-func newDesk(t *testing.T, picks ...string) *desk {
+func newDesk(t *testing.T) *desk {
 	t.Helper()
 
 	return &desk{
-		repo:  jjtest.Init(t),
-		picks: picks,
+		repo: jjtest.Init(t),
 	}
 }
 
@@ -45,17 +36,7 @@ func (d *desk) env() command.Env {
 	return command.Env{
 		Dir:           func() (string, error) { return d.repo.Path, nil },
 		WorkspaceRoot: d.workspaceRoot,
-		Pick: func(_ io.Writer, input string, _ ...string) (string, error) {
-			d.offers = append(d.offers, input)
-			if len(d.picks) == 0 {
-				return "", d.pickError
-			}
-			pick := d.picks[0]
-			d.picks = d.picks[1:]
-
-			return pick, nil
-		},
-		Now: func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
+		Now:           func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
 	}
 }
 
@@ -140,7 +121,6 @@ func TestCompletions(t *testing.T) {
 		{"bookmark nearest main", nil},
 		{"bookmark land", revisions},
 		{"bookmark land --onto", local},
-		{"bookmark rebase", revisions},
 		{"bookmark backup", all},
 		{"bookmark backup --remote", remotes},
 		{"description format -r", revisions},

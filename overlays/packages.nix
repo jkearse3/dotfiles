@@ -56,7 +56,6 @@ let
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
           commit-message
-          go-fzf
           go-git
           go-jj
           go-jj-checkout

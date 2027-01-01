@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
 )
@@ -166,26 +165,13 @@ func TestLists(t *testing.T) {
 		list func(dir string) ([]string, error)
 		want []string
 	}{
-		"Local":          {bookmark.Local, []string{"both", "sp ace"}},
-		"LocalOrDeleted": {bookmark.LocalOrDeleted, []string{"both", "main", "sp ace"}},
-		"Everywhere":     {bookmark.Everywhere, []string{"both", "main", "sp ace"}},
+		"Local":      {bookmark.Local, []string{"both", "sp ace"}},
+		"Everywhere": {bookmark.Everywhere, []string{"both", "main", "sp ace"}},
 	} {
 		got, err := test.list(repo.Path)
 		if err != nil || !slices.Equal(got, test.want) {
 			t.Errorf("%s: got %q, %v; want %q", name, got, err, test.want)
 		}
-	}
-}
-
-// The user picks from these, and may have just made a branch with Git.
-func TestListsToPickFromHaveNewGitBranches(t *testing.T) {
-	t.Parallel()
-
-	repo := jjtest.Init(t)
-	gittest.Run(t, repo.Path, "branch", "one")
-	names, err := bookmark.LocalOrDeleted(repo.Path)
-	if !slices.Contains(names, "one") || err != nil {
-		t.Errorf("LocalOrDeleted: got %q, %v", names, err)
 	}
 }
 

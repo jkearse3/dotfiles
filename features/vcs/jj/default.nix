@@ -81,12 +81,10 @@
     fish.shellAliases = {
       jjbb = "jjx bookmark backup";
       jjbl = "jjx bookmark land";
-      jjbr = "jjx bookmark rebase";
     };
     zsh.shellAliases = {
       jjbb = "jjx bookmark backup";
       jjbl = "jjx bookmark land";
-      jjbr = "jjx bookmark rebase";
     };
   };
 }
