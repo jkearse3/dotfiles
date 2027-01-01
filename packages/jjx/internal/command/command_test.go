@@ -85,7 +85,6 @@ func TestUnusableCommandLines(t *testing.T) {
 		{"bookmark", ""},
 		{"nope", "unknown command"},
 		{"bookmark nope", "unknown command"},
-		{"bookmark current main", "unknown command"},
 		{"bookmark land one two", "accepts at most 1 arg(s), received 2"},
 		{"description format --body-width 0", "invalid argument"},
 		{"description format --subject-width x", "invalid argument"},

@@ -27,61 +27,6 @@ func stack(t *testing.T, changes ...string) jjtest.Checkout {
 	return repo
 }
 
-func TestCurrent(t *testing.T) {
-	t.Parallel()
-
-	for _, test := range []struct {
-		name    string
-		changes []string
-		at      string
-		want    string
-		problem string
-	}{
-		{
-			name:    "the one below",
-			changes: []string{"one", "two"},
-			at:      "@",
-			want:    "two",
-		},
-		{
-			name:    "the one above before the one below",
-			changes: []string{"one", "no bookmark", "two", "three"},
-			at:      "one+",
-			want:    "two",
-		},
-		{
-			name:    "several above",
-			changes: []string{"no bookmark", "two b"},
-			at:      "two-",
-			problem: "multiple descendant bookmarks found:\nb\ntwo",
-		},
-		{
-			name:    "several below",
-			changes: []string{"two b"},
-			at:      "@",
-			problem: "multiple ancestor bookmarks found:\nb\ntwo",
-		},
-		{
-			name: "none",
-			at:   "root()+ ~ main",
-		},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-
-			repo := stack(t, test.changes...)
-			if test.name == "none" {
-				repo.Run(t, "new", "root()")
-			} else {
-				repo.Run(t, "edit", test.at)
-			}
-
-			got, err := bookmark.Current(repo.Path)
-			check(t, got, err, test.want, test.problem)
-		})
-	}
-}
-
 // check compares what a function returned with want, or its error with problem.
 func check(t *testing.T, got string, err error, want, problem string) {
 	t.Helper()

@@ -26,30 +26,6 @@ func namesAt(dir, revset string, options ...string) ([]string, error) {
 	return jj.Decode[string](output)
 }
 
-// Current returns the name of the bookmark nearest to the working copy: the first one that
-// descends from it, or else the last one before it. It is "" when there is none.
-func Current(dir string) (string, error) {
-	for _, side := range []struct{ name, revset string }{
-		{"descendant", "roots(@:: & bookmarks())"},
-		{"ancestor", "heads(::@ & bookmarks())"},
-	} {
-		names, err := At(dir, side.revset)
-		if err != nil {
-			return "", err
-		}
-
-		switch len(names) {
-		case 0:
-		case 1:
-			return names[0], nil
-		default:
-			return "", severalError(side.name+" bookmarks", names)
-		}
-	}
-
-	return "", nil
-}
-
 // Trunk returns the name of the only bookmark on trunk().
 func Trunk(dir string) (string, error) {
 	names, err := At(dir, "trunk()")

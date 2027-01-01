@@ -3,8 +3,6 @@ package command_test
 import (
 	"strings"
 	"testing"
-
-	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 )
 
 func TestQueries(t *testing.T) {
@@ -14,13 +12,9 @@ func TestQueries(t *testing.T) {
 	d.addStack(t, "one", "two")
 	d.repo.Run(t, "bookmark", "create", "also", "-r", "one")
 
-	d.print(t, "two\n", "bookmark", "current")
 	d.print(t, "main\n", "bookmark", "default")
 	d.print(t, "two\nalso,one\nmain\n", "bookmark", "stacked")
 	d.fail(t, 1, "multiple bookmarks found:\nalso\none\n", "bookmark", "previous")
-
-	d.repo = jjtest.At(t.TempDir())
-	d.fail(t, 1, "jj log failed: Error: There is no jj repo", "bookmark", "current")
 }
 
 func TestBackup(t *testing.T) {
