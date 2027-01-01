@@ -8,8 +8,8 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/pull"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/terminal"
+	"github.com/jkearse3/dotfiles/packages/jj-pull/internal/pull"
+	"github.com/jkearse3/dotfiles/packages/jj-pull/internal/terminal"
 )
 
 func TestMain(m *testing.M) {

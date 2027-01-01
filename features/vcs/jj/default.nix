@@ -4,7 +4,7 @@
     pkgs.repo.jj-ensure
     pkgs.repo.jj-backup
     pkgs.repo.jj-land
-    pkgs.repo.jjx
+    pkgs.repo.jj-pull
   ];
 
   programs = {
@@ -20,6 +20,7 @@
           ];
         };
         aliases = {
+          # util exec sets JJ_WORKSPACE_ROOT for -R. Other global flags stay with jj.
           backup = [
             "util"
             "exec"
@@ -32,12 +33,6 @@
             "--"
             "${pkgs.repo.jj-land}/bin/jj-land"
           ];
-          x = [
-            "util"
-            "exec"
-            "--"
-            "jjx"
-          ];
           ss = [
             "show"
             "--stat"
@@ -49,17 +44,11 @@
             "-r"
             "branch()"
           ];
-          # `jjx pull`: like `git pull --rebase`, fetch, then rebase the
-          # unpushed changes under @ onto the newest version of what they sit
-          # on. jjx pulls the workspace in JJ_WORKSPACE_ROOT, which `jj util
-          # exec` sets, so -R is honored; other global options, such as
-          # --at-op or --ignore-working-copy, are not forwarded.
           pull = [
             "util"
             "exec"
             "--"
-            "jjx"
-            "pull"
+            "${pkgs.repo.jj-pull}/bin/jj-pull"
           ];
         };
         git.private-commits = ''bookmarks(glob:"backup-*")'';

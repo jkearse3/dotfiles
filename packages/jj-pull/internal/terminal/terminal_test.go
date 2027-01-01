@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/terminal"
+	"github.com/jkearse3/dotfiles/packages/jj-pull/internal/terminal"
 )
 
 func TestRunConnectsTheStreams(t *testing.T) {

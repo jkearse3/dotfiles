@@ -9,7 +9,7 @@ import (
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/terminal"
+	"github.com/jkearse3/dotfiles/packages/jj-pull/internal/terminal"
 )
 
 // Pull fetches from the remotes that trunk() and the unpushed stacks below the working

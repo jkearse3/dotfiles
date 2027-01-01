@@ -35,7 +35,7 @@
   installCheck = ''
     export HOME="$PWD/home"
     mkdir other "$HOME"
-    for program in codex-worktree direnv-worktree fzf git jj jjx lsof worktree-include; do
+    for program in codex-worktree direnv-worktree fzf git jj lsof worktree-include; do
       printf '#!/bin/sh\nexit 1\n' > "other/$program"
       chmod +x "other/$program"
     done

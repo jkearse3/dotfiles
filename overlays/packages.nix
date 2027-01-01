@@ -63,7 +63,7 @@ let
       };
       jj-backup = final.callPackage ../packages/jj-backup/package.nix { inherit go-git go-jj mkGoCli; };
       jj-land = final.callPackage ../packages/jj-land/package.nix { inherit go-git go-jj mkGoCli; };
-      jjx = final.callPackage ../packages/jjx/package.nix {
+      jj-pull = final.callPackage ../packages/jj-pull/package.nix {
         inherit go-git go-jj mkGoCli;
       };
       margin = final.callPackage ../packages/margin/package.nix {
