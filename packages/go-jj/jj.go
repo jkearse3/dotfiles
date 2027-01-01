@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"slices"
 	"strings"
@@ -35,6 +36,27 @@ func RunWithInput(dir, input string, args ...string) (string, error) {
 	}
 
 	return string(output), nil
+}
+
+// RunWithProgress runs a jj command whose output is all diagnostic. On success
+// it copies both streams to progress. On failure the error carries the diagnostics.
+func RunWithProgress(dir string, progress io.Writer, args ...string) error {
+	cmd := exec.Command("jj", append([]string{"--color=never"}, args...)...)
+	cmd.Dir = dir
+
+	output, err := cmd.CombinedOutput()
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return &ExitError{
+			Command: commandOf(args),
+			Message: cmp.Or(strings.TrimSpace(string(output)), exit.Error()),
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("could not run jj: %w", err)
+	}
+
+	_, err = progress.Write(output)
+	return err
 }
 
 // Path is Run for a command that prints one path, which may itself end in a newline.

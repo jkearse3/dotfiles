@@ -9,8 +9,11 @@
       devShells.default = pkgs.mkShell {
         packages = [
           config.treefmt.build.wrapper
+          config.packages.codex-worktree
           config.packages.commit-message
+          config.packages.direnv-worktree
           config.packages.jjx
+          config.packages.worktree-include
 
           pkgs.bash
           pkgs.coreutils

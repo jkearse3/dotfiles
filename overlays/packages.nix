@@ -90,6 +90,8 @@ let
       };
       worktrees = final.callPackage ../packages/worktrees/package.nix {
         inherit
+          codex-worktree
+          direnv-worktree
           go-fzf
           go-git
           go-jj
@@ -98,6 +100,7 @@ let
           go-shell
           jjx
           mkGoCli
+          worktree-include
           ;
       };
     };

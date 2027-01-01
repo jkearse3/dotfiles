@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 	"syscall"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
@@ -95,47 +94,6 @@ func contentsOf(root string) contents {
 	}
 }
 
-// Create creates the worktree name of repository, with a new change on the revision
-// base. An empty destination selects the default folder. jjx, whose messages go to progress, runs in the folder dir of the repository,
-// where a base such as @ has its meaning, and prepares the checkout.
-//
-// jjx can fail after it added the workspace. Create then returns the worktree together
-// with the error.
-func Create(repository Repository, name, base, destination, dir string, progress io.Writer) (Worktree, error) {
-	if err := CheckName(name); err != nil {
-		return Worktree{}, err
-	}
-
-	if err := CheckNameIsFree(repository, name); err != nil {
-		return Worktree{}, err
-	}
-
-	// A base may start with a hyphen.
-	args := []string{"workspace", "add", "--name", name, "--revision=" + base}
-	if destination != "" {
-		args = append(args, "--", destination)
-	}
-	root, err := jjx(dir, progress, args...)
-	if err == nil && root == "" {
-		err = errors.New("jjx workspace add did not report the worktree's folder")
-	}
-	if err != nil {
-		listed, _ := List(repository) // The first error says what went wrong.
-		i := slices.IndexFunc(listed, func(w Worktree) bool { return w.Name == name })
-		if i < 0 {
-			return Worktree{}, err
-		}
-
-		return listed[i], err
-	}
-
-	return Worktree{
-		Repository: repository.Name,
-		Name:       name,
-		Path:       strings.TrimSuffix(root, "\n"),
-	}, nil
-}
-
 // CheckNameIsFree fails when a workspace of repository has the name, even one whose
 // folder is gone.
 func CheckNameIsFree(repository Repository, name string) error {
@@ -205,9 +163,18 @@ func Delete(w Worktree, dryRun bool, progress io.Writer) error {
 		args = append(args, "--dry-run")
 	}
 
-	_, err := jjx(filepath.Dir(w.Path), progress, append(args, "--", w.Path)...)
+	cmd := exec.Command("jjx", append(args, "--", w.Path)...)
+	cmd.Dir = filepath.Dir(w.Path)
+	cmd.Stderr = progress
+	if err := cmd.Run(); err != nil {
+		if _, ok := errors.AsType[*exec.ExitError](err); ok {
+			return errors.New("jjx workspace remove failed; see its output above")
+		}
 
-	return err
+		return fmt.Errorf("could not run jjx: %w", err)
+	}
+
+	return nil
 }
 
 // jjIn runs jj in the checkout of w and returns what it prints.
@@ -221,22 +188,4 @@ func jjIn(w Worktree, args ...string) (string, error) {
 	}
 
 	return output, nil
-}
-
-// jjx runs jjx in the folder dir, with its messages going to progress, and returns what
-// it prints.
-func jjx(dir string, progress io.Writer, args ...string) (string, error) {
-	cmd := exec.Command("jjx", args...)
-	cmd.Dir = dir
-	cmd.Stderr = progress
-
-	output, err := cmd.Output()
-	if _, ok := errors.AsType[*exec.ExitError](err); ok {
-		return "", fmt.Errorf("jjx %s failed; see its output above", strings.Join(args[:2], " "))
-	}
-	if err != nil {
-		return "", fmt.Errorf("could not run jjx: %w", err)
-	}
-
-	return string(output), nil
 }

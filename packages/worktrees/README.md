@@ -27,6 +27,19 @@ Interactive `open` defaults to the calling app. Outside Rex, use
 other commands on existing worktrees use the current worktree and fall back to
 the picker.
 
+## Checkout preparation
+
+`add` creates a colocated jj workspace and verifies its Git root. Before opening
+Rex it runs `codex-worktree prepare`, `worktree-include` and
+`direnv-worktree prepare` in order. This lets the new environment read the local
+files copied from the main checkout. Each tool runs even if an earlier one
+fails. A failed preparation leaves the checkout in place. Fix the cause, rerun
+the listed commands and use `open` to start a session.
+
+Warnings go to stderr. In particular, `codex-worktree prepare` treats a settings
+sync error as a warning and returns success, so Rex can still open. A
+preparation command that fails to start or exits unsuccessfully blocks opening.
+
 ## Find a path
 
 `worktrees path auth` prints the existing checkout’s absolute path without

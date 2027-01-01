@@ -112,23 +112,101 @@ func TestAddRefuses(t *testing.T) {
 		t.Errorf("got the workspaces %s", got)
 	}
 	d.succeed(t, "add", fits)
-	// It is jj that says so: jjx does not take the base for an option.
+	// A leading hyphen in a revision must reach the revset parser.
 	d.refuse(t, []string{"add", "a1", "--base", "-x"}, "Failed to parse revset")
 
 	d.dir = t.TempDir()
 	d.refuse(t, []string{"add", "a1"}, "is not in a jj repository: ", "; run worktrees add inside the repository the worktree belongs to")
 }
 
-func TestAddReportsAWorktreeThatIsNotReady(t *testing.T) {
+func TestAddRunsAllPreparationsBeforeOpening(t *testing.T) {
 	d := newDesk(t)
-	path := filepath.Join(t.TempDir(), "a1")
-	t.Setenv("PATH", pathWith(t, "jjx", "jj workspace add --name a1 '"+path+"' && exit 1\n"))
+	for _, program := range []string{"codex-worktree", "worktree-include", "direnv-worktree"} {
+		t.Setenv("PATH", pathWith(t, program, `echo "`+program+` $*" >> "$LOG"
+echo progress
+case "$FAIL" in *`+program+`*) exit 3 ;; esac
+`))
+	}
+	for name, fail := range map[string]string{
+		"ready":  "",
+		"first":  "codex-worktree",
+		"middle": "worktree-include",
+		"last":   "direnv-worktree",
+		"both":   "codex-worktree worktree-include",
+	} {
+		t.Run(name, func(t *testing.T) {
+			log := filepath.Join(t.TempDir(), "log")
+			t.Setenv("LOG", log)
+			t.Setenv("FAIL", fail)
+			path := filepath.Join(t.TempDir(), "two words")
+			got := d.script(t, "add", name, "--path", path, "--open")
+			want := "codex-worktree prepare " + path + "\nworktree-include " + path + "\ndirenv-worktree prepare " + path + "\n"
+			if calls := read(t, log); calls != want {
+				t.Errorf("got %q, want %q", calls, want)
+			}
+			if got.Path != path || got.Worktree != "repo/"+name || !isThere(filepath.Join(path, ".jj")) {
+				t.Fatalf("checkout missing: %+v", got)
+			}
+			if fail == "" {
+				if !got.OK || !got.Effects.Created || len(got.Sessions) != 1 {
+					t.Errorf("got %+v", got)
+				}
+				return
+			}
+			if got.OK || !got.Partial || !got.WorkspacePresent || got.Effects.Created || len(got.Sessions) != 0 {
+				t.Errorf("got %+v", got)
+			}
+			var retries []string
+			for _, program := range strings.Fields(fail) {
+				if program != "worktree-include" {
+					program += " prepare"
+				}
+				retries = append(retries, program+" '"+path+"'")
+			}
+			if !strings.HasSuffix(got.Message, "rerun: "+strings.Join(retries, "; ")) {
+				t.Errorf("retry: %s", got.Message)
+			}
+		})
+	}
+	d.rex.CheckLabels(t, "repo/ready")
+}
 
-	got := d.script(t, "add", "a1", "--open")
-	if got.OK || !got.Partial || !got.WorkspacePresent || got.Worktree != "repo/a1" || filepath.Base(got.Path) != "a1" || got.Effects.Created {
+func TestAddKeepsWarningsOffStdout(t *testing.T) {
+	d := newDesk(t)
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("[[skills.config]]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.repo.Run(t, "config", "set", "--repo", "snapshot.max-new-file-size", "1")
+	if err := os.WriteFile(filepath.Join(d.repo.Path, "oversized"), []byte("too big"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), "side")
+	got := d.succeed(t, "add", "side", "--base", "@", "--path", path, "-o")
+	if got.Stdout != path+"\n" || !strings.Contains(got.Stderr, "oversized") ||
+		!strings.Contains(got.Stderr, "warning: retry with codex-worktree sync") {
 		t.Errorf("got %+v", got)
 	}
-	d.rex.CheckLabels(t)
+	d.rex.CheckLabels(t, "repo/side")
+}
+
+func TestAddCopiesLocalFiles(t *testing.T) {
+	t.Parallel()
+
+	d := newDesk(t)
+	d.repo.Run(t, "config", "set", "--repo", "git.colocate", "false")
+	for file, content := range map[string]string{".worktreeinclude": ".env\n", ".gitignore": ".env\n", ".env": "local"} {
+		if err := os.WriteFile(filepath.Join(d.repo.Path, file), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	path := strings.TrimSuffix(d.succeed(t, "add", "side").Stdout, "\n")
+	if got := read(t, filepath.Join(path, ".env")); got != "local" {
+		t.Errorf("copied %q", got)
+	}
 }
 
 func TestAddRegistersTheRepository(t *testing.T) {

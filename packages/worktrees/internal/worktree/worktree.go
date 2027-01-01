@@ -2,8 +2,8 @@
 // repositories, and reads their state from jj.
 //
 // A worktree is any jj workspace of a repository but its main checkout, wherever its
-// folder is. Nothing else is kept about one. jjx chooses the folder of a new one, below
-// ~/.worktrees, and the folder keeps its name when the workspace gets another.
+// folder is. Nothing else is kept about one. The folder keeps its name when the
+// workspace gets another.
 package worktree
 
 import (

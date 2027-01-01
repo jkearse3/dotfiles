@@ -1,4 +1,6 @@
 {
+  codex-worktree,
+  direnv-worktree,
   go-fzf,
   go-git,
   go-jj,
@@ -7,27 +9,33 @@
   go-shell,
   jjx,
   mkGoCli,
+  worktree-include,
 }:
 (mkGoCli {
   name = "worktrees";
   description = "Reusable jj worktrees of registered repositories, each opened in terminal app sessions";
   goLibraries = [
     go-fzf
+    go-git
     go-jj
     go-lsof
     go-realpath
     go-shell
   ];
   # Rex installs itself outside of Nix, so `rex` is the one of the caller.
-  runtimeInputs = [ jjx ];
-  checkLibraries = [ go-git ];
+  runtimeInputs = [
+    codex-worktree
+    direnv-worktree
+    jjx
+    worktree-include
+  ];
 
   # The other programs fail, for which `reset` would print nothing: from fzf, their
   # status means that the user picked nothing. The real one picks the only worktree.
   installCheck = ''
     export HOME="$PWD/home"
     mkdir other "$HOME"
-    for program in fzf jj jjx lsof; do
+    for program in codex-worktree direnv-worktree fzf git jj jjx lsof worktree-include; do
       printf '#!/bin/sh\nexit 1\n' > "other/$program"
       chmod +x "other/$program"
     done
@@ -35,7 +43,7 @@
     cd repo
     export PATH="$NIX_BUILD_TOP/$sourceRoot/other:$PATH"
 
-    worktrees add a1
+    test "$(worktrees add a1 --path ../side)" = "''${PWD%/*}/side"
     worktrees list --json | tee list.json
     grep '"process_error": null' list.json
     FZF_DEFAULT_OPTS=--select-1 worktrees reset --dry-run | grep 'Reset repo/a1: '

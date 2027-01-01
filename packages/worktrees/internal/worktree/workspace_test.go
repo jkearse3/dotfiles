@@ -66,7 +66,7 @@ func TestCreate(t *testing.T) {
 		t.Errorf("it does not start on %s", want)
 	}
 
-	if _, err := worktree.Create(repository, "a2", "no-such-revision", "", repo.Path, t.Output()); err == nil || err.Error() != "jjx workspace add failed; see its output above" {
+	if _, err := worktree.Create(repository, "a2", "no-such-revision", "", repo.Path, t.Output()); err == nil || !strings.Contains(err.Error(), "no-such-revision") {
 		t.Errorf("an unknown revision: got %v", err)
 	}
 	if _, err := worktree.Create(repository, "a/b", worktree.Trunk, "", repo.Path, t.Output()); err == nil {
@@ -74,20 +74,23 @@ func TestCreate(t *testing.T) {
 	}
 }
 
-// jjx fails after jj added the workspace when it cannot prepare it.
-func TestCreateReturnsWhatAFailureLeaves(t *testing.T) {
+func TestCreateRequiresGitWorktree(t *testing.T) {
 	repo := jjtest.Init(t)
-	script := "#!/bin/sh\njj workspace add --name a1 '" + t.TempDir() + "/a1' && exit 1\n"
+	jj, err := exec.LookPath("jj")
+	if err != nil {
+		t.Fatal(err)
+	}
 	bin := t.TempDir()
-	clitest.WriteFile(t, filepath.Join(bin, "jjx"), script)
-	if err := os.Chmod(filepath.Join(bin, "jjx"), 0o755); err != nil {
+	script := "#!/bin/bash\nexec '" + jj + "' \"${@/#--colocate/--no-colocate}\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "jj"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
-	left, err := worktree.Create(worktree.Repository{Name: "repo", Checkout: repo.Path}, "a1", worktree.Trunk, "", repo.Path, t.Output())
-	if err == nil || left.Label() != "repo/a1" || filepath.Base(left.Path) != "a1" {
-		t.Errorf("got %+v, %v", left, err)
+	path := filepath.Join(t.TempDir(), "workspace")
+	w, err := worktree.Create(worktree.Repository{Name: "repo", Checkout: repo.Path}, "side one", "@", path, repo.Path, t.Output())
+	if err == nil || !strings.Contains(err.Error(), "Git worktree") || !strings.Contains(err.Error(), "jj workspace remove 'side one'") || w.Path != path {
+		t.Errorf("got %+v, %v", w, err)
 	}
 }
 
