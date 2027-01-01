@@ -86,8 +86,6 @@ func TestUnusableCommandLines(t *testing.T) {
 		{"nope", "unknown command"},
 		{"bookmark nope", "unknown command"},
 		{"bookmark land one two", "accepts at most 1 arg(s), received 2"},
-		{"description format --body-width 0", "invalid argument"},
-		{"description format --subject-width x", "invalid argument"},
 		{"ensure one two", "accepts at most 1 arg(s), received 2"},
 	} {
 		got := d.run(strings.Fields(test.args)...)
@@ -119,7 +117,6 @@ func TestCompletions(t *testing.T) {
 		{"bookmark land --onto", local},
 		{"bookmark backup", all},
 		{"bookmark backup --remote", remotes},
-		{"description format -r", revisions},
 		{"ensure", nil},
 	} {
 		got, _ := clitest.Complete(t, command.New(d.env()), append(strings.Fields(test.args), "")...)

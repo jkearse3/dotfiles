@@ -5,23 +5,24 @@ dotfiles.
 
 ## Commands
 
-| Command       | Purpose                                                      |
-| ------------- | ------------------------------------------------------------ |
-| `bookmark`    | Back up and land bookmarks.                                  |
-| `description` | Format a revision description.                               |
-| `ensure`      | Initialize or validate jj state in an existing Git checkout. |
-| `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
+| Command    | Purpose                                                      |
+| ---------- | ------------------------------------------------------------ |
+| `bookmark` | Back up and land bookmarks.                                  |
+| `ensure`   | Initialize or validate jj state in an existing Git checkout. |
+| `pull`     | Fetch, then rebase unpushed work onto what it sits on.       |
 
-Explore the command tree and preview description formatting:
+Explore the command tree:
 
 ```console
 $ jjx --help
 $ jjx bookmark land --help
-$ jjx description format --dry-run
 ```
 
 Home Manager configures `jj x` as an alias for `jjx`, so commands also work as
 `jj x bookmark land`.
+
+Use `commit-message format` and `commit-message validate` on text before running
+`jj describe`.
 
 ## Explicit bookmark targets
 
@@ -98,4 +99,4 @@ $ go test ./packages/jjx/...
 $ nix build .#jjx
 ```
 
-`go test` needs `jj`, `git` and `commit-message` on `PATH`.
+`go test` needs `jj` and `git` on `PATH`.

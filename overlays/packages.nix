@@ -55,7 +55,6 @@ let
       go-shell = final.callPackage ../packages/go-shell/package.nix { inherit mkGoLibrary; };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
-          commit-message
           go-git
           go-jj
           go-jj-checkout
