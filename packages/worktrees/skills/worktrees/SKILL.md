@@ -16,6 +16,7 @@ outside any session or folder the operation will close or remove.
 ## Choose the checkout
 
 - Locate a checkout with `worktrees path NAME` or `worktrees path REPO/NAME`.
+  Use `worktrees path --default [NAME]` only to predict a location.
 - For lifecycle commands, name the target and use `--json`. Use the returned
   path even after a rename. Consult `--help` for syntax. Report a missing CLI.
 - For names alone, use `worktrees list --current --names`. For availability, use

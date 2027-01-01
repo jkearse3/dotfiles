@@ -1,6 +1,7 @@
 package command_test
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -49,4 +50,28 @@ func TestPathPickerInsideWorktree(t *testing.T) {
 		t.Errorf("got %+v, want %s", got, other.Path)
 	}
 	d.rex.CheckChanges(t)
+}
+
+func TestPathDefaultWithoutRegistration(t *testing.T) {
+	d := newDesk(t)
+	d.succeed(t, "repo", "remove", "repo")
+	other := d.add(t, "side")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	folder := filepath.Join(home, ".worktrees", "_", d.repo.Path)
+	for _, dir := range []string{d.repo.Path, other.Path} {
+		d.dir = dir
+		if got := d.succeed(t, "path", "--default"); got.Stdout != folder+"\n" {
+			t.Errorf("from %s: got %+v, want %s", dir, got, folder)
+		}
+		if got := d.succeed(t, "path", "--default", "auth"); got.Stdout != filepath.Join(folder, "auth")+"\n" {
+			t.Errorf("from %s: got %+v", dir, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, ".worktrees")); !os.IsNotExist(err) {
+		t.Errorf("unexpected default folder: %v", err)
+	}
+	if got := d.registered(t); len(got) != 0 {
+		t.Errorf("registered %v", got)
+	}
 }

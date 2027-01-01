@@ -33,6 +33,12 @@ Cancellation prints nothing.
 dir="$(worktrees path)" && test -n "$dir" && cd "$dir"
 ```
 
+`worktrees path --default auth` predicts where `new auth` would put a checkout.
+Omit `auth` to print the current repository’s default worktrees directory.
+Neither prediction requires registration or creates anything. After
+`worktrees rename login auth`, the actual path still ends in `login`, while the
+predicted path ends in `auth`.
+
 ## Scripting
 
 `worktrees list --current --json` returns an array for the registered repository

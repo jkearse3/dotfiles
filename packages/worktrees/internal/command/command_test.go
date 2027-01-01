@@ -315,6 +315,7 @@ func TestCompletion(t *testing.T) {
 	}{
 		{d.repo.Path, "open ", inRepo},
 		{d.repo.Path, "path ", inRepo},
+		{d.repo.Path, "path --default ", nil},
 		{d.repo.Path, "rename ", inRepo},
 		{d.repo.Path, "reset ", inRepo},
 		{d.repo.Path, "close --app rex ", inRepo},
