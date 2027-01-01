@@ -12,7 +12,7 @@ import (
 	"syscall"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	jjcheckout "github.com/jkearse3/dotfiles/packages/go-jj-checkout"
+	"github.com/jkearse3/dotfiles/packages/go-jj/colocation"
 	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 )
 
@@ -158,7 +158,7 @@ func Rename(w Worktree, name string) error {
 // CheckRemoval verifies the checkout itself against the registered repository.
 // A stale workspace list can point at a different checkout in the same folder.
 func CheckRemoval(w Worktree, repositories []Repository) error {
-	c, err := jjcheckout.Inspect(w.Path)
+	c, err := colocation.Inspect(w.Path)
 	if err != nil {
 		return err
 	}

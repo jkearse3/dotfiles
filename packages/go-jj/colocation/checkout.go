@@ -1,5 +1,5 @@
-// Package jjcheckout checks how a Git checkout and a colocated jj workspace fit together.
-package jjcheckout
+// Package colocation checks how a Git checkout and a colocated jj workspace fit together.
+package colocation
 
 import (
 	"errors"

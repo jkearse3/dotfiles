@@ -1,4 +1,4 @@
-package jjcheckout
+package colocation
 
 import (
 	"errors"

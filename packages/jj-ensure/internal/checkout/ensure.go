@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	jjcheckout "github.com/jkearse3/dotfiles/packages/go-jj-checkout"
+	"github.com/jkearse3/dotfiles/packages/go-jj/colocation"
 )
 
 // Ensure gives the Git checkout that the folder dir is in a jj workspace, unless it has a
@@ -97,7 +97,7 @@ func Describe(dir string, warn func(error)) (string, error) {
 	return text, nil
 }
 
-type checkout struct{ jjcheckout.Checkout }
+type checkout struct{ colocation.Checkout }
 
 // need is what a checkout lacks to be compatible.
 type need int
@@ -121,7 +121,7 @@ type state struct {
 // inspect returns the state of the checkout that the folder dir is in. It fails when
 // Ensure would refuse to touch it.
 func inspect(dir string) (state, error) {
-	found, err := jjcheckout.Inspect(dir)
+	found, err := colocation.Inspect(dir)
 	if err != nil {
 		return state{}, err
 	}

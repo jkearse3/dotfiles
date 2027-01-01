@@ -4,7 +4,6 @@
   go-fzf,
   go-git,
   go-jj,
-  go-jj-checkout,
   go-lsof,
   go-realpath,
   go-shell,
@@ -18,7 +17,6 @@
     go-fzf
     go-git
     go-jj
-    go-jj-checkout
     go-lsof
     go-realpath
     go-shell

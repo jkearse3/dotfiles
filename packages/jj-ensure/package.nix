@@ -1,7 +1,6 @@
 {
   go-git,
   go-jj,
-  go-jj-checkout,
   mkGoCli,
 }:
 mkGoCli {
@@ -10,7 +9,6 @@ mkGoCli {
   goLibraries = [
     go-git
     go-jj
-    go-jj-checkout
   ];
   # The programs of the caller fail.
   installCheck = ''

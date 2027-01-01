@@ -8,8 +8,10 @@
 #   stops it.
 # - `runtimeInputs` are the programs its code runs. They are on PATH in its tests
 #   and for every CLI that uses it, unless the CLI sets `pinRuntimeInputs = false`.
-# - `checkLibraries` are such packages that only its tests import. Their
-#   `runtimeInputs` are on PATH in its tests alone.
+# - `checkLibraries` are such packages whose `runtimeInputs` are on PATH in its tests
+#   alone. They are those that only its tests import, and any that one of its
+#   subpackages imports but most CLIs that use it should not get. A CLI that imports
+#   such a subpackage names them in its own `goLibraries`, which no build checks.
 # - `checkInputs` are the programs only its tests run.
 #
 # A build sees only the folders of the package and of these libraries, without their
