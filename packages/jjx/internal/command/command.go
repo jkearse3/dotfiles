@@ -30,8 +30,7 @@ func New(env Env) *cobra.Command {
 	}
 
 	root.AddCommand(
-		newGroup("bookmark", "query, back up, and land bookmarks",
-			append(newQueries(env), newBackup(env), newLand(env))...),
+		newGroup("bookmark", "back up and land bookmarks", newBackup(env), newLand(env)),
 		newGroup("description", "format the description of a revision", newFormat(env)),
 		newEnsure(),
 		newPull(env),

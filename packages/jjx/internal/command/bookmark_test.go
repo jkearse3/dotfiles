@@ -5,16 +5,6 @@ import (
 	"testing"
 )
 
-func TestQueries(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	d.addStack(t, "one", "two")
-	d.repo.Run(t, "bookmark", "create", "also", "-r", "one")
-
-	d.fail(t, 1, "multiple bookmarks found:\nalso\none\n", "bookmark", "previous")
-}
-
 func TestBackup(t *testing.T) {
 	t.Parallel()
 

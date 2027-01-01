@@ -171,20 +171,12 @@ require("lib.config").run({
 		)
 
 		vim.keymap.set("n", "<leader>gGd", function()
-			require("jj.gutter").change_base()
+			require("jj.gutter").change_base("default")
 		end, { desc = "Git: switch gutter base against default branch" })
 
-		local function switch_gutter_base_previous()
-			local prev_branch = vim.fn.system("jjx bookmark previous")
-			vim.api.nvim_command("Gitsigns change_base " .. prev_branch .. " true")
-			vim.notify("Switching git gutter against " .. prev_branch)
-		end
-		vim.keymap.set(
-			"n",
-			"<leader>gGp",
-			switch_gutter_base_previous,
-			{ desc = "Git: switch gutter base against previous branch" }
-		)
+		vim.keymap.set("n", "<leader>gGp", function()
+			require("jj.gutter").change_base("previous")
+		end, { desc = "Git: switch gutter base against previous branch" })
 
 		local function switch_gutter_base_previous_revision()
 			vim.api.nvim_command("Gitsigns change_base HEAD~1 true")

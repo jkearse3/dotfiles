@@ -40,63 +40,6 @@ func check(t *testing.T, got string, err error, want, problem string) {
 	}
 }
 
-func TestTrunk(t *testing.T) {
-	t.Parallel()
-
-	repo := jjtest.Init(t)
-	got, err := bookmark.Trunk(repo.Path)
-	check(t, got, err, "main", "")
-
-	repo.Run(t, "bookmark", "create", "also", "-r", "main")
-	got, err = bookmark.Trunk(repo.Path)
-	check(t, got, err, "", "multiple trunk bookmarks found:\nalso\nmain")
-
-	repo.Run(t, "bookmark", "delete", "also", "main")
-	got, err = bookmark.Trunk(repo.Path)
-	check(t, got, err, "", "no trunk bookmark found")
-}
-
-func TestStackGoesDownToTrunk(t *testing.T) {
-	t.Parallel()
-
-	repo := stack(t, "one", "no bookmark", "two b", "three")
-	for _, test := range []struct {
-		at       string
-		stack    [][]string
-		previous string
-		problem  string
-	}{
-		{"@", [][]string{{"three"}, {"b", "two"}, {"one"}, {"main"}}, "", "multiple bookmarks found:\nb\ntwo"},
-		{"three", [][]string{{"b", "two"}, {"one"}, {"main"}}, "one", ""},
-		{"two", [][]string{{"one"}, {"main"}}, "main", ""},
-		{"one", [][]string{{"main"}}, "main", ""},
-	} {
-		repo.Run(t, "edit", test.at)
-
-		got, err := bookmark.Stack(repo.Path)
-		if err != nil || !slices.EqualFunc(got, test.stack, slices.Equal) {
-			t.Errorf("at %s: got %q, %v; want %q", test.at, got, err, test.stack)
-		}
-		previous, err := bookmark.Previous(repo.Path)
-		check(t, previous, err, test.previous, test.problem)
-	}
-}
-
-// A merge can have trunk() as its second parent.
-func TestStackEndsWithTrunkThatIsNoFirstParent(t *testing.T) {
-	t.Parallel()
-
-	repo := jjtest.Init(t)
-	repo.Run(t, "new", "root()", "-m", "aside")
-	repo.Run(t, "bookmark", "create", `"a,b"`)
-	repo.Run(t, "new", `"a,b"`, "main")
-
-	got, err := bookmark.Stack(repo.Path)
-	if want := [][]string{{"a,b"}, {"main"}}; err != nil || !slices.EqualFunc(got, want, slices.Equal) {
-		t.Errorf("got %q, %v; want %q", got, err, want)
-	}
-}
-
 func TestLists(t *testing.T) {
 	t.Parallel()
 

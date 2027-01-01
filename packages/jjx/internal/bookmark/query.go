@@ -2,10 +2,7 @@
 package bookmark
 
 import (
-	"errors"
-	"fmt"
 	"slices"
-	"strings"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 )
@@ -24,65 +21,6 @@ func namesAt(dir, revset string, options ...string) ([]string, error) {
 	}
 
 	return jj.Decode[string](output)
-}
-
-// Trunk returns the name of the only bookmark on trunk().
-func Trunk(dir string) (string, error) {
-	names, err := At(dir, "trunk()")
-	switch {
-	case err != nil:
-		return "", err
-	case len(names) == 0:
-		return "", errors.New("no trunk bookmark found")
-	case len(names) > 1:
-		return "", severalError("trunk bookmarks", names)
-	default:
-		return names[0], nil
-	}
-}
-
-// Stack returns the names of the bookmarks from the parent of the working copy down to
-// trunk(), those on one revision together. The last ones are on trunk().
-func Stack(dir string) ([][]string, error) {
-	trunk, err := Trunk(dir)
-	if err != nil {
-		return nil, err
-	}
-
-	output, err := jj.Run(dir, "log", "--ignore-working-copy", "--no-graph",
-		"-r", "first_ancestors(@) & (trunk()..@ | trunk()) & bookmarks() ~ @",
-		"-T", `"[" ++ local_bookmarks.map(|b| json(b.name())).join(",") ++ "]\n"`)
-	if err != nil {
-		return nil, err
-	}
-
-	stack, err := jj.Decode[[]string](output)
-	if err != nil {
-		return nil, err
-	}
-
-	// trunk() can be off the first parents, and is left out when the working copy is on it.
-	if !slices.ContainsFunc(stack, func(names []string) bool { return slices.Contains(names, trunk) }) {
-		stack = append(stack, []string{trunk})
-	}
-
-	return stack, nil
-}
-
-// Previous returns the name of the bookmark that the current one is stacked on, or of the
-// one on trunk() when nothing is between them.
-func Previous(dir string) (string, error) {
-	stack, err := Stack(dir)
-	if err != nil {
-		return "", err
-	}
-
-	names := stack[min(1, len(stack)-1)]
-	if len(names) > 1 {
-		return "", severalError("bookmarks", names)
-	}
-
-	return names[0], nil
 }
 
 // Local returns the names of the local bookmarks.
@@ -107,8 +45,4 @@ func list(dir, condition string, options ...string) ([]string, error) {
 	}
 
 	return jj.Decode[string](output)
-}
-
-func severalError(what string, names []string) error {
-	return fmt.Errorf("multiple %s found:\n%s", what, strings.Join(names, "\n"))
 }

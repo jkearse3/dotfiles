@@ -9,51 +9,6 @@ import (
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
 )
 
-// newQueries returns the commands that print the names of bookmarks, and nothing when
-// they find none.
-func newQueries(env Env) []*cobra.Command {
-	var commands []*cobra.Command
-	for _, query := range []struct {
-		name, short string
-		find        func(dir string) ([]string, error)
-	}{
-		{"previous", "print the bookmark that the current one is stacked on", one(bookmark.Previous)},
-	} {
-		commands = append(commands, &cobra.Command{
-			Use:   query.name,
-			Short: query.short,
-			RunE:  func(cmd *cobra.Command, _ []string) error { return env.printNames(cmd, query.find) },
-		})
-	}
-
-	return commands
-}
-
-func (e Env) printNames(cmd *cobra.Command, find func(dir string) ([]string, error)) error {
-	dir, err := e.Dir()
-	if err != nil {
-		return err
-	}
-	names, err := find(dir)
-	if err != nil {
-		return err
-	}
-
-	return printLines(cmd, names...)
-}
-
-// one returns find for a list of names, which is empty when find returns "".
-func one(find func(dir string) (string, error)) func(dir string) ([]string, error) {
-	return func(dir string) ([]string, error) {
-		name, err := find(dir)
-		if name == "" || err != nil {
-			return nil, err
-		}
-
-		return []string{name}, nil
-	}
-}
-
 func newBackup(env Env) *cobra.Command {
 	var remote string
 
@@ -66,9 +21,15 @@ that the backup keeps them when their changes are rewritten.`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: first(env.completeNames(bookmark.Everywhere)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return env.printNames(cmd, one(func(dir string) (string, error) {
-				return bookmark.Backup(dir, args[0], remote, env.Now())
-			}))
+			dir, err := env.Dir()
+			if err != nil {
+				return err
+			}
+			name, err := bookmark.Backup(dir, args[0], remote, env.Now())
+			if err != nil {
+				return err
+			}
+			return printLines(cmd, name)
 		},
 	}
 	cmd.Flags().StringVar(&remote, "remote", "origin", "the `REMOTE` that has the bookmark")

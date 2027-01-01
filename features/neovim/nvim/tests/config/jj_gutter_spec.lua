@@ -84,4 +84,39 @@ describe("jj gutter bases", function()
 		assert.same({}, calls)
 		assert.is_true(#messages >= 3)
 	end)
+	local function stack()
+		for _, name in ipairs({ "A", "B" }) do
+			jj("describe", "-m", name)
+			jj("bookmark", "create", name, "-r", "@")
+			jj("new")
+		end
+	end
+
+	it("skips the first bookmarked parent and falls back to trunk", function()
+		stack()
+		press("<leader>gGp")
+		jj("edit", "B")
+		press("<leader>gGp")
+		assert.same({ { "refs/heads/A", true }, { "refs/heads/main", true } }, calls)
+	end)
+
+	it("rejects a stale Git branch for the previous bookmark", function()
+		stack()
+		local other = jj("log", "--no-graph", "-r", "main", "-T", "commit_id")
+		assert.equals(
+			0,
+			vim.system({ "git", "update-ref", "refs/heads/A", other }, { cwd = repo }):wait().code
+		)
+		press("<leader>gGp")
+		assert.same({}, calls)
+		assert.matches("Git branch", messages[#messages])
+	end)
+
+	it("refuses an ambiguous previous bookmark", function()
+		stack()
+		jj("bookmark", "create", "also", "-r", "A")
+		press("<leader>gGp")
+		assert.same({}, calls)
+		assert.equals("Expected one previous bookmark", messages[#messages])
+	end)
 end)

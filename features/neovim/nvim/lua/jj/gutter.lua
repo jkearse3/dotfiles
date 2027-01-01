@@ -18,41 +18,67 @@ local function branch(repo, name, id)
 	return ref
 end
 
-local function trunk(repo)
+local function unique(row)
+	return row and #row.names == 1 and not row.conflict and row.names[1]
+end
+
+-- Read the trunk and first-parent groups in one operation. Skip @ and
+-- the first bookmarked group below it, even when @ itself has a bookmark.
+local function resolve(repo, which)
+	local revisions = "trunk()"
+	if which == "previous" then
+		revisions = "trunk() | (first_ancestors(@) & (trunk()..@) & bookmarks() ~ @)"
+	end
 	local output, err = require("jj.process").run({
 		"log",
 		"--no-graph",
 		"-r",
-		"trunk()",
+		revisions,
 		"-T",
-		[[local_bookmarks.map(|b| json({"id" => stringify(self.commit_id()), "name" => b.name().substr(0), "conflict" => b.conflict()}) ++ "\n").join("")]],
+		[[json({
+ "id" => stringify(commit_id),
+ "trunk" => self.contained_in("trunk()"),
+ "names" => local_bookmarks.map(|b| b.name().substr(0)),
+ "conflict" => local_bookmarks.any(|b| b.conflict())
+ }) ++ "\n"]],
 	}, repo)
 	if not output then
 		return nil, err
 	end
-	local lines = vim.split(output, "\n", { trimempty = true })
-	if #lines ~= 1 then
+	local trunk, groups = nil, {}
+	for line in output:gmatch("[^\n]+") do
+		local ok, row = pcall(vim.json.decode, line)
+		if not ok or type(row) ~= "table" or type(row.names) ~= "table" then
+			return nil, "Invalid jj bookmark data"
+		end
+		if row.trunk then
+			if trunk then
+				return nil, "Ambiguous trunk()"
+			end
+			trunk = row
+		else
+			table.insert(groups, row)
+		end
+	end
+	if not unique(trunk) then
 		return nil, "Expected one local bookmark on trunk()"
 	end
-	local ok, bookmark = pcall(vim.json.decode, lines[1])
-	if
-		not ok
-		or type(bookmark) ~= "table"
-		or type(bookmark.name) ~= "string"
-		or bookmark.conflict
-	then
-		return nil, "Cannot resolve the trunk bookmark"
+	local selected = groups[2] or trunk
+	local name = unique(selected)
+	if not name then
+		return nil, "Expected one previous bookmark"
 	end
-	return branch(repo, bookmark.name, bookmark.id)
+	return branch(repo, name, selected.id)
 end
 
-function M.change_base()
+---@param which "default"|"previous"
+function M.change_base(which)
 	local file = vim.api.nvim_buf_get_name(0)
 	if file == "" or vim.bo.buftype ~= "" then
 		vim.notify("Gutter comparison requires a file", vim.log.levels.WARN)
 		return
 	end
-	local name, err = trunk(vim.fs.dirname(file))
+	local name, err = resolve(vim.fs.dirname(file), which)
 	if not name then
 		vim.notify(err, vim.log.levels.ERROR)
 		return

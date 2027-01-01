@@ -7,7 +7,7 @@ dotfiles.
 
 | Command       | Purpose                                                      |
 | ------------- | ------------------------------------------------------------ |
-| `bookmark`    | Query, back up, and land bookmarks.                          |
+| `bookmark`    | Back up and land bookmarks.                                  |
 | `description` | Format a revision description.                               |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
