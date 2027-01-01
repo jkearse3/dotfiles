@@ -10,7 +10,6 @@ dotfiles.
 | `bookmark`    | Query, select, back up, push, rebase, and land bookmarks.    |
 | `change`      | Interactively select a change.                               |
 | `description` | Format a revision description.                               |
-| `workspace`   | Remove a jj workspace.                                       |
 | `worktree`    | Interactively select a Git worktree.                         |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
@@ -70,12 +69,9 @@ checkout setup and linked-worktree safety.
 Use [worktrees add NAME](../worktrees/README.md#checkout-preparation) to create
 and prepare a colocated workspace. Use `worktrees path NAME` to locate it.
 
-`jjx workspace remove [PATH]` removes the workspace containing `PATH` with
-`jj workspace remove`, which snapshots its working copy into a commit and then
-deletes its Git worktree and directory, including ignored files. It refuses
-anything `jjx ensure` does not recognize as a workspace created by
-`jj workspace add`, such as the primary checkout or a Git worktree with
-independent jj state. `--dry-run` reports what would be removed.
+Preview deletion with `worktrees remove NAME --dry-run`, then run
+`worktrees remove NAME`. Use the registered label `REPO/NAME` from outside the
+repository. Removal deletes ignored files and refuses unsaved work.
 
 ## Development
 

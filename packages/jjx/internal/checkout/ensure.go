@@ -97,20 +97,6 @@ func Describe(dir string, warn func(error)) (string, error) {
 	return text, nil
 }
 
-// AddedRoot returns the root of the workspace that the folder dir is in, which jj
-// workspace add has to have created.
-func AddedRoot(dir string) (string, error) {
-	s, err := inspect(dir)
-	if err != nil {
-		return "", err
-	}
-	if s.need != nothingShared {
-		return "", fmt.Errorf("%s is not a workspace created by jj workspace add", s.Root)
-	}
-
-	return s.Root, nil
-}
-
 type checkout struct{ jjcheckout.Checkout }
 
 // need is what a checkout lacks to be compatible.

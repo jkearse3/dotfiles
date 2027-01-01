@@ -39,7 +39,6 @@ func New(env Env) *cobra.Command {
 			append(newQueries(env), newBackup(env), newLand(env), push, newRebase(env), newSelectBookmarks(env))...),
 		newGroup("change", "select a change", newSelectChange(env)),
 		newGroup("description", "format the description of a revision", newFormat(env)),
-		newGroup("workspace", "remove a jj workspace", newRemove()),
 		newGroup("worktree", "select a Git worktree", newSelectWorktree(env)),
 		newEnsure(),
 		newPull(env),
@@ -91,14 +90,6 @@ func streams(cmd *cobra.Command) terminal.Streams {
 		Out: cmd.OutOrStdout(),
 		Err: cmd.ErrOrStderr(),
 	}
-}
-
-// progressStreams returns those of cmd, for a program whose output is not its result.
-func progressStreams(cmd *cobra.Command) terminal.Streams {
-	s := streams(cmd)
-	s.Out = s.Err
-
-	return s
 }
 
 // passStatus has jjx exit with the status of the program that err is about, if any.

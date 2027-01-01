@@ -220,13 +220,6 @@ func TestSharedWorkspace(t *testing.T) {
 		if after := operations(t, added); after != before {
 			t.Errorf("the operations changed to\n%s", after)
 		}
-
-		if got, err := checkout.AddedRoot(added); got != added || err != nil {
-			t.Errorf("AddedRoot: got %q, %v; want %q", got, err, added)
-		}
-		if got, err := checkout.AddedRoot(owner); err == nil || !strings.Contains(err.Error(), "is not a workspace created by jj workspace add") {
-			t.Errorf("AddedRoot of the owner: got %q, %v", got, err)
-		}
 	}
 }
 
