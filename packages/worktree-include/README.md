@@ -60,7 +60,7 @@ the copied files.
 
 Tools that create linked worktrees without running Git's hooks can run
 `worktree-include DESTINATION` afterwards. `jj workspace add` never runs this
-hook, so create jj workspaces with `jjx workspace add`, which does.
+hook. Use `worktrees add NAME` to run the same preparation after creation.
 
 ## Development
 

@@ -52,16 +52,13 @@ let
       go-shell = final.callPackage ../packages/go-shell/package.nix { inherit mkGoLibrary; };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit
-          codex-worktree
           commit-message
-          direnv-worktree
           go-fzf
           go-git
           go-jj
           go-realpath
           go-shell
           mkGoCli
-          worktree-include
           ;
       };
       margin = final.callPackage ../packages/margin/package.nix {

@@ -147,10 +147,6 @@ func TestCompletions(t *testing.T) {
 		{"bookmark push --color", []string{"always", "never", "debug", "auto"}},
 		{"bookmark push --dry-run --remote", remotes},
 		{"description format -r", revisions},
-		{"workspace add --revision", revisions},
-		{"workspace add --name w -r", revisions},
-		{"workspace add --sparse-patterns", []string{"copy", "full", "empty"}},
-		{"workspace add", nil},
 		{"ensure", nil},
 	} {
 		got, _ := clitest.Complete(t, command.New(d.env()), append(strings.Fields(test.args), "")...)

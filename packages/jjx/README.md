@@ -10,7 +10,7 @@ dotfiles.
 | `bookmark`    | Query, select, back up, push, rebase, and land bookmarks.    |
 | `change`      | Interactively select a change.                               |
 | `description` | Format a revision description.                               |
-| `workspace`   | Create and remove prepared jj workspaces.                    |
+| `workspace`   | Remove a jj workspace.                                       |
 | `worktree`    | Interactively select a Git worktree.                         |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
@@ -67,44 +67,8 @@ checkout setup and linked-worktree safety.
 
 ## Workspaces
 
-`jjx workspace add` takes the same arguments as `jj workspace add` and then
-prepares the new workspace the way Git's `post-checkout` hook prepares a new
-worktree, because `jj workspace add` never runs that hook:
-
-```console
-$ jjx workspace add --name feature
-```
-
-Given `--name` without a destination, as above, it creates the workspace at
-`~/.worktrees/<repository>/<name>`, creating missing parent folders, so every
-workspace lives in one place whichever tool made it. `<repository>` is the
-primary checkout's path relative to the home directory, such as `dotfiles` for
-`~/dotfiles`; a primary checkout outside the home directory uses `_/` followed
-by its absolute path without the leading `/`, such as
-`~/.worktrees/_/srv/app/feature`. The location is the same when the command runs
-in one of the repository's other workspaces. If that folder exists and is not
-empty, it fails before creating anything, naming the workspace that holds the
-folder, such as one `jj workspace rename` renamed, which keeps its folder, or
-saying that none of the repository's workspaces does; an existing empty folder
-is used. A given destination is used as is, as `jj workspace add` uses it.
-
-Use [worktrees path --default](../worktrees/README.md#find-a-path) to predict
-the destination before creation. For an existing registered worktree,
-`worktrees path NAME` prints its actual location even after a rename.
-
-`jjx workspace add` runs `codex-worktree prepare` to inherit Codex skill
-overrides for the new workspace. A failure here produces a warning. Next,
-`worktree-include` copies the local files selected by the primary checkout’s
-`.worktreeinclude`, and `direnv-worktree prepare` authorizes the workspace’s
-`.envrc` when enabled. The workspace root goes to stdout. If either of these
-last two steps fails, the workspace is kept and the error names the commands to
-rerun.
-
-`jjx workspace add` creates only colocated workspaces: it always passes
-`--colocate` to `jj workspace add` and rejects `--no-colocate`. If the new
-workspace still has no Git worktree of its own, it fails without preparing the
-workspace, keeps it, and names the `jj workspace remove <name>` command that
-removes it.
+Use [worktrees add NAME](../worktrees/README.md#checkout-preparation) to create
+and prepare a colocated workspace. Use `worktrees path NAME` to locate it.
 
 `jjx workspace remove [PATH]` removes the workspace containing `PATH` with
 `jj workspace remove`, which snapshots its working copy into a commit and then
@@ -125,5 +89,4 @@ $ go test ./packages/jjx/...
 $ nix build .#jjx
 ```
 
-`go test` needs `jj`, `git`, and the programs that prepare a workspace or format
-a description on `PATH`, such as those that Home Manager installs.
+`go test` needs `jj`, `git` and `commit-message` on `PATH`.

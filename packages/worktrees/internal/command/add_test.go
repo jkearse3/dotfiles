@@ -220,7 +220,11 @@ func TestAddRegistersTheRepository(t *testing.T) {
 		t.Errorf("a refusal registered %q", got)
 	}
 
+	predicted := d.succeed(t, "path", "--default", "a1").Stdout
 	first := d.succeed(t, "add", "a1")
+	if actual := d.succeed(t, "path", "a1").Stdout; actual != predicted || first.Stdout != actual {
+		t.Errorf("predicted %q, created %q, resolved %q", predicted, first.Stdout, actual)
+	}
 	if want := "Registered " + d.repo.Path + " as repo, so its worktrees are managed\n"; !strings.HasPrefix(first.Stderr, want) || strings.Contains(first.Stdout, "Registered") {
 		t.Errorf("got %+v; want %s", first, want)
 	}
@@ -297,5 +301,17 @@ func TestAddRetryKeepsOptions(t *testing.T) {
 	got := d.script(t, "add", "auth", "--path", "../two words", "--base", "@", "-o")
 	if got.OK || !strings.HasSuffix(got.Message, "then run: worktrees add auth '--path=../two words' --base=@ --open=true --json=true") {
 		t.Errorf("lost options in %+v", got)
+	}
+}
+
+func TestAddRefusesFolderKeptAfterRename(t *testing.T) {
+	t.Parallel()
+
+	d := newDesk(t)
+	path := strings.TrimSuffix(d.succeed(t, "add", "login").Stdout, "\n")
+	d.succeed(t, "rename", "login", "auth")
+	d.refuse(t, []string{"add", "login"}, path+" holds workspace auth")
+	if got := d.succeed(t, "path", "auth").Stdout; got != path+"\n" {
+		t.Errorf("renamed workspace moved to %q", got)
 	}
 }

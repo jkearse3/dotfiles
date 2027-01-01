@@ -100,7 +100,6 @@ func TestHelpOfAForwardingCommand(t *testing.T) {
 	for _, args := range [][]string{
 		{"bookmark", "push", "--help"},
 		{"bookmark", "push", "--remote", "origin", "-h"},
-		{"workspace", "add", "--name", "w", "--help"},
 	} {
 		got := d.run(args...)
 		if got.Status != 0 || !strings.Contains(got.Stdout, "Usage:\n  jjx "+args[0]+" "+args[1]) {

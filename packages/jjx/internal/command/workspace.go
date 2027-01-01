@@ -10,56 +10,6 @@ import (
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/workspace"
 )
 
-func newAdd(env Env) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "add [OPTION ...] [DESTINATION]",
-		Short: "create a jj workspace and prepare it like a new Git worktree",
-		Long: `Run jj workspace add --colocate with the arguments, and then prepare the new
-workspace as Git's post-checkout hook prepares a new worktree:
-
-  1. codex-worktree prepare syncs Codex skill overrides for the workspace.
-  2. worktree-include copies the local files that the .worktreeinclude of the
-     primary checkout selects.
-  3. direnv-worktree prepare authorizes the .envrc of the workspace, when the
-     repository has enabled it.
-
-Each step runs even when an earlier one fails. The root of the workspace is printed,
-and all other output goes to stderr.
-
-With --name but no DESTINATION, the workspace goes to ~/.worktrees/REPOSITORY/NAME,
-where REPOSITORY is the path of the primary checkout from the home directory, such as
-dotfiles for ~/dotfiles. A checkout outside of it has _ and its absolute path, such as
-_/srv/app. The folder may exist only when it is empty.
-
-Only colocated workspaces are supported, so --no-colocate is refused, and so is a
-workspace that gets no Git worktree. Run the command inside of the repository, as
--R/--repository is refused too. See jj workspace add --help for the other options.`,
-		DisableFlagParsing:    true,
-		DisableFlagsInUseLine: true,
-		Args:                  cobra.ArbitraryArgs,
-		ValidArgsFunction:     cli.CompleteDir,
-		RunE: env.forward(func(cmd *cobra.Command, dir string, args []string) error {
-			root, err := workspace.Add(dir, args, progressStreams(cmd), warner(cmd))
-			if err != nil {
-				return err
-			}
-
-			return printLines(cmd, root)
-		}),
-	}
-
-	// jj parses them. They are here for the help and for completion.
-	flags := cmd.Flags()
-	flags.String("name", "", "the `NAME` of the workspace")
-	flags.StringP("revision", "r", "", "start on the revisions in this `REVSET`")
-	flags.StringP("message", "m", "", "describe the new change with this `MESSAGE`")
-	flags.String("sparse-patterns", "", "the `MODE` for sparse patterns: copy, full, or empty")
-	completeFlag(cmd, "revision", env.completeRevision)
-	completeFlag(cmd, "sparse-patterns", cobra.FixedCompletions([]string{"copy", "full", "empty"}, cobra.ShellCompDirectiveNoFileComp))
-
-	return cmd
-}
-
 func newRemove() *cobra.Command {
 	var dryRun bool
 

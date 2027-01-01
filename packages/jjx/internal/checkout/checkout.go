@@ -190,7 +190,7 @@ func checkColocated(dir string) error {
 	}
 	if shared {
 		hint = "remove it with 'jj workspace remove <name>' (see 'jj workspace list') " +
-			"and recreate it with 'jjx workspace add'"
+			"and recreate it with 'worktrees add <name>'"
 	}
 
 	return fmt.Errorf("jj workspace at %s has no .git; jjx supports only colocated jj workspaces; %s", workspace, hint)

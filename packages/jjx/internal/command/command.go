@@ -33,24 +33,21 @@ func New(env Env) *cobra.Command {
 		Long: "Additional commands for Jujutsu workflows.",
 	}
 
-	forwarding := []*cobra.Command{newPush(env), newAdd(env)}
+	push := newPush(env)
 	root.AddCommand(
 		newGroup("bookmark", "query, select, back up, push, rebase, and land bookmarks",
-			append(newQueries(env), newBackup(env), newLand(env), forwarding[0], newRebase(env), newSelectBookmarks(env))...),
+			append(newQueries(env), newBackup(env), newLand(env), push, newRebase(env), newSelectBookmarks(env))...),
 		newGroup("change", "select a change", newSelectChange(env)),
 		newGroup("description", "format the description of a revision", newFormat(env)),
-		newGroup("workspace", "create and remove prepared jj workspaces",
-			forwarding[1], newRemove()),
+		newGroup("workspace", "remove a jj workspace", newRemove()),
 		newGroup("worktree", "select a Git worktree", newSelectWorktree(env)),
 		newEnsure(),
 		newPull(env),
 	)
 
-	// These commands get their arguments unparsed. Cobra can only complete them parsed.
+	// Push forwards unparsed arguments, but Cobra needs to parse them for completion.
 	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
-		for _, c := range forwarding {
-			c.DisableFlagParsing = cmd.Name() != cobra.ShellCompRequestCmd
-		}
+		push.DisableFlagParsing = cmd.Name() != cobra.ShellCompRequestCmd
 	}
 
 	return root

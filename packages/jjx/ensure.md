@@ -74,8 +74,8 @@ workspace rather than to some unrelated repository.
 
 ## Shared workspaces
 
-Shared workspaces are always colocated: `jjx workspace add` passes `--colocate`,
-and `jjx ensure` rejects a workspace without `.git`. `jj workspace add` in a
+Shared workspaces are always colocated: `worktrees add` passes `--colocate`, and
+`jjx ensure` rejects a workspace without `.git`. `jj workspace add` in a
 colocated repository creates a linked Git worktree whose jj workspace shares the
 original workspace's jj repository: one operation log, one set of bookmarks, one
 repository config. jj marks such a workspace by making `.jj/repo` a regular file
@@ -180,7 +180,7 @@ manually.
   which is then ensured on its own. Otherwise the command fails instead of
   resolving to an enclosing Git checkout, and `--dry-run` fails the same way.
   The error suggests removing a shared workspace with
-  `jj workspace remove <name>` and recreating it with `jjx workspace add`, or
+  `jj workspace remove <name>` and recreating it with `worktrees add <name>`, or
   converting a workspace that owns its repository with
   `jj git colocation enable`.
 - Checkouts configured for Git LFS (via any active `.gitattributes`,

@@ -29,6 +29,12 @@ the picker.
 
 ## Checkout preparation
 
+Default folders live under `~/.worktrees/<repository>/<name>`. The repository
+part is the main checkout's path relative to home. Outside home, the path starts
+with `_`, as in `~/.worktrees/_/srv/app/auth` for `/srv/app`. An existing
+destination must be empty. A workspace keeps its folder after a rename, so
+choose a different destination to reuse its old name.
+
 `add` creates a colocated jj workspace and verifies its Git root. Before opening
 Rex it runs `codex-worktree prepare`, `worktree-include` and
 `direnv-worktree prepare` in order. This lets the new environment read the local
