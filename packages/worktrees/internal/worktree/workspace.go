@@ -96,12 +96,12 @@ func contentsOf(root string) contents {
 }
 
 // Create creates the worktree name of repository, with a new change on the revision
-// base. jjx, whose messages go to progress, runs in the folder dir of the repository,
+// base. An empty destination selects the default folder. jjx, whose messages go to progress, runs in the folder dir of the repository,
 // where a base such as @ has its meaning, and prepares the checkout.
 //
 // jjx can fail after it added the workspace. Create then returns the worktree together
 // with the error.
-func Create(repository Repository, name, base, dir string, progress io.Writer) (Worktree, error) {
+func Create(repository Repository, name, base, destination, dir string, progress io.Writer) (Worktree, error) {
 	if err := CheckName(name); err != nil {
 		return Worktree{}, err
 	}
@@ -111,7 +111,11 @@ func Create(repository Repository, name, base, dir string, progress io.Writer) (
 	}
 
 	// A base may start with a hyphen.
-	root, err := jjx(dir, progress, "workspace", "add", "--name", name, "--revision="+base)
+	args := []string{"workspace", "add", "--name", name, "--revision=" + base}
+	if destination != "" {
+		args = append(args, "--", destination)
+	}
+	root, err := jjx(dir, progress, args...)
 	if err == nil && root == "" {
 		err = errors.New("jjx workspace add did not report the worktree's folder")
 	}

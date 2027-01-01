@@ -16,6 +16,12 @@ the current repository. Use `REPO/NAME` to address one from elsewhere.
 | Delete a closed checkout                          | `worktrees remove auth`       |
 | Confirm, close sessions and delete                | `worktrees remove auth -c`    |
 
+Use `worktrees add auth --path ../scratch --base @` to create a checkout named
+`auth` in a sibling folder on the current change. Both arguments are relative to
+the calling checkout. By default, `add` starts on `trunk()` and uses the folder
+printed by `worktrees path --default NAME`. The repository is registered
+automatically with either location.
+
 Interactive `open` defaults to the calling app. Outside Rex, use
 `worktrees open login --app rex`. With no target, `open` offers a picker. The
 other commands on existing worktrees use the current worktree and fall back to

@@ -170,3 +170,54 @@ func TestAddRegistersTheRepository(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestAddAtPath(t *testing.T) {
+	t.Parallel()
+
+	d := newDesk(t)
+	side := d.add(t, "side")
+	side.Run(t, "describe", "-m", "base in side")
+	d.dir = side.Path
+	want := filepath.Join(filepath.Dir(side.Path), "two words")
+	got := d.script(t, "add", "auth", "--path", "../two words", "--base", "@", "-b")
+	if !got.OK || got.Path != want || got.Worktree != "repo/auth" {
+		t.Fatalf("got %+v, want %s", got, want)
+	}
+	if parent := jjtest.At(want).CommitID(t, "@-"); parent != side.CommitID(t, "@") {
+		t.Errorf("wrong base %s", parent)
+	}
+	d.rex.CheckLabels(t, "repo/auth")
+	if actual := d.succeed(t, "path", "auth").Stdout; actual != want+"\n" {
+		t.Errorf("path printed %q", actual)
+	}
+	if predicted := d.succeed(t, "path", "--default", "auth").Stdout; predicted == want+"\n" {
+		t.Error("prediction followed the explicit destination")
+	}
+
+	empty := t.TempDir()
+	d.refuse(t, []string{"add", "auth", "--path", empty}, "already exists")
+	if actual := d.succeed(t, "add", "other", "--path", empty).Stdout; actual != empty+"\n" {
+		t.Errorf("absolute destination: got %q", actual)
+	}
+	occupied := t.TempDir()
+	file := filepath.Join(occupied, "keep")
+	if err := os.WriteFile(file, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.refuse(t, []string{"add", "blocked", "--path", occupied})
+	if got := read(t, file); got != "original" || isThere(filepath.Join(occupied, ".jj")) {
+		t.Errorf("occupied folder changed: %q", got)
+	}
+	d.refuse(t, []string{"add", "empty", "--path", ""}, "--path requires")
+}
+
+func TestAddRetryKeepsOptions(t *testing.T) {
+	t.Parallel()
+
+	d := newDesk(t)
+	d.dir = jjtest.Init(t).Path
+	got := d.script(t, "add", "auth", "--path", "../two words", "--base", "@", "-o")
+	if got.OK || !strings.HasSuffix(got.Message, "then run: worktrees add auth '--path=../two words' --base=@ --open=true --json=true") {
+		t.Errorf("lost options in %+v", got)
+	}
+}

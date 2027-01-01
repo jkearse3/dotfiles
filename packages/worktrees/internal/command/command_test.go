@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
@@ -335,6 +337,10 @@ func TestCompletion(t *testing.T) {
 		if got, _ := clitest.Complete(t, command.New(d.env()), strings.Split(tt.args, " ")...); !slices.Equal(got, tt.want) {
 			t.Errorf("%s: got %q; want %q", tt.args, got, tt.want)
 		}
+	}
+
+	if _, directive := clitest.Complete(t, command.New(d.env()), "add", "auth", "--path", ""); directive != cobra.ShellCompDirectiveFilterDirs {
+		t.Errorf("add --path should complete directories, got %v", directive)
 	}
 
 	commands, _ := clitest.Complete(t, command.New(d.env()), "")

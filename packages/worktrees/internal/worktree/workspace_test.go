@@ -55,7 +55,7 @@ func TestCreate(t *testing.T) {
 	repository := worktree.Repository{Name: "repo", Checkout: repo.Path}
 	repo.Run(t, "describe", "-m", "work")
 
-	created, err := worktree.Create(repository, "with space", "@", repo.Path, t.Output())
+	created, err := worktree.Create(repository, "with space", "@", "", repo.Path, t.Output())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,10 +66,10 @@ func TestCreate(t *testing.T) {
 		t.Errorf("it does not start on %s", want)
 	}
 
-	if _, err := worktree.Create(repository, "a2", "no-such-revision", repo.Path, t.Output()); err == nil || err.Error() != "jjx workspace add failed; see its output above" {
+	if _, err := worktree.Create(repository, "a2", "no-such-revision", "", repo.Path, t.Output()); err == nil || err.Error() != "jjx workspace add failed; see its output above" {
 		t.Errorf("an unknown revision: got %v", err)
 	}
-	if _, err := worktree.Create(repository, "a/b", worktree.Trunk, repo.Path, t.Output()); err == nil {
+	if _, err := worktree.Create(repository, "a/b", worktree.Trunk, "", repo.Path, t.Output()); err == nil {
 		t.Error("a name with a slash: got no error")
 	}
 }
@@ -85,7 +85,7 @@ func TestCreateReturnsWhatAFailureLeaves(t *testing.T) {
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 
-	left, err := worktree.Create(worktree.Repository{Name: "repo", Checkout: repo.Path}, "a1", worktree.Trunk, repo.Path, t.Output())
+	left, err := worktree.Create(worktree.Repository{Name: "repo", Checkout: repo.Path}, "a1", worktree.Trunk, "", repo.Path, t.Output())
 	if err == nil || left.Label() != "repo/a1" || filepath.Base(left.Path) != "a1" {
 		t.Errorf("got %+v, %v", left, err)
 	}

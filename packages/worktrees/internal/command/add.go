@@ -14,17 +14,23 @@ import (
 
 func newAdd(env Env) *cobra.Command {
 	r := newRun(env, "add")
-	var base string
+	var base, destination string
 	var isShown, inBackground bool
 
 	cmd := &cobra.Command{
 		Use:   "add NAME",
 		Short: "create a worktree in the current repository, optionally open it with -o or -b",
-		Long: `Create a worktree in the current repository, below ~/.worktrees, and optionally open
-it with -o or -b. NAME is one path component.`,
+		Long: `Create a worktree in the current repository and optionally open it with -o or -b.
+NAME is one path component. The folder defaults to the location printed by
+worktrees path --default NAME. Give --path to choose a different folder.
+Relative paths and revisions are resolved from the calling directory.`,
 		Args: cobra.ExactArgs(1),
 	}
 	cmd.Flags().StringVar(&base, "base", worktree.Trunk, "start on the revision `REV`")
+	cmd.Flags().StringVar(&destination, "path", "", "create the worktree at `DIR`")
+	if err := cmd.MarkFlagDirname("path"); err != nil {
+		panic(err)
+	}
 	cmd.Flags().BoolVarP(&isShown, "open", "o", false, "open the new worktree in Rex")
 	cmd.Flags().BoolVarP(&inBackground, "background", "b", false, "create the new worktree's Rex session without showing it")
 	cmd.MarkFlagsMutuallyExclusive("open", "background")
@@ -34,7 +40,11 @@ it with -o or -b. NAME is one path component.`,
 	}
 
 	cmd.RunE = r.start(func(args []string) error {
-		w, err := r.create(args[0], base)
+		if cmd.Flags().Changed("path") && destination == "" {
+			return errors.New("--path requires a nonempty directory name")
+		}
+
+		w, err := r.create(args[0], base, destination)
 		if err != nil {
 			return err
 		}
@@ -69,7 +79,7 @@ func openCommand(w worktree.Worktree, apps []*surface.App, inBackground bool) st
 
 // create creates the worktree name of the current repository on the revision base. It
 // registers the repository first if need be, under the name of its folder.
-func (r *run) create(name, base string) (worktree.Worktree, error) {
+func (r *run) create(name, base, destination string) (worktree.Worktree, error) {
 	if err := worktree.CheckName(name); err != nil {
 		return worktree.Worktree{}, err
 	}
@@ -92,7 +102,7 @@ func (r *run) create(name, base string) (worktree.Worktree, error) {
 		return worktree.Worktree{}, err
 	}
 
-	w, err := worktree.Create(repository, name, base, r.dir, r.cmd.ErrOrStderr())
+	w, err := worktree.Create(repository, name, base, destination, r.dir, r.cmd.ErrOrStderr())
 	if w.Path != "" {
 		r.SetTarget(w)
 	}
@@ -109,7 +119,7 @@ func (r *run) registerForAdd(checkout, name string) (worktree.Repository, error)
 		// add has no option for the repository name.
 		command: func(repository string) string {
 			return shell.Command("worktrees", "repo", "add", "--name", repository) +
-				"; then run: " + shell.Command("worktrees", "add", name)
+				"; then run: " + r.retryAdd(name)
 		},
 	})
 	if err != nil {
@@ -122,6 +132,19 @@ func (r *run) registerForAdd(checkout, name string) (worktree.Repository, error)
 	r.note("%s", done.report)
 
 	return done.repository, nil
+}
+
+// retryAdd preserves the requested checkout and session after a registration conflict.
+func (r *run) retryAdd(name string) string {
+	args := []string{"worktrees", "add", name}
+	flags := r.cmd.Flags()
+	for _, key := range []string{"path", "base", "open", "background", "json"} {
+		if flags.Changed(key) {
+			args = append(args, "--"+key+"="+flags.Lookup(key).Value.String())
+		}
+	}
+
+	return shell.Command(args...)
 }
 
 // checkNewLabel fails when a worktree of the repository with this name cannot be open
