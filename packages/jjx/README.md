@@ -5,11 +5,10 @@ dotfiles.
 
 ## Commands
 
-| Command    | Purpose                                                      |
-| ---------- | ------------------------------------------------------------ |
-| `bookmark` | Back up and land bookmarks.                                  |
-| `ensure`   | Initialize or validate jj state in an existing Git checkout. |
-| `pull`     | Fetch, then rebase unpushed work onto what it sits on.       |
+| Command    | Purpose                                                |
+| ---------- | ------------------------------------------------------ |
+| `bookmark` | Back up and land bookmarks.                            |
+| `pull`     | Fetch, then rebase unpushed work onto what it sits on. |
 
 Explore the command tree:
 
@@ -65,16 +64,7 @@ default remotes when there are none. It takes no arguments and acts on the
 workspace in `JJ_WORKSPACE_ROOT` when set, as `jj util exec` sets it, else the
 repository in the current directory.
 
-## Checkout setup
-
-Use `jjx ensure` directly when a checkout does not yet have jj state:
-
-```console
-$ jjx ensure /path/to/checkout
-```
-
-The path defaults to the current directory. See [ensure.md](ensure.md) for
-checkout setup and linked-worktree safety.
+Use [jj-ensure](../jj-ensure/README.md) to prepare a Git checkout for jj.
 
 ## Workspaces
 

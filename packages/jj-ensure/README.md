@@ -1,6 +1,6 @@
-# `jjx ensure`
+# `jj-ensure`
 
-`jjx ensure` makes an existing Git checkout usable with
+`jj-ensure` makes an existing Git checkout usable with
 [jj](https://jj-vcs.github.io/) by validating or creating a matching jj
 workspace, then keeping jj's commit identity in agreement with Git's. It is
 idempotent and deliberately conservative: a compatible workspace passes through
@@ -9,7 +9,7 @@ the only automatic repair is a narrowly authenticated fix for one relocation
 scenario.
 
 ```console
-$ jjx ensure [PATH] [--dry-run]
+$ jj-ensure [PATH] [--dry-run]
 ```
 
 `PATH` defaults to the current directory and may be anywhere inside the
@@ -56,16 +56,16 @@ own working copy, operation log, and bookmarks) while all worktrees keep sharing
 the primary repository's object database.
 
 This is an **unsupported jj compatibility mechanism**, not a documented jj
-feature, so `jjx ensure` refuses to treat path names as proof of identity.
+feature, so `jj-ensure` refuses to treat path names as proof of identity.
 Discovery requires the checkout to appear exactly once in `git worktree list`,
 and for linked worktrees the private Git directory reached through the checkout
 must be the same filesystem object as the one reached through that registration.
-Retest `jjx ensure` after jj upgrades.
+Retest `jj-ensure` after jj upgrades.
 
 ### The identity marker
 
 When a linked workspace is initialized (or a compatible legacy one is enrolled),
-`jjx ensure` writes a marker file, `jj-ensure-target`, into the worktree's
+`jj-ensure` writes a marker file, `jj-ensure-target`, into the worktree's
 private Git directory. It records the authenticated attachment target — the
 private Git directory itself, as raw filesystem bytes. A marker for another path
 is never overwritten, and advances only after a successful relocation repair.
@@ -75,7 +75,7 @@ workspace rather than to some unrelated repository.
 ## Shared workspaces
 
 Shared workspaces are always colocated: `worktrees add` passes `--colocate`, and
-`jjx ensure` rejects a workspace without `.git`. `jj workspace add` in a
+`jj-ensure` rejects a workspace without `.git`. `jj workspace add` in a
 colocated repository creates a linked Git worktree whose jj workspace shares the
 original workspace's jj repository: one operation log, one set of bookmarks, one
 repository config. jj marks such a workspace by making `.jj/repo` a regular file
@@ -90,16 +90,16 @@ workspaces besides the default one only since 0.46.0; an older jj does not treat
 the workspace as colocated, so it never updates the worktree's Git `HEAD`. After
 an older jj moves `@`, the next command from jj 0.46.0 or later imports the
 stale `HEAD` and rebuilds `@` on the old commit while keeping the working-copy
-files, so `@` appears to revert everything in between. `jjx ensure` does not
+files, so `@` appears to revert everything in between. `jj-ensure` does not
 detect a stale `HEAD`.
 
-`jjx ensure` treats a `.jj/repo` file as a shared workspace and accepts it
+`jj-ensure` treats a `.jj/repo` file as a shared workspace and accepts it
 unchanged once jj reports the checkout as its root and a backend whose Git
 common directory is this checkout's. Anything else, such as a pointer to a
 repository backed by a different Git repository, fails validation. A shared
 workspace gets no identity marker, because relocation repair does not apply to
 it, and no identity mirroring, because its repository-local jj config is the
-shared repository's config, which `jjx ensure` mirrors whenever it runs in the
+shared repository's config, which `jj-ensure` mirrors whenever it runs in the
 workspace that owns the repository.
 
 ## Relocation repair
@@ -110,11 +110,11 @@ private Git directory. Recovery order matters:
 
 1. Run `git worktree repair` so Git itself can identify the linked worktree's
    new private directory.
-2. Run `jjx ensure` in the linked worktree.
+2. Run `jj-ensure` in the linked worktree.
 
-`jjx ensure` rewrites `git_target` only when every check agrees: the workspace
-is a linked worktree, the stale target no longer exists on disk, it exactly
-matches the recorded identity marker, both old and new paths end in the same
+`jj-ensure` rewrites `git_target` only when every check agrees: the workspace is
+a linked worktree, the stale target no longer exists on disk, it exactly matches
+the recorded identity marker, both old and new paths end in the same
 `worktrees/<name>` pair sitting under a directory named `.git`, and the new path
 sits under Git's currently discovered common directory. A target that still
 exists points somewhere real but incompatible — that is not evidence of
@@ -134,7 +134,7 @@ Git resolves the correct per-worktree identity through `includeIf gitdir:`
 conditions, which key off the private Git directory. jj's config scoping keys
 off the workspace checkout path instead, so a worktree checked out under an
 unrelated directory would fall back to jj's default identity. To keep the two in
-agreement wherever the checkout lives, `jjx ensure` reads Git's resolved
+agreement wherever the checkout lives, `jj-ensure` reads Git's resolved
 `user.name`, `user.email`, and SSH signing selection and writes them into the
 workspace's `--repo` jj config:
 
@@ -156,7 +156,7 @@ pre-existing workspace's commits are never rewritten.
 after initializing over a checkout with a remote, the default branch shows up as
 an untracked `name@origin` and pulls would not update a local bookmark until you
 ran `jj bookmark track` by hand. After a **fresh initialization only**,
-`jjx ensure` runs that command for you.
+`jj-ensure` runs that command for you.
 
 The default branch is taken from the remote `HEAD` that Git records locally in
 `refs/remotes/<remote>/HEAD` — the same signal jj's own `trunk()` detection

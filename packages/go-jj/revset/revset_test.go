@@ -7,7 +7,7 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 )
 
 func TestMain(m *testing.M) {
@@ -58,5 +58,20 @@ func TestOne(t *testing.T) {
 	}
 	if _, err := revset.One(repo.Path, "nothing", "commit_id"); err == nil || errors.Is(err, revset.ErrNotOne) {
 		t.Errorf("got %v for a revision that does not exist", err)
+	}
+}
+
+func TestOneCountsRevisionsRegardlessOfFieldContents(t *testing.T) {
+	t.Parallel()
+	repo := jjtest.Init(t)
+	repo.Run(t, "new", "main", "-m", "first\nsecond")
+	if got, err := revset.One(repo.Path, "@", "description"); err != nil || got != "first\nsecond\n" {
+		t.Errorf("multiline description: %q, %v", got, err)
+	}
+	if got, err := revset.One(repo.Path, "root()", "description"); err != nil || got != "" {
+		t.Errorf("empty description: %q, %v", got, err)
+	}
+	if _, err := revset.One(repo.Path, "root() | @", "description.first_line()"); !errors.Is(err, revset.ErrNotOne) {
+		t.Errorf("two revisions: %v", err)
 	}
 }

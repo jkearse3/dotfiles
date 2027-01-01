@@ -31,13 +31,13 @@ func RemoteBookmark(name, remote string) string {
 // Each returns field, which is a template, for each revision in revset, in the order of jj
 // log. Options are more options for that.
 func Each(dir, revset, field string, options ...string) ([]string, error) {
-	args := append([]string{"log", "--no-graph", "-r", revset, "-T", field + ` ++ "\n"`}, options...)
+	args := append([]string{"log", "--no-graph", "-r", revset, "-T", "json(stringify(" + field + `)) ++ "\n"`}, options...)
 	output, err := jj.Run(dir, args...)
 	if err != nil {
 		return nil, err
 	}
 
-	return strings.FieldsFunc(output, func(r rune) bool { return r == '\n' }), nil
+	return jj.Decode[string](output)
 }
 
 // One returns field for the only revision in revset, and the error is ErrNotOne when there

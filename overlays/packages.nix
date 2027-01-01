@@ -53,15 +53,16 @@ let
       go-modules = final.callPackage ../packages/go-modules/package.nix { };
       go-realpath = final.callPackage ../packages/go-realpath/package.nix { inherit mkGoLibrary; };
       go-shell = final.callPackage ../packages/go-shell/package.nix { inherit mkGoLibrary; };
-      jjx = final.callPackage ../packages/jjx/package.nix {
+      jj-ensure = final.callPackage ../packages/jj-ensure/package.nix {
         inherit
           go-git
           go-jj
           go-jj-checkout
-          go-realpath
-          go-shell
           mkGoCli
           ;
+      };
+      jjx = final.callPackage ../packages/jjx/package.nix {
+        inherit go-git go-jj mkGoCli;
       };
       margin = final.callPackage ../packages/margin/package.nix {
         inherit

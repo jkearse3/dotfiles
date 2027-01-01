@@ -6,7 +6,7 @@
 {
   fzf,
   git,
-  jjx,
+  jj-ensure,
   jq,
   jujutsu,
   lib,
@@ -38,7 +38,7 @@ runCommand "neovim"
       jujutsu
       fzf
       jq
-      jjx
+      jj-ensure
     ];
   }
   ''

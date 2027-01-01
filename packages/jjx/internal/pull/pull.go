@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/terminal"
 )
 

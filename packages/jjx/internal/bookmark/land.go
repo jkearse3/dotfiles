@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 )
 
 // Landing is a move of a bookmark to the end of a stack that starts on it.

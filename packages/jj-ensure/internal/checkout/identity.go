@@ -8,7 +8,7 @@ import (
 
 	git "github.com/jkearse3/dotfiles/packages/go-git"
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 )
 
 // identity is the author that Git has for a checkout, whose configuration can depend on

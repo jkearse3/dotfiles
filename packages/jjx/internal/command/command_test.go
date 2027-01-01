@@ -86,7 +86,6 @@ func TestUnusableCommandLines(t *testing.T) {
 		{"nope", "unknown command"},
 		{"bookmark nope", "unknown command"},
 		{"bookmark land one two", "accepts at most 1 arg(s), received 2"},
-		{"ensure one two", "accepts at most 1 arg(s), received 2"},
 	} {
 		got := d.run(strings.Fields(test.args)...)
 		if got.Status != 2 || got.Stdout != "" || !strings.Contains(got.Stderr, test.problem) {
@@ -117,7 +116,6 @@ func TestCompletions(t *testing.T) {
 		{"bookmark land --onto", local},
 		{"bookmark backup", all},
 		{"bookmark backup --remote", remotes},
-		{"ensure", nil},
 	} {
 		got, _ := clitest.Complete(t, command.New(d.env()), append(strings.Fields(test.args), "")...)
 		if !slices.Equal(got, test.want) {

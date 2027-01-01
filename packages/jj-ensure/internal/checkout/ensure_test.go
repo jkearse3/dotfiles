@@ -9,7 +9,7 @@ import (
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/checkout"
+	"github.com/jkearse3/dotfiles/packages/jj-ensure/internal/checkout"
 )
 
 // newRepo returns the path of a new Git repository without jj.

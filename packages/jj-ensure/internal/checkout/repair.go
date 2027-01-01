@@ -21,9 +21,9 @@ func (c checkout) isMarked() (bool, error) {
 	case errors.Is(err, os.ErrNotExist):
 		return false, nil
 	case err != nil:
-		return false, fmt.Errorf("could not inspect jjx ensure attachment identity: %w", err)
+		return false, fmt.Errorf("could not inspect jj-ensure attachment identity: %w", err)
 	case recorded != c.GitDir:
-		return false, errors.New("the Git worktree has an incompatible jjx ensure attachment identity")
+		return false, errors.New("the Git worktree has an incompatible jj-ensure attachment identity")
 	default:
 		return true, nil
 	}
@@ -36,7 +36,7 @@ func (c checkout) mark() error {
 		return err
 	}
 	if err := replace(c.markerPath(), c.GitDir); err != nil {
-		return fmt.Errorf("could not record jjx ensure attachment identity: %w", err)
+		return fmt.Errorf("could not record jj-ensure attachment identity: %w", err)
 	}
 
 	return nil

@@ -4,5 +4,5 @@
 {
   # Runs the Neovim configuration's plenary specs on the plugin derivations
   # Home Manager installs (`plugins.nix`).
-  lua-specs = pkgs.callPackage ./nvim/tests/check.nix { inherit (pkgs.repo) jjx; };
+  lua-specs = pkgs.callPackage ./nvim/tests/check.nix { inherit (pkgs.repo) jj-ensure; };
 }

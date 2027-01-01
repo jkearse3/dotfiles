@@ -7,7 +7,7 @@ import (
 
 	git "github.com/jkearse3/dotfiles/packages/go-git"
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 )
 
 // remoteBookmark is a bookmark on a remote.

@@ -24,7 +24,7 @@ function M.template(populate)
 			template = vim.fn.tempname()
 			assert.are.equal(1, vim.fn.mkdir(template))
 			command(template, { "git", "init", "--quiet" })
-			command(template, { "jjx", "ensure" })
+			command(template, { "jj-ensure" })
 			populate(template, jj_in(template))
 		end
 

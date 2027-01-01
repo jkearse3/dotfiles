@@ -64,7 +64,7 @@ describe("JJ review comment inventory", function()
 		vim.notify = function() end
 
 		command({ "git", "init", "--quiet" })
-		command({ "jjx", "ensure" })
+		command({ "jj-ensure" })
 		vim.fn.writefile({ "x" }, repo .. "/file.txt")
 		jj("describe", "-m", "landed")
 		landed = change_id()

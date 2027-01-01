@@ -114,15 +114,15 @@ machine needs only Nix. Until Home Manager writes the binary cache into the
 user's Nix configuration, pass `--accept-flake-config` so Nix uses the cache
 declared in `flake.nix`.
 
-The development shell supplies Jujutsu and `jjx` before Home Manager installs
-them:
+The development shell supplies Jujutsu and `jj-ensure` before Home Manager
+installs them:
 
 ```sh
 cd "$HOME/dotfiles"
-nix develop --accept-flake-config --command jjx ensure
+nix develop --accept-flake-config --command jj-ensure
 ```
 
-`jjx ensure` creates the colocated Jujutsu workspace that the `nix` wrapper
+`jj-ensure` creates the colocated Jujutsu workspace that the `nix` wrapper
 snapshots and `nix run .#flake-update` commits to.
 
 List the available blueprints:

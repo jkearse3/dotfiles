@@ -9,7 +9,7 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/checkout"
+	"github.com/jkearse3/dotfiles/packages/jj-ensure/internal/checkout"
 )
 
 func TestTracksTheDefaultBookmark(t *testing.T) {

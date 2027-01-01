@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
 )
 
 var now = time.Date(2026, 1, 2, 4, 5, 6, 0, time.FixedZone("", 3600))

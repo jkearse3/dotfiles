@@ -6,7 +6,7 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/checkout"
+	"github.com/jkearse3/dotfiles/packages/jj-ensure/internal/checkout"
 )
 
 // checkFailed checks that Ensure fails for dir, for the reason problem.
@@ -106,7 +106,7 @@ func TestIdentityOfALinkedWorktree(t *testing.T) {
 	checkSettings(t, linked, "user.name = \"Tess\"\nuser.email = \"tess@example.com\"\n"+unsigned)
 }
 
-// Such as those of git -c, which Git also gives to an alias that runs jjx.
+// Such as those of git -c, which Git also gives to an alias that runs jj-ensure.
 func TestIdentityFromTheEnvironment(t *testing.T) {
 	repo := newRepo(t)
 	t.Setenv("GIT_CONFIG_PARAMETERS", "'user.email'='other@example.com'")

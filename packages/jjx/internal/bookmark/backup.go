@@ -8,7 +8,7 @@ import (
 	"time"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
+	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
 )
 
 // Backup fetches the bookmark name from remote and gives its revision there a local

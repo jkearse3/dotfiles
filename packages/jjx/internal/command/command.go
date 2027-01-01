@@ -31,7 +31,6 @@ func New(env Env) *cobra.Command {
 
 	root.AddCommand(
 		newGroup("bookmark", "back up and land bookmarks", newBackup(env), newLand(env)),
-		newEnsure(),
 		newPull(env),
 	)
 
@@ -74,9 +73,4 @@ func printLines(cmd *cobra.Command, lines ...string) error {
 	}
 
 	return nil
-}
-
-// warner returns a function that prints a warning.
-func warner(cmd *cobra.Command) func(error) {
-	return func(err error) { cmd.PrintErrf("jjx: warning: %v\n", err) }
 }

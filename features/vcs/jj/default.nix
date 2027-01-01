@@ -1,6 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = [
+    pkgs.repo.jj-ensure
     pkgs.repo.jjx
   ];
 
