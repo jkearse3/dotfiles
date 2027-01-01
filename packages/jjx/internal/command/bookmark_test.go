@@ -13,7 +13,6 @@ func TestQueries(t *testing.T) {
 	d.repo.Run(t, "bookmark", "create", "also", "-r", "one")
 
 	d.print(t, "main\n", "bookmark", "default")
-	d.print(t, "two\nalso,one\nmain\n", "bookmark", "stacked")
 	d.fail(t, 1, "multiple bookmarks found:\nalso\none\n", "bookmark", "previous")
 }
 

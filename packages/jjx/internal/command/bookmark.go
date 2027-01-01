@@ -19,7 +19,6 @@ func newQueries(env Env) []*cobra.Command {
 	}{
 		{"default", "print the bookmark on trunk()", one(bookmark.Trunk)},
 		{"previous", "print the bookmark that the current one is stacked on", one(bookmark.Previous)},
-		{"stacked", "print the bookmarks from the current revision to trunk()", stackLines},
 	} {
 		commands = append(commands, &cobra.Command{
 			Use:   query.name,
@@ -54,17 +53,6 @@ func one(find func(dir string) (string, error)) func(dir string) ([]string, erro
 
 		return []string{name}, nil
 	}
-}
-
-// stackLines returns the bookmarks of the stack, those on one revision in one line.
-func stackLines(dir string) ([]string, error) {
-	stack, err := bookmark.Stack(dir)
-	lines := make([]string, len(stack))
-	for i, names := range stack {
-		lines[i] = strings.Join(names, ",")
-	}
-
-	return lines, err
 }
 
 func newBackup(env Env) *cobra.Command {
