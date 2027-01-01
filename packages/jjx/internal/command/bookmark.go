@@ -17,7 +17,6 @@ func newQueries(env Env) []*cobra.Command {
 		name, short string
 		find        func(dir string) ([]string, error)
 	}{
-		{"default", "print the bookmark on trunk()", one(bookmark.Trunk)},
 		{"previous", "print the bookmark that the current one is stacked on", one(bookmark.Previous)},
 	} {
 		commands = append(commands, &cobra.Command{
