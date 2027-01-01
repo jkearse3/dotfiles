@@ -30,8 +30,4 @@ func TestWorkspaces(t *testing.T) {
 		t.Error("the workspace is still there")
 	}
 	d.fail(t, 1, d.repo.Path+" is not a workspace created by jj workspace add", "workspace", "remove", d.repo.Path)
-
-	folder := filepath.Join(os.Getenv("HOME"), ".worktrees", "_", d.repo.Path)
-	d.print(t, folder+"\n", "workspace", "path")
-	d.print(t, filepath.Join(folder, "w")+"\n", "workspace", "path", "w")
 }

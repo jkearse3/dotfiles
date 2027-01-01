@@ -6,7 +6,6 @@ import (
 	"github.com/spf13/cobra"
 
 	cli "github.com/jkearse3/dotfiles/packages/go-cli"
-	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/checkout"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/workspace"
 )
@@ -59,35 +58,6 @@ workspace that gets no Git worktree. Run the command inside of the repository, a
 	completeFlag(cmd, "sparse-patterns", cobra.FixedCompletions([]string{"copy", "full", "empty"}, cobra.ShellCompDirectiveNoFileComp))
 
 	return cmd
-}
-
-func newPath(env Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "path [NAME]",
-		Short: "print where workspace add puts a workspace",
-		Long: `Print where workspace add --name NAME puts a workspace of the current repository,
-whether or not it exists. Without NAME, print the folder that these are in. This is
-the same in all workspaces of the repository.`,
-		Args: cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			dir, err := env.Dir()
-			if err != nil {
-				return err
-			}
-
-			var path string
-			if len(args) == 0 {
-				path, err = jj.DefaultWorkspaceFolder(dir)
-			} else {
-				path, err = jj.DefaultWorkspacePath(dir, args[0])
-			}
-			if err != nil {
-				return err
-			}
-
-			return printLines(cmd, path)
-		},
-	}
 }
 
 func newRemove() *cobra.Command {

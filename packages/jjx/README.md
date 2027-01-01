@@ -10,7 +10,7 @@ dotfiles.
 | `bookmark`    | Query, select, back up, push, rebase, and land bookmarks.    |
 | `change`      | Interactively select a change.                               |
 | `description` | Format a revision description.                               |
-| `workspace`   | Create, locate, and remove prepared jj workspaces.           |
+| `workspace`   | Create and remove prepared jj workspaces.                    |
 | `worktree`    | Interactively select a Git worktree.                         |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
@@ -88,17 +88,17 @@ folder, such as one `jj workspace rename` renamed, which keeps its folder, or
 saying that none of the repository's workspaces does; an existing empty folder
 is used. A given destination is used as is, as `jj workspace add` uses it.
 
-`jjx workspace path NAME` prints that location for `NAME` without creating
-anything, and `jjx workspace path` prints the repository's
-`~/.worktrees/<repository>` folder, so other tools find these workspaces by
-asking jjx instead of repeating the rule.
+Use [worktrees path --default](../worktrees/README.md#find-a-path) to predict
+the destination before creation. For an existing registered worktree,
+`worktrees path NAME` prints its actual location even after a rename.
 
-It runs `codex-worktree prepare` to inherit Codex skill overrides for the new
-workspace. A failure here produces a warning. Next, `worktree-include` copies
-the local files selected by the primary checkout’s `.worktreeinclude`, and
-`direnv-worktree prepare` authorizes the workspace’s `.envrc` when enabled. The
-workspace root goes to stdout. If either of these last two steps fails, the
-workspace is kept and the error names the commands to rerun.
+`jjx workspace add` runs `codex-worktree prepare` to inherit Codex skill
+overrides for the new workspace. A failure here produces a warning. Next,
+`worktree-include` copies the local files selected by the primary checkout’s
+`.worktreeinclude`, and `direnv-worktree prepare` authorizes the workspace’s
+`.envrc` when enabled. The workspace root goes to stdout. If either of these
+last two steps fails, the workspace is kept and the error names the commands to
+rerun.
 
 `jjx workspace add` creates only colocated workspaces: it always passes
 `--colocate` to `jj workspace add` and rejects `--no-colocate`. If the new
