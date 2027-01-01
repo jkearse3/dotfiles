@@ -29,7 +29,7 @@ var preparations = [][]string{
 // workspace, whose root it returns. The programs run with the streams, and warn gets why
 // one of those that prepare it cannot run.
 //
-// With a name but no destination in args, the workspace goes where DefaultPath says. It
+// With a name but no destination in args, the workspace goes where jj.DefaultWorkspacePath says. It
 // has to get a Git worktree. Add never removes a workspace that jj added.
 func Add(dir string, args []string, streams terminal.Streams, warn func(error)) (string, error) {
 	given, err := parse(args)
@@ -107,8 +107,8 @@ func prepare(dir, root string, streams terminal.Streams, warn func(error)) error
 // newDestination returns the default path of the new workspace name, and creates the
 // folders above it.
 func newDestination(dir, name string) (string, error) {
-	path, err := DefaultPath(dir, name)
-	if errors.Is(err, errNoFolderName) {
+	path, err := jj.DefaultWorkspacePath(dir, name)
+	if errors.Is(err, jj.ErrNoFolderName) {
 		return "", fmt.Errorf("%w; give a destination", err)
 	}
 	if err != nil {
@@ -159,43 +159,6 @@ func nameOf(dir, root string) (string, error) {
 	}
 
 	return "", nil
-}
-
-// DefaultPath returns where Add puts the workspace name, whether or not it exists.
-func DefaultPath(dir, name string) (string, error) {
-	if name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
-		return "", fmt.Errorf("workspace name %q %w", name, errNoFolderName)
-	}
-
-	folder, err := DefaultFolder(dir)
-	if err != nil {
-		return "", err
-	}
-
-	return filepath.Join(folder, name), nil
-}
-
-var errNoFolderName = errors.New("cannot name a folder under ~/.worktrees")
-
-// DefaultFolder returns the folder of the default paths for the repository that the
-// folder dir is in: ~/.worktrees, and in it the path of the main checkout from the home
-// directory, or below _ its absolute path when it is not in there.
-func DefaultFolder(dir string) (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	checkout, err := jj.MainCheckout(dir)
-	if err != nil {
-		return "", err
-	}
-
-	repository, err := filepath.Rel(realpath.Resolve(home), checkout)
-	if err != nil || !filepath.IsLocal(repository) {
-		repository = filepath.Join("_", checkout)
-	}
-
-	return filepath.Join(home, ".worktrees", repository), nil
 }
 
 // Remove removes the workspace at root with all that is in it, after jj took a snapshot

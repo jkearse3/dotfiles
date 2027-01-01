@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	cli "github.com/jkearse3/dotfiles/packages/go-cli"
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/checkout"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/workspace"
 )
@@ -76,9 +77,9 @@ the same in all workspaces of the repository.`,
 
 			var path string
 			if len(args) == 0 {
-				path, err = workspace.DefaultFolder(dir)
+				path, err = jj.DefaultWorkspaceFolder(dir)
 			} else {
-				path, err = workspace.DefaultPath(dir, args[0])
+				path, err = jj.DefaultWorkspacePath(dir, args[0])
 			}
 			if err != nil {
 				return err

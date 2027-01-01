@@ -75,3 +75,41 @@ func MainCheckout(dir string) (string, error) {
 
 	return filepath.Dir(filepath.Dir(realpath.Resolve(store))), nil
 }
+
+// DefaultWorkspacePath returns the conventional path for a workspace named name, whether or not it exists.
+func DefaultWorkspacePath(dir, name string) (string, error) {
+	if name == "" || name == "." || name == ".." || strings.Contains(name, "/") {
+		return "", fmt.Errorf("workspace name %q %w", name, ErrNoFolderName)
+	}
+
+	folder, err := DefaultWorkspaceFolder(dir)
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(folder, name), nil
+}
+
+// ErrNoFolderName means a workspace name needs an explicit destination.
+var ErrNoFolderName = errors.New("cannot name a folder under ~/.worktrees")
+
+// DefaultWorkspaceFolder returns the folder of the default paths for the repository that the
+// folder dir is in: ~/.worktrees, and in it the path of the main checkout from the home
+// directory, or below _ its absolute path when it is not in there.
+func DefaultWorkspaceFolder(dir string) (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	checkout, err := MainCheckout(dir)
+	if err != nil {
+		return "", err
+	}
+
+	repository, err := filepath.Rel(realpath.Resolve(home), checkout)
+	if err != nil || !filepath.IsLocal(repository) {
+		repository = filepath.Join("_", checkout)
+	}
+
+	return filepath.Join(home, ".worktrees", repository), nil
+}

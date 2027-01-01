@@ -9,6 +9,7 @@ import (
 
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
+	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/terminal"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/workspace"
@@ -181,14 +182,14 @@ func TestDefaultPath(t *testing.T) {
 		inside:  filepath.Join(home, ".worktrees", "src", "app"),
 		outside: filepath.Join(home, ".worktrees", "_", outside.Path),
 	} {
-		got, err := workspace.DefaultFolder(repo.Path)
+		got, err := jj.DefaultWorkspaceFolder(repo.Path)
 		check(t, got, err, folder, "")
 
 		root, _, err := add(repo, "--name", "w")
 		check(t, root, err, filepath.Join(folder, "w"), "")
 
 		// It is the same from the new workspace.
-		got, err = workspace.DefaultPath(root, "other")
+		got, err = jj.DefaultWorkspacePath(root, "other")
 		check(t, got, err, filepath.Join(folder, "other"), "")
 	}
 
@@ -198,7 +199,7 @@ func TestDefaultPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", link)
-	got, err := workspace.DefaultFolder(inside.Path)
+	got, err := jj.DefaultWorkspaceFolder(inside.Path)
 	check(t, got, err, filepath.Join(link, ".worktrees", "src", "app"), "")
 }
 
@@ -207,18 +208,18 @@ func TestDefaultPathRefuses(t *testing.T) {
 
 	repo := jjtest.Init(t)
 	for _, name := range []string{"", ".", "..", "a/b", "/"} {
-		got, err := workspace.DefaultPath(repo.Path, name)
+		got, err := jj.DefaultWorkspacePath(repo.Path, name)
 		check(t, got, err, "", "cannot name a folder under ~/.worktrees")
 	}
 
-	got, err := workspace.DefaultPath(t.TempDir(), "w")
+	got, err := jj.DefaultWorkspacePath(t.TempDir(), "w")
 	check(t, got, err, "", "is not in a jj repository")
 }
 
 func TestAddToAFolderThatExists(t *testing.T) {
 	repo := jjtest.Init(t)
 	t.Setenv("HOME", t.TempDir())
-	folder, err := workspace.DefaultFolder(repo.Path)
+	folder, err := jj.DefaultWorkspaceFolder(repo.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
