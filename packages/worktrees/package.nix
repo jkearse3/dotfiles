@@ -4,10 +4,10 @@
   go-fzf,
   go-git,
   go-jj,
+  go-jj-checkout,
   go-lsof,
   go-realpath,
   go-shell,
-  jjx,
   mkGoCli,
   worktree-include,
 }:
@@ -18,6 +18,7 @@
     go-fzf
     go-git
     go-jj
+    go-jj-checkout
     go-lsof
     go-realpath
     go-shell
@@ -26,7 +27,6 @@
   runtimeInputs = [
     codex-worktree
     direnv-worktree
-    jjx
     worktree-include
   ];
 

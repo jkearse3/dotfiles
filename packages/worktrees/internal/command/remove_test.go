@@ -119,21 +119,38 @@ func TestRemoveNeedsToKnowWhatIsInUse(t *testing.T) {
 	}
 }
 
-// jjx has reasons of its own to refuse, which the user is to hear before they confirm.
-func TestRemovePreviewsWhatJjxWould(t *testing.T) {
+func TestRemoveRefusesLFSBeforeConfirmation(t *testing.T) {
+	t.Parallel()
 	d := newDesk(t, rextest.Session{ID: "s1", Label: "repo/side"})
-	d.add(t, "side")
-
-	t.Setenv("PATH", pathWith(t, "jjx", "echo \"no: $3\" >&2; exit 1\n"))
+	side := d.add(t, "side")
+	clitest.WriteFile(t, filepath.Join(side.Path, ".gitattributes"), "*.bin filter=lfs\n")
 	d.stdin = "y\n"
-	for _, option := range []string{"--dry-run", "--json"} {
-		got := d.refuse(t, []string{"remove", "side", "--close", "--dry-run", option}, "no: --dry-run\n", "worktrees: jjx workspace remove failed; see its output above\n")
-		if strings.Contains(got, "Remove repo/side") {
+	for _, options := range [][]string{{"--dry-run"}, {"--dry-run", "--json"}, nil} {
+		got := d.refuse(t, append([]string{"remove", "side", "--close"}, options...), "jj does not support Git LFS")
+		if strings.Contains(got, "Proceed") || !isThere(side.Path) {
 			t.Errorf("got %s", got)
 		}
 	}
-	if got := d.refuse(t, []string{"remove", "side", "--close"}, "no: --dry-run\n"); strings.Contains(got, "Proceed") {
-		t.Errorf("got %s", got)
+	d.rex.CheckChanges(t)
+}
+
+func TestRemoveRequiresRegularRepositoryPointer(t *testing.T) {
+	t.Parallel()
+	d := newDesk(t, rextest.Session{ID: "s1", Label: "repo/side"})
+	side := d.add(t, "side")
+	pointer := filepath.Join(side.Path, ".jj", "repo")
+	if err := os.Rename(pointer, pointer+".original"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(pointer+".original", pointer); err != nil {
+		t.Fatal(err)
+	}
+	d.stdin = "y\n"
+	for _, args := range [][]string{{"remove", "side", "--close", "--dry-run"}, {"remove", "side", "--close"}} {
+		d.refuse(t, args, "is not the root of an added jj workspace")
+	}
+	if !isThere(side.Path) {
+		t.Error("the checkout is gone")
 	}
 	d.rex.CheckChanges(t)
 }
@@ -421,6 +438,10 @@ func TestRemoveStopsWhenThePlanIsNoLongerTrue(t *testing.T) {
 			t.Helper()
 			clitest.WriteFile(t, filepath.Join(d.dir, "late"), "")
 		}, "worktrees remove repo/side --close"},
+		"new LFS filter": {func(t *testing.T, d *desk) {
+			t.Helper()
+			clitest.WriteFile(t, filepath.Join(d.dir, ".gitattributes"), "*.bin filter=lfs\n")
+		}, "jj does not support Git LFS, which %s sets up"},
 		"another name": {func(t *testing.T, d *desk) {
 			t.Helper()
 			d.succeed(t, "rename", "side", "other")
@@ -434,7 +455,8 @@ func TestRemoveStopsWhenThePlanIsNoLongerTrue(t *testing.T) {
 			d.dir = side.Path
 
 			result := d.runWithAnswer(t, func() { tt.change(t, d) }, "remove", "side", "--close")
-			if result.Status != 1 || !strings.HasSuffix(result.Stderr, ": "+tt.want+"\n") || !isThere(side.Path) {
+			want := strings.ReplaceAll(tt.want, "%s", filepath.Join(side.Path, ".gitattributes"))
+			if result.Status != 1 || !strings.HasSuffix(result.Stderr, ": "+want+"\n") || !isThere(side.Path) {
 				t.Errorf("got %+v; want %s", result, tt.want)
 			}
 			if slices.Contains(d.rex.Changes, "kill s1") {

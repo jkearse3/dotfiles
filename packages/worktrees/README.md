@@ -22,6 +22,11 @@ the calling checkout. By default, `add` starts on `trunk()` and uses the folder
 printed by `worktrees path --default NAME`. The repository is registered
 automatically with either location.
 
+Use the current name for removal. After `worktrees rename auth login`,
+`worktrees remove login --dry-run` shows the original `../scratch` folder.
+Removal requires a registered repository and deletes ignored files too. Bookmark
+work you want to keep before removing the checkout.
+
 Interactive `open` defaults to the calling app. Outside Rex, use
 `worktrees open login --app rex`. With no target, `open` offers a picker. The
 other commands on existing worktrees use the current worktree and fall back to

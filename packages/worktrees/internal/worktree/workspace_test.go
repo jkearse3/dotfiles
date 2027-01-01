@@ -159,13 +159,21 @@ func TestRenameAndDelete(t *testing.T) {
 
 	clitest.WriteFile(t, filepath.Join(side, "edited"), "")
 	jjtest.At(side).Run(t, "bookmark", "create", "kept", "-r", "@")
-	for _, dryRun := range []bool{true, false} {
-		if err := worktree.Delete(renamed, dryRun, t.Output()); err != nil {
-			t.Fatal(err)
+	repositories := []worktree.Repository{repository}
+	for _, invalid := range []worktree.Worktree{w, {Repository: "other", Name: renamed.Name, Path: side}, {Repository: "repo", Name: "taken", Path: side}} {
+		if err := worktree.CheckRemoval(invalid, repositories); err == nil {
+			t.Errorf("accepted %+v", invalid)
 		}
-		if _, err := os.Stat(side); (err == nil) != dryRun {
-			t.Errorf("dry run %t: got %v", dryRun, err)
-		}
+	}
+	if err := worktree.CheckRemoval(renamed, repositories); err != nil {
+		t.Fatal(err)
+	}
+	// A failed diagnostic write after jj succeeds must still count as removal.
+	if err := worktree.Delete(renamed, repositories, failedWriter{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(side); !os.IsNotExist(err) {
+		t.Errorf("after removal: %v", err)
 	}
 	if listed, err := worktree.List(repository); len(listed) != 1 || err != nil {
 		t.Errorf("got %+v, %v", listed, err)
@@ -174,7 +182,11 @@ func TestRenameAndDelete(t *testing.T) {
 		t.Errorf("the bookmark has %q", files)
 	}
 
-	if err := worktree.Delete(worktree.Worktree{Path: repo.Path}, true, t.Output()); err == nil {
+	if err := worktree.CheckRemoval(worktree.Worktree{Repository: "repo", Name: "default", Path: repo.Path}, repositories); err == nil {
 		t.Error("the main checkout: got no error")
 	}
 }
+
+type failedWriter struct{}
+
+func (failedWriter) Write([]byte) (int, error) { return 0, os.ErrClosed }

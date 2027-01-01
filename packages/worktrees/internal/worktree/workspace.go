@@ -1,17 +1,18 @@
 package worktree
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"syscall"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
+	jjcheckout "github.com/jkearse3/dotfiles/packages/go-jj-checkout"
 	shell "github.com/jkearse3/dotfiles/packages/go-shell"
 )
 
@@ -154,26 +155,57 @@ func Rename(w Worktree, name string) error {
 	return err
 }
 
-// Delete deletes the checkout of w with all that is in it, or with dryRun only checks
-// that jjx would. Its revisions stay in the repository, and jjx takes a snapshot of it
-// first. The messages of jjx go to progress.
-func Delete(w Worktree, dryRun bool, progress io.Writer) error {
-	args := []string{"workspace", "remove"}
-	if dryRun {
-		args = append(args, "--dry-run")
+// CheckRemoval verifies the checkout itself against the registered repository.
+// A stale workspace list can point at a different checkout in the same folder.
+func CheckRemoval(w Worktree, repositories []Repository) error {
+	c, err := jjcheckout.Inspect(w.Path)
+	if err != nil {
+		return err
 	}
-
-	cmd := exec.Command("jjx", append(args, "--", w.Path)...)
-	cmd.Dir = filepath.Dir(w.Path)
-	cmd.Stderr = progress
-	if err := cmd.Run(); err != nil {
-		if _, ok := errors.AsType[*exec.ExitError](err); ok {
-			return errors.New("jjx workspace remove failed; see its output above")
+	if c.SharedBackend == "" || !SameFolder(c.Root, w.Path) {
+		return fmt.Errorf("%s is not the root of an added jj workspace", w.Path)
+	}
+	repo, err := CurrentRepository(c.Root, repositories)
+	if err != nil {
+		return err
+	}
+	if repo.Name != w.Repository || SameFolder(repo.Checkout, c.Root) {
+		return fmt.Errorf("%s is not an added workspace of %s", c.Root, w.Repository)
+	}
+	workspaces, err := jj.Workspaces(c.Root)
+	if err != nil {
+		return err
+	}
+	mismatch := fmt.Errorf("jj workspace %s does not uniquely identify %s", w.Name, c.Root)
+	found := false
+	for _, workspace := range workspaces {
+		sameRoot := workspace.Root != "" && SameFolder(workspace.Root, c.Root)
+		if workspace.Name == w.Name || sameRoot {
+			if found || workspace.Name != w.Name || !sameRoot {
+				return mismatch
+			}
+			found = true
 		}
+	}
+	if !found {
+		return mismatch
+	}
+	return nil
+}
 
-		return fmt.Errorf("could not run jjx: %w", err)
+// Delete rechecks the target and runs jj outside the folder it will delete.
+// jj snapshots the workspace and retains its revisions.
+func Delete(w Worktree, repositories []Repository, progress io.Writer) error {
+	if err := CheckRemoval(w, repositories); err != nil {
+		return err
+	}
+	var diagnostics bytes.Buffer
+	if err := jj.RunWithProgress("/", &diagnostics, "workspace", "remove", "-R", w.Path, "--", w.Name); err != nil {
+		return err
 	}
 
+	// The directory is gone even if stderr fails. Report removal in the JSON result.
+	_, _ = diagnostics.WriteTo(progress)
 	return nil
 }
 

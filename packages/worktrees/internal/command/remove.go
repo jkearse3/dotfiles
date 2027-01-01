@@ -72,10 +72,8 @@ func (r *run) remove(w worktree.Worktree, isClosing, isNamed bool) error {
 		Surfaces: surface.Keys(closing),
 	}
 	needsConsent := r.IsUnattended() || isClosing || isInside && !isNamed
-	if needsConsent {
-		if plan.Checkout, err = r.checkoutID(w); err != nil {
-			return err
-		}
+	if plan.Checkout, err = r.checkoutID(w); err != nil {
+		return err
 	}
 	if r.IsUnattended() {
 		r.Result.Close = &isClosing
@@ -86,7 +84,7 @@ func (r *run) remove(w worktree.Worktree, isClosing, isNamed bool) error {
 		r.Result.DeletesIgnoredFiles = true
 	}
 
-	if err := r.previewRemoval(w, open, isClosing, needsConsent); err != nil || r.Result.DryRun {
+	if err := r.previewRemoval(w, open, isClosing); err != nil || r.Result.DryRun {
 		return err
 	}
 
@@ -107,7 +105,10 @@ func (r *run) remove(w worktree.Worktree, isClosing, isNamed bool) error {
 
 // previewRemoval says what remove will do, or fails if it cannot. A surface that is to
 // be closed is no blocker, nor are programs then, as these may be the ones in it.
-func (r *run) previewRemoval(w worktree.Worktree, open []surface.Open, isClosing, needsConsent bool) error {
+func (r *run) previewRemoval(w worktree.Worktree, open []surface.Open, isClosing bool) error {
+	if err := worktree.CheckRemoval(w, r.repositories); err != nil {
+		return err
+	}
 	running, err := r.processesIn(w)
 	if err != nil {
 		return err
@@ -129,12 +130,6 @@ func (r *run) previewRemoval(w worktree.Worktree, open []surface.Open, isClosing
 			options = []string{"--close"}
 		}
 		if err := r.checkRemovable(w, open, running, options...); err != nil {
-			return err
-		}
-	}
-
-	if r.Result.DryRun || needsConsent {
-		if err := worktree.Delete(w, true, r.cmd.ErrOrStderr()); err != nil {
 			return err
 		}
 	}
@@ -211,7 +206,7 @@ type removal struct {
 // program too, even if the app does not say so, and another process has to do it.
 func (r *run) finish(plan removal, isConfirmed bool) error {
 	if !isConfirmed {
-		return worktree.Delete(plan.Worktree, false, r.cmd.ErrOrStderr())
+		return r.deleteCheckout(plan)
 	}
 	if len(plan.Surfaces) == 0 {
 		return r.finishRemoval(plan)
@@ -283,6 +278,9 @@ func (r *run) finishRemoval(plan removal) error {
 	}
 
 	if len(open) > 0 {
+		if err := worktree.CheckRemoval(w, r.repositories); err != nil {
+			return err
+		}
 		if err := r.checkRemovable(w, nil, nil, "--close"); err != nil {
 			return err
 		}
@@ -307,11 +305,14 @@ func (r *run) finishRemoval(plan removal) error {
 	if err := r.checkRemovable(w, open, running); err != nil {
 		return err
 	}
+	return r.deleteCheckout(plan)
+}
+
+func (r *run) deleteCheckout(plan removal) error {
 	if err := r.checkCheckout(plan); err != nil {
 		return err
 	}
-
-	return worktree.Delete(w, false, r.cmd.ErrOrStderr())
+	return worktree.Delete(plan.Worktree, r.repositories, r.cmd.ErrOrStderr())
 }
 
 // checkCheckout fails when the worktree is no longer in the folder that the plan has.
