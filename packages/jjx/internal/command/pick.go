@@ -206,33 +206,3 @@ func detailLines(bookmarks []bookmark.Details) []string {
 
 	return lines
 }
-
-func newSelectChange(env Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "select",
-		Short: "print the ID of the change you pick",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := env.Dir()
-			if err != nil {
-				return err
-			}
-
-			var changes strings.Builder
-			jj := streams(cmd)
-			jj.Out = &changes
-			err = jj.Run(dir, "jj", "log", "--no-graph", "--color=always",
-				"-T", `change_id.shortest() ++ "\t" ++ description.first_line() ++ " " ++ bookmarks.join("  ") ++ "\n"`)
-			if err != nil {
-				return err
-			}
-
-			picked, err := env.pickLines(cmd, nonEmptyLines(changes.String()), "--ansi")
-			if len(picked) == 0 || err != nil {
-				return err
-			}
-			id, _, _ := strings.Cut(picked[0], "\t")
-
-			return printLines(cmd, id)
-		},
-	}
-}

@@ -19,7 +19,6 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 		{"bookmark", "rebase"},
 		{"bookmark", "rebase", "main"},
 		{"bookmark", "select"},
-		{"change", "select"},
 	} {
 		d.fail(t, 1, "no terminal\n", args...)
 	}
@@ -28,7 +27,7 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 	d.fail(t, 1, "no terminal\n", "bookmark", "rebase") // It fails for the second pick.
 
 	d.pickError = exec.Command("sh", "-c", "exit 2").Run()
-	d.fail(t, 2, "exit status 2\n", "change", "select")
+	d.fail(t, 2, "exit status 2\n", "bookmark", "select")
 }
 
 func (d *desk) checkOffers(t *testing.T, want ...string) {
@@ -164,19 +163,4 @@ func TestSelectBookmarks(t *testing.T) {
 		d.picks = []string{pick}
 		d.fail(t, 1, "fzf printed ", "bookmark", "select")
 	}
-}
-
-func TestSelectChange(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	d.addStack(t, "one")
-	id := d.repo.Run(t, "log", "--no-graph", "-r", "one", "-T", "change_id.shortest()")
-
-	d.picks = []string{id + "\tone one\n"}
-	d.print(t, id+"\n", "change", "select")
-	if len(d.offers) != 1 || !strings.Contains(d.offers[0], "one") || !strings.Contains(d.offers[0], "\x1b[") {
-		t.Errorf("fzf got %q", d.offers)
-	}
-	d.print(t, "", "change", "select")
 }
