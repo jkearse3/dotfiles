@@ -57,17 +57,6 @@ func bookmarkSymbols(dir string) ([]string, error) {
 	return nonEmptyLines(output), err
 }
 
-// remotes returns the names of the remotes.
-func remotes(dir string) ([]string, error) {
-	output, err := jj.Run(dir, "git", "remote", "list", "--ignore-working-copy")
-	names := nonEmptyLines(output)
-	for i, line := range names {
-		names[i], _, _ = strings.Cut(line, " ") // The URL follows.
-	}
-
-	return names, err
-}
-
 func nonEmptyLines(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return r == '\n' })
 }

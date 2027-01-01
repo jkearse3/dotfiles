@@ -4,7 +4,6 @@ package command
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -18,8 +17,6 @@ type Env struct {
 	Dir func() (string, error)
 	// WorkspaceRoot is that of the workspace jj util exec runs jjx for, or "".
 	WorkspaceRoot string
-	// Now returns the current time.
-	Now func() time.Time
 }
 
 // New returns the command jjx.
@@ -30,7 +27,7 @@ func New(env Env) *cobra.Command {
 	}
 
 	root.AddCommand(
-		newGroup("bookmark", "back up and land bookmarks", newBackup(env), newLand(env)),
+		newGroup("bookmark", "land a bookmark", newLand(env)),
 		newPull(env),
 	)
 

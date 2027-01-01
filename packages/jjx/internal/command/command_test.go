@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jkearse3/dotfiles/packages/go-cli/clitest"
 	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
@@ -36,7 +35,6 @@ func (d *desk) env() command.Env {
 	return command.Env{
 		Dir:           func() (string, error) { return d.repo.Path, nil },
 		WorkspaceRoot: d.workspaceRoot,
-		Now:           func() time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
 	}
 }
 
@@ -101,12 +99,9 @@ func TestCompletions(t *testing.T) {
 	d.repo.Run(t, "bookmark", "create", "gone", `"sp ace"`, "-r", "main")
 	d.repo.Run(t, "git", "push", "--bookmark", "gone")
 	d.repo.Run(t, "bookmark", "delete", "gone")
-	d.repo.Run(t, "git", "remote", "add", "fork", "../fork.git")
 
 	revisions := []string{"@\tCurrent revision", "@-\tParent revision", "main", `"sp ace"`}
 	local := []string{"main", "sp ace"}
-	all := []string{"gone", "main", "sp ace"}
-	remotes := []string{"fork", "origin"}
 
 	for _, test := range []struct {
 		args string
@@ -114,17 +109,10 @@ func TestCompletions(t *testing.T) {
 	}{
 		{"bookmark land", revisions},
 		{"bookmark land --onto", local},
-		{"bookmark backup", all},
-		{"bookmark backup --remote", remotes},
 	} {
 		got, _ := clitest.Complete(t, command.New(d.env()), append(strings.Fields(test.args), "")...)
 		if !slices.Equal(got, test.want) {
 			t.Errorf("%s: got %q; want %q", test.args, got, test.want)
 		}
-	}
-
-	d.repo = jjtest.At(t.TempDir())
-	if got, _ := clitest.Complete(t, command.New(d.env()), "bookmark", "backup", ""); len(got) > 0 {
-		t.Errorf("outside of a repository: got %q", got)
 	}
 }

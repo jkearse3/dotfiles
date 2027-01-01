@@ -61,6 +61,7 @@ let
           mkGoCli
           ;
       };
+      jj-backup = final.callPackage ../packages/jj-backup/package.nix { inherit go-git go-jj mkGoCli; };
       jjx = final.callPackage ../packages/jjx/package.nix {
         inherit go-git go-jj mkGoCli;
       };

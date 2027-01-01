@@ -9,35 +9,6 @@ import (
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
 )
 
-func newBackup(env Env) *cobra.Command {
-	var remote string
-
-	cmd := &cobra.Command{
-		Use:   "backup BOOKMARK",
-		Short: "keep what a remote has of a bookmark",
-		Long: `Fetch BOOKMARK from the remote, and give what it has a local bookmark, whose name
-is printed. Revisions that only the remote has are duplicated with new change IDs, so
-that the backup keeps them when their changes are rewritten.`,
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: first(env.completeNames(bookmark.Everywhere)),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			dir, err := env.Dir()
-			if err != nil {
-				return err
-			}
-			name, err := bookmark.Backup(dir, args[0], remote, env.Now())
-			if err != nil {
-				return err
-			}
-			return printLines(cmd, name)
-		},
-	}
-	cmd.Flags().StringVar(&remote, "remote", "origin", "the `REMOTE` that has the bookmark")
-	completeFlag(cmd, "remote", env.completeNames(remotes))
-
-	return cmd
-}
-
 func newLand(env Env) *cobra.Command {
 	var onto string
 	var forget, dryRun bool

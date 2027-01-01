@@ -5,16 +5,6 @@ import (
 	"testing"
 )
 
-func TestBackup(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	d.repo.Run(t, "git", "remote", "rename", "origin", "fork")
-
-	d.print(t, "backup-20260102T030405Z/main\n", "bookmark", "backup", "main", "--remote", "fork")
-	d.fail(t, 1, "jj git fetch failed", "bookmark", "backup", "main")
-}
-
 func TestLand(t *testing.T) {
 	t.Parallel()
 

@@ -2,6 +2,7 @@
 {
   home.packages = [
     pkgs.repo.jj-ensure
+    pkgs.repo.jj-backup
     pkgs.repo.jjx
   ];
 
@@ -18,6 +19,12 @@
           ];
         };
         aliases = {
+          backup = [
+            "util"
+            "exec"
+            "--"
+            "${pkgs.repo.jj-backup}/bin/jj-backup"
+          ];
           x = [
             "util"
             "exec"
@@ -80,11 +87,11 @@
     };
 
     fish.shellAliases = {
-      jjbb = "jjx bookmark backup";
+      jjbb = "jj-backup";
       jjbl = "jjx bookmark land";
     };
     zsh.shellAliases = {
-      jjbb = "jjx bookmark backup";
+      jjbb = "jj-backup";
       jjbl = "jjx bookmark land";
     };
   };

@@ -7,7 +7,7 @@ dotfiles.
 
 | Command    | Purpose                                                |
 | ---------- | ------------------------------------------------------ |
-| `bookmark` | Back up and land bookmarks.                            |
+| `bookmark` | Land bookmarks.                                        |
 | `pull`     | Fetch, then rebase unpushed work onto what it sits on. |
 
 Explore the command tree:

@@ -1,13 +1,13 @@
 package bookmark_test
 
 import (
-	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 	"github.com/jkearse3/dotfiles/packages/go-jj/revset"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
+	"github.com/jkearse3/dotfiles/packages/jj-backup/internal/bookmark"
 )
 
 var now = time.Date(2026, 1, 2, 4, 5, 6, 0, time.FixedZone("", 3600))
@@ -53,8 +53,8 @@ func TestBackupOfANameThatNeedsQuotes(t *testing.T) {
 
 	got, err := bookmark.Backup(repo.Path, name, "origin", now)
 	check(t, got, err, "backup-20260102T030506Z/"+name, "")
-	if names, err := bookmark.At(repo.Path, "main"); !slices.Contains(names, got) || err != nil {
-		t.Errorf("main has the bookmarks %q, %v", names, err)
+	if target := repo.Run(t, "log", "--no-graph", "-r", revset.Bookmark(got), "-T", "commit_id"); target != repo.Run(t, "log", "--no-graph", "-r", "main", "-T", "commit_id") {
+		t.Errorf("backup points to %s", target)
 	}
 }
 
@@ -120,4 +120,28 @@ func TestBackupRefuses(t *testing.T) {
 			t.Errorf("%s: revisions changed", test.problem)
 		}
 	}
+}
+
+// check compares what a function returned with want, or its error with problem.
+func check(t *testing.T, got string, err error, want, problem string) {
+	t.Helper()
+
+	message := ""
+	if err != nil {
+		message = err.Error()
+	}
+	if got != want || !strings.Contains(message, problem) || (problem == "") != (err == nil) {
+		t.Errorf("got %q, %v; want %q, %q", got, err, want, problem)
+	}
+}
+
+// tear creates the bookmark name, and moves it to two places at once.
+func tear(t *testing.T, repo jjtest.Checkout, name string) {
+	t.Helper()
+
+	repo.Run(t, "new", "main", "-m", "here")
+	repo.Run(t, "new", "main", "-m", "there")
+	repo.Run(t, "bookmark", "create", name, "-r", "main")
+	repo.Run(t, "bookmark", "move", name, "--to", "description(substring:here) ~ @")
+	repo.Run(t, "bookmark", "move", name, "--to", "@", "--at-operation", "@-")
 }

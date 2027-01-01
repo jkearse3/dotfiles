@@ -1,9 +1,11 @@
+// Package bookmark creates independent local backups of remote bookmarks.
 package bookmark
 
 import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -142,4 +144,18 @@ func duplicate(dir, base, target string) (string, error) {
 	}
 
 	return tip, err
+}
+
+// Everywhere returns present bookmark names from all remotes and the local repository.
+func Everywhere(dir string) ([]string, error) {
+	output, err := jj.Run(dir, "bookmark", "list", "--ignore-working-copy", "--all-remotes", "-T", `if(present, json(name) ++ "\n")`)
+	if err != nil {
+		return nil, err
+	}
+	names, err := jj.Decode[string](output)
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(names)
+	return slices.Compact(names), nil
 }

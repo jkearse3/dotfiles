@@ -53,23 +53,11 @@ func TestLists(t *testing.T) {
 		list func(dir string) ([]string, error)
 		want []string
 	}{
-		"Local":      {bookmark.Local, []string{"both", "sp ace"}},
-		"Everywhere": {bookmark.Everywhere, []string{"both", "main", "sp ace"}},
+		"Local": {bookmark.Local, []string{"both", "sp ace"}},
 	} {
 		got, err := test.list(repo.Path)
 		if err != nil || !slices.Equal(got, test.want) {
 			t.Errorf("%s: got %q, %v; want %q", name, got, err, test.want)
 		}
 	}
-}
-
-// tear creates the bookmark name, and moves it to two places at once.
-func tear(t *testing.T, repo jjtest.Checkout, name string) {
-	t.Helper()
-
-	repo.Run(t, "new", "main", "-m", "here")
-	repo.Run(t, "new", "main", "-m", "there")
-	repo.Run(t, "bookmark", "create", name, "-r", "main")
-	repo.Run(t, "bookmark", "move", name, "--to", "description(substring:here) ~ @")
-	repo.Run(t, "bookmark", "move", name, "--to", "@", "--at-operation", "@-")
 }
