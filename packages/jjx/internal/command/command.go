@@ -39,7 +39,6 @@ func New(env Env) *cobra.Command {
 			append(newQueries(env), newBackup(env), newLand(env), push, newRebase(env), newSelectBookmarks(env))...),
 		newGroup("change", "select a change", newSelectChange(env)),
 		newGroup("description", "format the description of a revision", newFormat(env)),
-		newGroup("worktree", "select a Git worktree", newSelectWorktree(env)),
 		newEnsure(),
 		newPull(env),
 	)

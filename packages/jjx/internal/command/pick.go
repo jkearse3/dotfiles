@@ -12,20 +12,9 @@ import (
 	"github.com/spf13/cobra"
 
 	cli "github.com/jkearse3/dotfiles/packages/go-cli"
-	git "github.com/jkearse3/dotfiles/packages/go-git"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
 	"github.com/jkearse3/dotfiles/packages/jjx/internal/revset"
 )
-
-// pick is Pick, and has jjx exit with the status of an fzf that fails.
-func (e Env) pick(cmd *cobra.Command, input string, options ...string) (string, error) {
-	output, err := e.Pick(cmd.ErrOrStderr(), input, options...)
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		err = cli.WithStatus(max(exit.ExitCode(), 1), err)
-	}
-
-	return output, err
-}
 
 // pickLines has the user pick from lines, and returns the picked ones.
 func (e Env) pickLines(cmd *cobra.Command, lines []string, options ...string) ([]string, error) {
@@ -33,7 +22,10 @@ func (e Env) pickLines(cmd *cobra.Command, lines []string, options ...string) ([
 		return nil, nil
 	}
 
-	output, err := e.pick(cmd, strings.Join(lines, "\n")+"\n", options...)
+	output, err := e.Pick(cmd.ErrOrStderr(), strings.Join(lines, "\n")+"\n", options...)
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		err = cli.WithStatus(max(exit.ExitCode(), 1), err)
+	}
 
 	return nonEmptyLines(output), err
 }
@@ -241,32 +233,6 @@ func newSelectChange(env Env) *cobra.Command {
 			id, _, _ := strings.Cut(picked[0], "\t")
 
 			return printLines(cmd, id)
-		},
-	}
-}
-
-func newSelectWorktree(env Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "select",
-		Short: "print the path of the Git worktree you pick",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := env.Dir()
-			if err != nil {
-				return err
-			}
-			paths, _, err := git.Worktrees(dir)
-			if err != nil {
-				return err
-			}
-
-			// A path can have line breaks.
-			picked, err := env.pick(cmd, strings.Join(paths, "\x00")+"\x00",
-				"--read0", "--prompt=Worktree> ", "--select-1", "--exit-0")
-			if picked == "" || err != nil {
-				return err
-			}
-
-			return printLines(cmd, strings.TrimSuffix(picked, "\n"))
 		},
 	}
 }

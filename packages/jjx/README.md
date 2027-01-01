@@ -10,7 +10,6 @@ dotfiles.
 | `bookmark`    | Query, select, back up, push, rebase, and land bookmarks.    |
 | `change`      | Interactively select a change.                               |
 | `description` | Format a revision description.                               |
-| `worktree`    | Interactively select a Git worktree.                         |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
 
@@ -67,7 +66,9 @@ checkout setup and linked-worktree safety.
 ## Workspaces
 
 Use [worktrees add NAME](../worktrees/README.md#checkout-preparation) to create
-and prepare a colocated workspace. Use `worktrees path NAME` to locate it.
+and prepare a colocated workspace. Use `worktrees path NAME` to locate it. Run
+`worktrees path` to pick an added jj workspace across registered repositories
+and print its path. The picker excludes main checkouts and Git-only worktrees.
 
 Preview deletion with `worktrees remove NAME --dry-run`, then run
 `worktrees remove NAME`. Use the registered label `REPO/NAME` from outside the

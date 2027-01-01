@@ -34,9 +34,11 @@ mkGoCli {
     jj git init --colocate repo
     cd repo
     jj describe -m $'subject\n\ntwo\nlines'
+    jj bookmark create fixture -r @
     export PATH="$NIX_BUILD_TOP/$sourceRoot/other:$PATH"
 
-    test "$(jjx worktree select)" = "$PWD"
+    test "$(jjx ensure)" = "$PWD"
+    test "$(FZF_DEFAULT_OPTS=--filter=fixture jjx bookmark select)" = fixture
     test "$(jjx description format)" = "reformatted description of @"
   '';
 }

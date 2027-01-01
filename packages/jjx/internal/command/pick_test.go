@@ -3,13 +3,9 @@ package command_test
 import (
 	"errors"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/jkearse3/dotfiles/packages/go-git/gittest"
-	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
 )
 
 func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
@@ -24,7 +20,6 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 		{"bookmark", "rebase", "main"},
 		{"bookmark", "select"},
 		{"change", "select"},
-		{"worktree", "select"},
 	} {
 		d.fail(t, 1, "no terminal\n", args...)
 	}
@@ -33,9 +28,7 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 	d.fail(t, 1, "no terminal\n", "bookmark", "rebase") // It fails for the second pick.
 
 	d.pickError = exec.Command("sh", "-c", "exit 2").Run()
-	for _, args := range [][]string{{"change", "select"}, {"worktree", "select"}} {
-		d.fail(t, 2, "exit status 2\n", args...)
-	}
+	d.fail(t, 2, "exit status 2\n", "change", "select")
 }
 
 func (d *desk) checkOffers(t *testing.T, want ...string) {
@@ -186,20 +179,4 @@ func TestSelectChange(t *testing.T) {
 		t.Errorf("fzf got %q", d.offers)
 	}
 	d.print(t, "", "change", "select")
-}
-
-func TestSelectWorktree(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	path := filepath.Join(t.TempDir(), "line\nbreak")
-	gittest.Run(t, d.repo.Path, "worktree", "add", "-q", "--detach", path)
-
-	d.picks = []string{path + "\n"}
-	d.print(t, path+"\n", "worktree", "select")
-	d.checkOffers(t, d.repo.Path+"\x00"+path+"\x00")
-
-	d.print(t, "", "worktree", "select")
-	d.repo = jjtest.At(t.TempDir())
-	d.fail(t, 1, "git worktree failed in ", "worktree", "select")
 }
