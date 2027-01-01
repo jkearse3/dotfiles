@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -33,19 +32,13 @@ func New(env Env) *cobra.Command {
 		Long: "Additional commands for Jujutsu workflows.",
 	}
 
-	push := newPush(env)
 	root.AddCommand(
-		newGroup("bookmark", "query, back up, push, rebase, and land bookmarks",
-			append(newQueries(env), newBackup(env), newLand(env), push, newRebase(env))...),
+		newGroup("bookmark", "query, back up, rebase, and land bookmarks",
+			append(newQueries(env), newBackup(env), newLand(env), newRebase(env))...),
 		newGroup("description", "format the description of a revision", newFormat(env)),
 		newEnsure(),
 		newPull(env),
 	)
-
-	// Push forwards unparsed arguments, but Cobra needs to parse them for completion.
-	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
-		push.DisableFlagParsing = cmd.Name() != cobra.ShellCompRequestCmd
-	}
 
 	return root
 }
@@ -58,27 +51,6 @@ func newGroup(name, short string, commands ...*cobra.Command) *cobra.Command {
 	group.AddCommand(commands...)
 
 	return group
-}
-
-// forward returns a RunE that gives do the current directory and the arguments as they
-// are, unless they ask for help.
-func (e Env) forward(do func(cmd *cobra.Command, dir string, args []string) error) func(*cobra.Command, []string) error {
-	return func(cmd *cobra.Command, args []string) error {
-		options := args
-		if i := slices.Index(args, "--"); i >= 0 {
-			options = args[:i]
-		}
-		if slices.Contains(options, "-h") || slices.Contains(options, "--help") {
-			return cmd.Help()
-		}
-
-		dir, err := e.Dir()
-		if err != nil {
-			return err
-		}
-
-		return do(cmd, dir, args)
-	}
 }
 
 // streams returns those of cmd, for a program that does its work.

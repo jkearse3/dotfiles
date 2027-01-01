@@ -143,9 +143,6 @@ func TestCompletions(t *testing.T) {
 		{"bookmark rebase", revisions},
 		{"bookmark backup", all},
 		{"bookmark backup --remote", remotes},
-		{"bookmark push --remote", remotes},
-		{"bookmark push --color", []string{"always", "never", "debug", "auto"}},
-		{"bookmark push --dry-run --remote", remotes},
 		{"description format -r", revisions},
 		{"ensure", nil},
 	} {

@@ -15,7 +15,6 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 	d.repo.Run(t, "bookmark", "create", "one", "-r", "main")
 	d.pickError = errors.New("no terminal")
 	for _, args := range [][]string{
-		{"bookmark", "push"},
 		{"bookmark", "rebase"},
 		{"bookmark", "rebase", "main"},
 	} {
@@ -35,73 +34,6 @@ func (d *desk) checkOffers(t *testing.T, want ...string) {
 	if !slices.Equal(d.offers, want) {
 		t.Errorf("fzf got %q; want %q", d.offers, want)
 	}
-}
-
-func TestPush(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t, "b|c\ngone\n")
-	d.repo.Run(t, "bookmark", "create", "gone", "-r", "main")
-	d.repo.Run(t, "git", "push", "--bookmark", "gone")
-	d.repo.Run(t, "bookmark", "delete", "gone")
-	d.repo.Run(t, "bookmark", "create", `"b|c"`, "b", "-r", "main")
-
-	got := d.run("bookmark", "push", "--dry-run", "--remote", "origin")
-	if got.Status != 0 || !strings.Contains(got.Stderr, "Dry-run requested, not pushing.") {
-		t.Errorf("a dry run: got %+v", got)
-	}
-
-	d.picks = []string{"b|c\ngone\n"}
-	if got := d.run("bookmark", "push"); got.Status != 0 {
-		t.Errorf("got %+v", got)
-	}
-	d.checkOffers(t, "b\nb|c\ngone\nmain\n", "b\nb|c\ngone\nmain\n")
-	d.repo.Run(t, "git", "fetch")
-	remote := d.repo.Run(t, "bookmark", "list", "--all-remotes", "-T", `if(remote == "origin", json(name) ++ " ")`)
-	if remote != `"b|c" "main" ` {
-		t.Errorf("the remote has %q", remote)
-	}
-}
-
-func TestPushRefusesToSelect(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	for _, arg := range []string{
-		"-b", "-bname", "-b=name", "--bookmark", "--bookmark=name", "-t", "--tag", "--all", "--tracked", "--deleted",
-		"-r", "-r@", "--revision=@", "-c", "-c@", "--change", "--named=a=b",
-	} {
-		d.fail(t, 2, "push selector option is not supported: "+arg+"\n", "bookmark", "push", "--dry-run", arg)
-	}
-	d.checkOffers(t)
-}
-
-func TestPushPassesTheStatusOfJJ(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t, "main\n", "main\n")
-	d.fail(t, 1, "jj git push failed: exit status 1\n", "bookmark", "push", "--remote", "elsewhere")
-	d.fail(t, 2, "jj git push failed: exit status 2\n", "bookmark", "push", "--no-such-option")
-}
-
-func TestHelpOfAForwardingCommand(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	for _, args := range [][]string{
-		{"bookmark", "push", "--help"},
-		{"bookmark", "push", "--remote", "origin", "-h"},
-	} {
-		got := d.run(args...)
-		if got.Status != 0 || !strings.Contains(got.Stdout, "Usage:\n  jjx "+args[0]+" "+args[1]) {
-			t.Errorf("%q: got %+v", args, got)
-		}
-	}
-	d.checkOffers(t)
-
-	// It is an argument here.
-	d.print(t, "", "bookmark", "push", "--", "--help")
-	d.checkOffers(t, "main\n")
 }
 
 func TestRebase(t *testing.T) {

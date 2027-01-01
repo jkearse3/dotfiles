@@ -2,7 +2,6 @@ package command
 
 import (
 	"errors"
-	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -30,78 +29,6 @@ func (e Env) pickLines(cmd *cobra.Command, lines []string, options ...string) ([
 
 func nonEmptyLines(text string) []string {
 	return strings.FieldsFunc(text, func(r rune) bool { return r == '\n' })
-}
-
-func newPush(env Env) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "push [OPTION ...]",
-		Short: "push the bookmarks you pick",
-		Long: `Pick local bookmarks, and push them with jj git push, which gets the options. Those
-that select what to push are not supported.`,
-		DisableFlagParsing:    true,
-		DisableFlagsInUseLine: true,
-		Args: func(_ *cobra.Command, args []string) error {
-			if i := slices.IndexFunc(args, isPushSelector); i >= 0 {
-				return fmt.Errorf("push selector option is not supported: %s", args[i])
-			}
-
-			return nil
-		},
-		RunE: env.forward(func(cmd *cobra.Command, dir string, args []string) error {
-			names, err := bookmark.LocalOrDeleted(dir)
-			if err != nil {
-				return err
-			}
-			picked, err := env.pickLines(cmd, names, "--multi", "--prompt=Bookmarks to push> ")
-			if len(picked) == 0 || err != nil {
-				return err
-			}
-
-			push := append([]string{"jj", "git", "push"}, args...)
-			for _, name := range picked {
-				push = append(push, "--bookmark", revset.Exact(name))
-			}
-
-			return passStatus(streams(cmd).Run(dir, push...))
-		}),
-	}
-
-	// jj parses them. They are here for the help and for completion.
-	flags := cmd.Flags()
-	flags.String("remote", "", "push to this `REMOTE`")
-	flags.Bool("allow-empty-description", false, "allow empty descriptions")
-	flags.Bool("allow-private", false, "allow private commits")
-	flags.Bool("allow-conflicts", false, "allow conflicted commits")
-	flags.Bool("dry-run", false, "print what would be pushed without pushing it")
-	flags.StringP("option", "o", "", "give the remote this push `OPTION`")
-	flags.StringP("repository", "R", "", "use the repository at this `PATH`")
-	flags.Bool("ignore-working-copy", false, "do not snapshot the working copy")
-	flags.Bool("no-integrate-operation", false, "do not integrate the operation")
-	flags.Bool("ignore-immutable", false, "allow rewriting immutable commits")
-	flags.String("at-operation", "", "load the repository at this `OPERATION`")
-	flags.Bool("debug", false, "enable debug logging")
-	flags.String("color", "", "`WHEN` to color: always, never, debug, or auto")
-	flags.Bool("quiet", false, "silence all but the primary output")
-	flags.Bool("no-pager", false, "disable the pager")
-	flags.String("config", "", "add this configuration, as `NAME=VALUE`")
-	flags.String("config-file", "", "add the configuration in the file at this `PATH`")
-	completeFlag(cmd, "remote", env.completeNames(remotes))
-	completeFlag(cmd, "repository", completeDirs)
-	completeFlag(cmd, "color", cobra.FixedCompletions([]string{"always", "never", "debug", "auto"}, cobra.ShellCompDirectiveNoFileComp))
-	completeFlag(cmd, "config-file", cobra.FixedCompletions(nil, cobra.ShellCompDirectiveDefault))
-
-	return cmd
-}
-
-// isPushSelector tells whether arg is an option of jj git push that selects what to push.
-func isPushSelector(arg string) bool {
-	option, _, _ := strings.Cut(arg, "=")
-	switch option {
-	case "--bookmark", "--tag", "--all", "--tracked", "--deleted", "--revision", "--change", "--named":
-		return true
-	default:
-		return len(arg) > 1 && arg[0] == '-' && strings.ContainsRune("btrc", rune(arg[1]))
-	}
 }
 
 func newRebase(env Env) *cobra.Command {

@@ -7,7 +7,7 @@ dotfiles.
 
 | Command       | Purpose                                                      |
 | ------------- | ------------------------------------------------------------ |
-| `bookmark`    | Query, back up, push, rebase, and land bookmarks.            |
+| `bookmark`    | Query, back up, rebase, and land bookmarks.                  |
 | `description` | Format a revision description.                               |
 | `ensure`      | Initialize or validate jj state in an existing Git checkout. |
 | `pull`        | Fetch, then rebase unpushed work onto what it sits on.       |
@@ -22,6 +22,16 @@ $ jjx description format --dry-run
 
 Home Manager configures `jj x` as an alias for `jjx`, so commands also work as
 `jj x bookmark land`.
+
+## Explicit bookmark targets
+
+Use `jj git push -b 'exact:"foo|bar"' --dry-run` to preview pushing only
+`foo|bar`. The outer quotes protect the argument from the shell. The inner
+quotes keep jj from treating `|` as a union. Inside them, escape a double quote
+as `\"` and a backslash as `\\`.
+
+Repeat `-b` for each bookmark. Never pass an empty selection to a bare push,
+which can push the default set.
 
 ## Pull
 
