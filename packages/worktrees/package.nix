@@ -35,7 +35,7 @@
     cd repo
     export PATH="$NIX_BUILD_TOP/$sourceRoot/other:$PATH"
 
-    worktrees new a1
+    worktrees add a1
     worktrees list --json | tee list.json
     grep '"process_error": null' list.json
     FZF_DEFAULT_OPTS=--select-1 worktrees reset --dry-run | grep 'Reset repo/a1: '

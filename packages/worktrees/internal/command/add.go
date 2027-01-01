@@ -12,13 +12,13 @@ import (
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/worktree"
 )
 
-func newNew(env Env) *cobra.Command {
-	r := newRun(env, "new")
+func newAdd(env Env) *cobra.Command {
+	r := newRun(env, "add")
 	var base string
 	var isShown, inBackground bool
 
 	cmd := &cobra.Command{
-		Use:   "new NAME",
+		Use:   "add NAME",
 		Short: "create a worktree in the current repository, optionally open it with -o or -b",
 		Long: `Create a worktree in the current repository, below ~/.worktrees, and optionally open
 it with -o or -b. NAME is one path component.`,
@@ -76,7 +76,7 @@ func (r *run) create(name, base string) (worktree.Worktree, error) {
 
 	checkout, err := jj.MainCheckout(r.dir)
 	if errors.Is(err, jj.ErrNoRepository) {
-		err = fmt.Errorf("%w; run worktrees new inside the repository the worktree belongs to", err)
+		err = fmt.Errorf("%w; run worktrees add inside the repository the worktree belongs to", err)
 	}
 	if err != nil {
 		return worktree.Worktree{}, err
@@ -86,7 +86,7 @@ func (r *run) create(name, base string) (worktree.Worktree, error) {
 	if ok {
 		err = r.checkNewLabel(repository.Name, name)
 	} else {
-		repository, err = r.registerForNew(checkout, name)
+		repository, err = r.registerForAdd(checkout, name)
 	}
 	if err != nil {
 		return worktree.Worktree{}, err
@@ -102,14 +102,14 @@ func (r *run) create(name, base string) (worktree.Worktree, error) {
 	return w, err
 }
 
-// registerForNew registers the repository of checkout for its worktree name.
-func (r *run) registerForNew(checkout, name string) (worktree.Repository, error) {
+// registerForAdd registers the repository of checkout for its worktree name.
+func (r *run) registerForAdd(checkout, name string) (worktree.Repository, error) {
 	done, err := r.register(checkout, registration{
 		newWorktree: name,
-		// new has no option for the name.
+		// add has no option for the repository name.
 		command: func(repository string) string {
 			return shell.Command("worktrees", "repo", "add", "--name", repository) +
-				"; then run: " + shell.Command("worktrees", "new", name)
+				"; then run: " + shell.Command("worktrees", "add", name)
 		},
 	})
 	if err != nil {

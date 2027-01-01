@@ -20,7 +20,7 @@ import (
 func (r *run) pick(worktrees []worktree.Worktree) (w worktree.Worktree, ok bool, err error) {
 	r.noteIfUnregistered()
 	if len(worktrees) == 0 {
-		return w, false, errors.New("no worktrees; create one with: worktrees new NAME")
+		return w, false, errors.New("no worktrees; create one with: worktrees add NAME")
 	}
 
 	// The current one is where the cursor starts.

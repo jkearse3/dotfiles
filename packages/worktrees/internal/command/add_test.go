@@ -14,13 +14,13 @@ import (
 	"github.com/jkearse3/dotfiles/packages/worktrees/internal/rex/rextest"
 )
 
-func TestNew(t *testing.T) {
+func TestAdd(t *testing.T) {
 	t.Parallel()
 
 	d := newDesk(t)
 	d.repo.Run(t, "commit", "-m", "work")
 
-	path := strings.TrimSuffix(d.succeed(t, "new", "a1").Stdout, "\n")
+	path := strings.TrimSuffix(d.succeed(t, "add", "a1").Stdout, "\n")
 	a1 := jjtest.At(path)
 	if got, want := a1.CommitID(t, "@-"), d.repo.CommitID(t, "trunk()"); got != want {
 		t.Errorf("it starts on %s; want %s", got, want)
@@ -32,7 +32,7 @@ func TestNew(t *testing.T) {
 	// @ is that of the checkout where the user is.
 	d.dir = path
 	a1.Run(t, "commit", "-m", "more")
-	path = strings.TrimSuffix(d.succeed(t, "new", "a2", "--base", "@-").Stdout, "\n")
+	path = strings.TrimSuffix(d.succeed(t, "add", "a2", "--base", "@-").Stdout, "\n")
 	if got, want := jjtest.At(path).CommitID(t, "@-"), a1.CommitID(t, "@-"); got != want {
 		t.Errorf("with a base, it starts on %s; want %s", got, want)
 	}
@@ -43,20 +43,20 @@ func TestNew(t *testing.T) {
 	d.rex.CheckLabels(t)
 }
 
-func TestNewOpensTheWorktree(t *testing.T) {
+func TestAddOpensTheWorktree(t *testing.T) {
 	t.Parallel()
 
 	d := newDesk(t)
 	d.rex.Sessions = []rextest.Session{{ID: "main", Label: "x", Dir: d.repo.Path}, {ID: "last", Label: "y", Dir: "/"}}
 
-	shown := d.succeed(t, "new", "a1", "--open")
+	shown := d.succeed(t, "add", "a1", "--open")
 	if path := strings.TrimSuffix(shown.Stdout, "\n"); !isThere(filepath.Join(path, ".jj")) || strings.Contains(path, "\n") {
 		t.Errorf("got %q", shown.Stdout)
 	}
-	background := d.script(t, "new", "b1", "--background")
+	background := d.script(t, "add", "b1", "--background")
 	wantSessions := []operation.Session{{App: "rex", ID: background.Sessions[0].ID, IsCreated: true, IsFocused: new(false)}}
 	wantEffects := operation.Effects{Created: true, CreatedSessions: []string{background.Sessions[0].ID}}
-	if !background.OK || !reflect.DeepEqual(background.Sessions, wantSessions) || !reflect.DeepEqual(background.Effects, wantEffects) {
+	if background.Command != "add" || !background.OK || !reflect.DeepEqual(background.Sessions, wantSessions) || !reflect.DeepEqual(background.Effects, wantEffects) {
 		t.Errorf("got %+v", background)
 	}
 
@@ -66,7 +66,7 @@ func TestNewOpensTheWorktree(t *testing.T) {
 	}
 }
 
-func TestNewSuggestsHowToOpenWhatRexRefused(t *testing.T) {
+func TestAddSuggestsHowToOpenWhatRexRefused(t *testing.T) {
 	t.Parallel()
 
 	for _, option := range []string{"--open", "--background"} {
@@ -76,7 +76,7 @@ func TestNewSuggestsHowToOpenWhatRexRefused(t *testing.T) {
 		}
 		d.rex.Fail = map[string]string{"new": "no server"}
 
-		message := d.refuse(t, []string{"new", "a1", option}, "rex new my repo/a1 --cwd failed: no server; created my repo/a1, retry with: ")
+		message := d.refuse(t, []string{"add", "a1", option}, "rex new my repo/a1 --cwd failed: no server; created my repo/a1, retry with: ")
 		d.rex.Fail = nil
 		d.follow(t, message)
 		d.rex.CheckLabels(t, "my repo/a1")
@@ -87,13 +87,13 @@ func TestNewSuggestsHowToOpenWhatRexRefused(t *testing.T) {
 
 	d := newDesk(t)
 	d.rex.Fail = map[string]string{"new": "no server"}
-	got := d.script(t, "new", "a1", "--open")
+	got := d.script(t, "add", "a1", "--open")
 	if got.Error != operation.SessionError || !got.Partial || !reflect.DeepEqual(got.Effects, operation.Effects{Created: true}) {
 		t.Errorf("got %+v", got)
 	}
 }
 
-func TestNewRefuses(t *testing.T) {
+func TestAddRefuses(t *testing.T) {
 	t.Parallel()
 
 	d := newDesk(t)
@@ -106,59 +106,59 @@ func TestNewRefuses(t *testing.T) {
 		"side":     "repo/side already exists; open it with: worktrees open repo/side",
 		fits + "a": "is 129 bytes; Rex session labels hold at most 128, so give a name of at most 123 bytes",
 	} {
-		d.refuse(t, []string{"new", name}, want)
+		d.refuse(t, []string{"add", name}, want)
 	}
 	if got := d.workspaces(t); got != "default side" {
 		t.Errorf("got the workspaces %s", got)
 	}
-	d.succeed(t, "new", fits)
+	d.succeed(t, "add", fits)
 	// It is jj that says so: jjx does not take the base for an option.
-	d.refuse(t, []string{"new", "a1", "--base", "-x"}, "Failed to parse revset")
+	d.refuse(t, []string{"add", "a1", "--base", "-x"}, "Failed to parse revset")
 
 	d.dir = t.TempDir()
-	d.refuse(t, []string{"new", "a1"}, "is not in a jj repository: ", "; run worktrees new inside the repository the worktree belongs to")
+	d.refuse(t, []string{"add", "a1"}, "is not in a jj repository: ", "; run worktrees add inside the repository the worktree belongs to")
 }
 
-func TestNewReportsAWorktreeThatIsNotReady(t *testing.T) {
+func TestAddReportsAWorktreeThatIsNotReady(t *testing.T) {
 	d := newDesk(t)
 	path := filepath.Join(t.TempDir(), "a1")
 	t.Setenv("PATH", pathWith(t, "jjx", "jj workspace add --name a1 '"+path+"' && exit 1\n"))
 
-	got := d.script(t, "new", "a1", "--open")
+	got := d.script(t, "add", "a1", "--open")
 	if got.OK || !got.Partial || !got.WorkspacePresent || got.Worktree != "repo/a1" || filepath.Base(got.Path) != "a1" || got.Effects.Created {
 		t.Errorf("got %+v", got)
 	}
 	d.rex.CheckLabels(t)
 }
 
-func TestNewRegistersTheRepository(t *testing.T) {
+func TestAddRegistersTheRepository(t *testing.T) {
 	t.Parallel()
 
 	d := newDesk(t)
 	d.registry = registry.File(filepath.Join(t.TempDir(), "repositories.json"))
 
-	d.refuse(t, []string{"new", strings.Repeat("a", 200)}, "repo/aaa", "so give a name of at most 123 bytes")
+	d.refuse(t, []string{"add", strings.Repeat("a", 200)}, "repo/aaa", "so give a name of at most 123 bytes")
 	if got := d.registered(t); got != nil {
 		t.Errorf("a refusal registered %q", got)
 	}
 
-	first := d.succeed(t, "new", "a1")
+	first := d.succeed(t, "add", "a1")
 	if want := "Registered " + d.repo.Path + " as repo, so its worktrees are managed\n"; !strings.HasPrefix(first.Stderr, want) || strings.Contains(first.Stdout, "Registered") {
 		t.Errorf("got %+v; want %s", first, want)
 	}
 	if got, want := d.registered(t), []string{"repo=" + d.repo.Path}; !slices.Equal(got, want) {
 		t.Errorf("got %q; want %q", got, want)
 	}
-	if second := d.succeed(t, "new", "a2"); strings.Contains(second.Stderr, "egistered") {
+	if second := d.succeed(t, "add", "a2"); strings.Contains(second.Stderr, "egistered") {
 		t.Errorf("got %+v", second)
 	}
 
 	// Another repository has the name of its folder.
 	other := jjtest.Init(t)
 	d.dir = other.Path
-	message := d.refuse(t, []string{"new", "b1"}, "repo already names the repository "+d.repo.Path, "; then run: worktrees new b1\n")
-	d.follow(t, strings.ReplaceAll(message, "; then run: worktrees new b1", ""))
-	got := d.script(t, "new", "b1")
+	message := d.refuse(t, []string{"add", "b1"}, "repo already names the repository "+d.repo.Path, "; then run: worktrees add b1\n")
+	d.follow(t, strings.ReplaceAll(message, "; then run: worktrees add b1", ""))
+	got := d.script(t, "add", "b1")
 	if name := filepath.Base(filepath.Dir(other.Path)) + "-repo"; !got.OK || got.Worktree != name+"/b1" || got.Effects.Registered != "" {
 		t.Errorf("got %+v; want it in %s", got, name)
 	}
@@ -166,7 +166,7 @@ func TestNewRegistersTheRepository(t *testing.T) {
 	third := jjtest.Init(t)
 	d.dir = third.Path
 	d.registry = registry.File(filepath.Join(t.TempDir(), "repositories.json"))
-	if got := d.script(t, "new", "c1"); got.Effects.Registered != "repo" || !got.Effects.Created {
+	if got := d.script(t, "add", "c1"); got.Effects.Registered != "repo" || !got.Effects.Created {
 		t.Errorf("got %+v", got)
 	}
 }

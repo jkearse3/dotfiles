@@ -95,7 +95,7 @@ func Find(reference, dir string, worktrees []Worktree, repositories []Repository
 
 	i := slices.IndexFunc(worktrees, func(w Worktree) bool { return w.Label() == label })
 	if i < 0 {
-		return Worktree{}, fmt.Errorf("%w %s; create it with: worktrees new NAME", ErrNotFound, label)
+		return Worktree{}, fmt.Errorf("%w %s; create it with: worktrees add NAME", ErrNotFound, label)
 	}
 
 	return worktrees[i], nil

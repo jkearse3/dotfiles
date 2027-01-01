@@ -30,7 +30,7 @@ A named lookup skips status checks. The picker reads status and can snapshot edi
 
 ` + pickHelp + `
 
-With --default, print where new would put NAME in the current repository.
+With --default, print where add would put NAME in the current repository.
 Omit NAME for the parent folder. Neither form requires registration or creates a folder.`,
 		Args: cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {

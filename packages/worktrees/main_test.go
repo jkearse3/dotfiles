@@ -87,7 +87,7 @@ func TestEnvironment(t *testing.T) {
 	}
 	p.env = append(p.env, "PWD="+link)
 
-	path := strings.TrimSuffix(p.run(t, link, "new", "a1"), "\n")
+	path := strings.TrimSuffix(p.run(t, link, "add", "a1"), "\n")
 	if got := p.run(t, path, "open", "a1"); got != path+"\n" {
 		t.Errorf("got %q; want %s", got, path)
 	}

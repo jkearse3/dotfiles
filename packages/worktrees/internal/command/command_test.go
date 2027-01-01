@@ -221,10 +221,10 @@ func TestCommandsWithoutARegistry(t *testing.T) {
 	clitest.WriteFile(t, string(d.registry), "[]")
 	want := "the registry " + string(d.registry) + " is invalid: it must be a JSON object"
 
-	for _, args := range []string{"new a", "open a", "list", "list --names", "remove a", "repo list", "repo add"} {
+	for _, args := range []string{"add a", "open a", "list", "list --names", "remove a", "repo list", "repo add"} {
 		d.refuse(t, strings.Fields(args), "worktrees: "+want)
 	}
-	if got := d.script(t, "new", "a"); got.Error != operation.OperationFailed || got.Message != want {
+	if got := d.script(t, "add", "a"); got.Error != operation.OperationFailed || got.Message != want {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -235,9 +235,9 @@ func TestUnusableCommandLines(t *testing.T) {
 	d := newDesk(t)
 	for args, want := range map[string]string{
 		"":                       "expected a command",
-		"new":                    "accepts 1 arg(s), received 0",
-		"new a --app rex":        "unknown flag: --app",
-		"new a -o -b":            "none of the others can be",
+		"add":                    "accepts 1 arg(s), received 0",
+		"add a --app rex":        "unknown flag: --app",
+		"add a -o -b":            "none of the others can be",
 		"list --json --names":    "none of the others can be",
 		"open a --app other":     `invalid argument "other" for "--app" flag: choose from rex`,
 		"rename":                 "accepts between 1 and 2 arg(s), received 0",
@@ -324,9 +324,9 @@ func TestCompletion(t *testing.T) {
 		{d.repo.Path, "open side ", nil},
 		{d.repo.Path, "rename side ", nil},
 		{d.repo.Path, "open --app ", []string{"rex"}},
-		{d.repo.Path, "new a --base ", []string{"trunk()\tTrunk", "@\tCurrent revision", "@-\tParent revision", "main", "topic"}},
-		{outside, "new a --base ", []string{"trunk()\tTrunk", "@\tCurrent revision", "@-\tParent revision"}},
-		{d.repo.Path, "new ", nil},
+		{d.repo.Path, "add a --base ", []string{"trunk()\tTrunk", "@\tCurrent revision", "@-\tParent revision", "main", "topic"}},
+		{outside, "add a --base ", []string{"trunk()\tTrunk", "@\tCurrent revision", "@-\tParent revision"}},
+		{d.repo.Path, "add ", nil},
 		{outside, "repo rename ", []string{"repo", "other"}},
 		{outside, "repo rename repo ", nil},
 		{outside, "repo remove ", []string{"repo", "other"}},
@@ -341,7 +341,7 @@ func TestCompletion(t *testing.T) {
 	for i := range commands {
 		commands[i], _, _ = strings.Cut(commands[i], "\t")
 	}
-	if want := []string{"close", "list", "new", "open", "path", "remove", "rename", "repo", "reset"}; !slices.Equal(commands, want) {
+	if want := []string{"add", "close", "list", "open", "path", "remove", "rename", "repo", "reset"}; !slices.Equal(commands, want) {
 		t.Errorf("got the commands %q; want %q", commands, want)
 	}
 

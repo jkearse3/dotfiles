@@ -5,9 +5,9 @@ the current repository. Use `REPO/NAME` to address one from elsewhere.
 
 | Task                                              | Interactive command           |
 | ------------------------------------------------- | ----------------------------- |
-| Stage a checkout without opening Rex              | `worktrees new login`         |
-| Create and open in one step                       | `worktrees new login -o`      |
-| Create with a session, without showing it         | `worktrees new login -b`      |
+| Stage a checkout without opening Rex              | `worktrees add login`         |
+| Create and open in one step                       | `worktrees add login -o`      |
+| Create with a session, without showing it         | `worktrees add login -b`      |
 | Open or resume                                    | `worktrees open login`        |
 | Create its session without showing it             | `worktrees open login -b`     |
 | Rename, keeping the same folder                   | `worktrees rename login auth` |
@@ -33,7 +33,7 @@ Cancellation prints nothing.
 dir="$(worktrees path)" && test -n "$dir" && cd "$dir"
 ```
 
-`worktrees path --default auth` predicts where `new auth` would put a checkout.
+`worktrees path --default auth` predicts where `add auth` would put a checkout.
 Omit `auth` to print the current repository’s default worktrees directory.
 Neither prediction requires registration or creates anything. After
 `worktrees rename login auth`, the actual path still ends in `login`, while the
@@ -51,7 +51,7 @@ directories and excludes the caller and its ancestors.
 Add `--json` to any command in the table and give explicit names. Each parsed
 request writes one object to stdout. Check the exit status and `ok`. On failure,
 inspect `error`, `message`, `blockers` and `partial`. Check `effects` before
-retrying. For example, if `new -o` or `new -b` creates a checkout and Rex fails,
+retrying. For example, if `add -o` or `add -b` creates a checkout and Rex fails,
 use the returned `worktree` and `path` to resume. JSON `open` defaults to Rex
 even outside it while Rex is the only supported app. Opening reports session IDs
 and whether each was created and focused. With `-b`, `focused` is false. If

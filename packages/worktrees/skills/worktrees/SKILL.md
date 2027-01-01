@@ -27,8 +27,8 @@ outside any session or folder the operation will close or remove.
   failed checks as unknown. A `free` workspace can still be in use.
 - Report idle candidates without claiming ownership. Resolve uncertain use with
   the user before repurposing a checkout.
-- Stage with `new` without `--open` or `--background`. Open or focus Rex only
-  when asked. Use `--background` with `new` or `open` when the user wants a
+- Stage with `add` without `--open` or `--background`. Open or focus Rex only
+  when asked. Use `--background` with `add` or `open` when the user wants a
   session without switching to it. Resume an existing task in place. Reset only
   for an authorized fresh start on trunk.
 

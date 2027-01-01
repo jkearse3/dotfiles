@@ -156,7 +156,7 @@ func TestListWarnsAboutWhatIsMissing(t *testing.T) {
 	got := d.succeed(t, "list")
 	want := "worktrees: warning: skipping registered repository /gone: it does not exist; unregister it with: worktrees repo remove 'my gone'\n" +
 		"worktrees: " + other.Path + " is not registered, so its worktrees are not managed; register it with: worktrees repo add\n" +
-		"No worktrees; create one with: worktrees new NAME\n"
+		"No worktrees; create one with: worktrees add NAME\n"
 	if got.Stderr != want || got.Stdout != "" {
 		t.Errorf("got %+v; want %s", got, want)
 	}

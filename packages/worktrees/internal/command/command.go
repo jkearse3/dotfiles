@@ -38,14 +38,14 @@ func New(env Env) *cobra.Command {
 		Long: `Reusable jj worktrees, opened in Rex sessions.
 
 Only the worktrees of registered repositories are managed, wherever their folders
-are: new registers its repository under the name of its folder, and repo add
+are: add registers its repository under the name of its folder, and repo add
 registers others. The label of a worktree is REPO/NAME, where REPO is the name its
 repository is registered under. The registry is
 $XDG_CONFIG_HOME/worktrees/repositories.json (~/.config when unset), such as
 {"repositories": {"REPO": {"path": "~/main/checkout"}}}.`,
 	}
 	root.AddCommand(
-		newNew(env),
+		newAdd(env),
 		newOpen(env),
 		newPath(env),
 		newRename(env),

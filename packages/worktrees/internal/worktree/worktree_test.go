@@ -50,7 +50,7 @@ func TestFind(t *testing.T) {
 	}
 
 	for _, tt := range []struct{ reference, dir, want string }{
-		{"missing", repo.Path, "no worktree repo/missing; create it with: worktrees new NAME"},
+		{"missing", repo.Path, "no worktree repo/missing; create it with: worktrees add NAME"},
 		{"repo/", repo.Path, `invalid worktree "repo/": give NAME or REPO/NAME`},
 		{"../side", repo.Path, `invalid worktree "../side": give NAME or REPO/NAME`},
 		{"side", unregistered.Path, unregistered.Path + " is not registered, so its worktrees are not managed; register it with: worktrees repo add"},

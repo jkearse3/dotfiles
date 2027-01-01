@@ -80,7 +80,7 @@ func (r *run) list(isCurrent, asJSON, asNames bool) error {
 	}
 
 	if len(rows) == 0 {
-		r.note("No worktrees; create one with: worktrees new NAME")
+		r.note("No worktrees; create one with: worktrees add NAME")
 		return nil
 	}
 

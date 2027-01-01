@@ -124,7 +124,7 @@ func TestPickNone(t *testing.T) {
 
 func TestPickWithoutFzfOrWorktrees(t *testing.T) {
 	d := newDesk(t)
-	d.refuse(t, []string{"open"}, "worktrees: no worktrees; create one with: worktrees new NAME\n")
+	d.refuse(t, []string{"open"}, "worktrees: no worktrees; create one with: worktrees add NAME\n")
 
 	d.add(t, "side")
 	bin := t.TempDir()
