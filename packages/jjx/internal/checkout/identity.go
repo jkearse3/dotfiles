@@ -61,7 +61,7 @@ func (c checkout) identity() (*identity, error) {
 		{&format, []string{"gpg.format"}},
 		{&key, []string{"user.signingKey"}},
 	} {
-		value, err := git.Path(c.root, append([]string{"config", "--get"}, option.args...)...)
+		value, err := git.Path(c.Root, append([]string{"config", "--get"}, option.args...)...)
 		if exit, ok := errors.AsType[*git.ExitError](err); ok && exit.Code == 1 {
 			continue // It is not set.
 		}
@@ -119,7 +119,7 @@ func (c checkout) mirrorIdentity(isNew bool) error {
 		if err != nil {
 			return fmt.Errorf("could not write %s: %w", s.name, err)
 		}
-		if _, err := jj.Run(c.root, "config", "set", "--ignore-working-copy", "--repo", s.name, string(value)); err != nil {
+		if _, err := jj.Run(c.Root, "config", "set", "--ignore-working-copy", "--repo", s.name, string(value)); err != nil {
 			return err
 		}
 	}
@@ -127,12 +127,12 @@ func (c checkout) mirrorIdentity(isNew bool) error {
 	if !isNew {
 		return nil
 	}
-	isDone, err := revset.IsEmpty(c.root, fmt.Sprintf("@ & empty() ~ (author_name(%s) & author_email(%s))",
+	isDone, err := revset.IsEmpty(c.Root, fmt.Sprintf("@ & empty() ~ (author_name(%s) & author_email(%s))",
 		revset.Exact(i.name), revset.Exact(i.email)), "--ignore-working-copy")
 	if isDone || err != nil {
 		return err
 	}
-	_, err = jj.Run(c.root, "metaedit", "--update-author")
+	_, err = jj.Run(c.Root, "metaedit", "--update-author")
 
 	return err
 }
@@ -140,7 +140,7 @@ func (c checkout) mirrorIdentity(isNew bool) error {
 // missingSettings returns the settings of i that the repository of c lacks, even where
 // the user's configuration has the same.
 func (c checkout) missingSettings(i identity) ([]setting, error) {
-	output, err := jj.Run(c.root, "config", "list", "--ignore-working-copy", "--repo", "--include-overridden",
+	output, err := jj.Run(c.Root, "config", "list", "--ignore-working-copy", "--repo", "--include-overridden",
 		"-T", `"{" ++ json(name) ++ ":" ++ json(value) ++ "}\n"`)
 	if err != nil {
 		return nil, err

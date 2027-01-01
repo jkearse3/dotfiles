@@ -12,7 +12,7 @@ import (
 // markerPath returns the path of the marker of a linked worktree, which holds the path of
 // its Git directory, and lies in it. The marker shows that Ensure accepted the jj
 // repository of the worktree, even after both moved.
-func (c checkout) markerPath() string { return filepath.Join(c.gitDir, "jj-ensure-target") }
+func (c checkout) markerPath() string { return filepath.Join(c.GitDir, "jj-ensure-target") }
 
 // isMarked tells whether c has its marker. It fails when that is for another path.
 func (c checkout) isMarked() (bool, error) {
@@ -22,7 +22,7 @@ func (c checkout) isMarked() (bool, error) {
 		return false, nil
 	case err != nil:
 		return false, fmt.Errorf("could not inspect jjx ensure attachment identity: %w", err)
-	case recorded != c.gitDir:
+	case recorded != c.GitDir:
 		return false, errors.New("the Git worktree has an incompatible jjx ensure attachment identity")
 	default:
 		return true, nil
@@ -35,7 +35,7 @@ func (c checkout) mark() error {
 	if isMarked || err != nil {
 		return err
 	}
-	if err := replace(c.markerPath(), c.gitDir); err != nil {
+	if err := replace(c.markerPath(), c.GitDir); err != nil {
 		return fmt.Errorf("could not record jjx ensure attachment identity: %w", err)
 	}
 
@@ -70,7 +70,7 @@ func (c checkout) staleTarget() (string, error) {
 		return "", errors.New("existing jj repository uses a different Git directory")
 	case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
 		return "", fmt.Errorf("cannot inspect incompatible jj Git target: %w", err)
-	case c.isPrimary:
+	case c.IsPrimary:
 		return "", errors.New("existing primary jj repository is incompatible")
 	}
 
@@ -82,12 +82,12 @@ func (c checkout) staleTarget() (string, error) {
 		return "", errors.New("stale jj target does not match this workspace's recorded attachment identity")
 	}
 
-	end := filepath.Join("worktrees", filepath.Base(c.gitDir))
+	end := filepath.Join("worktrees", filepath.Base(c.GitDir))
 	oldCommonDir, isThisWorktree := strings.CutSuffix(stale, "/"+end)
 	if !isThisWorktree {
 		return "", errors.New("stale jj target does not identify this Git worktree")
 	}
-	if filepath.Base(oldCommonDir) != ".git" || c.gitDir != filepath.Join(c.commonDir, end) {
+	if filepath.Base(oldCommonDir) != ".git" || c.GitDir != filepath.Join(c.CommonDir, end) {
 		return "", errors.New("stale jj target cannot be tied to the current repository")
 	}
 
@@ -101,13 +101,13 @@ func (c checkout) repair() error {
 	if err != nil {
 		return err
 	}
-	if err := replace(c.targetPath(), c.gitDir); err != nil {
+	if err := replace(c.targetPath(), c.GitDir); err != nil {
 		return fmt.Errorf("could not repair jj Git target: %w", err)
 	}
 
-	err = c.recheck()
+	err = c.Recheck()
 	if err == nil {
-		err = replace(c.markerPath(), c.gitDir)
+		err = replace(c.markerPath(), c.GitDir)
 	}
 	if err == nil {
 		return nil

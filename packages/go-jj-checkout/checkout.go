@@ -1,9 +1,5 @@
-// Package checkout gives a Git checkout a jj workspace, and checks the one it has.
-//
-// A linked worktree gets a jj repository of its own, whose Git directory is the private
-// one of the worktree. jj does not support that, so the package trusts no path without
-// checking it. ensure.md describes what it does, and when it refuses.
-package checkout
+// Package jjcheckout checks how a Git checkout and a colocated jj workspace fit together.
+package jjcheckout
 
 import (
 	"errors"
@@ -15,34 +11,82 @@ import (
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
 )
 
-// checkout is a worktree of a Git repository. Its paths are real ones.
-type checkout struct {
-	root string
-	// gitDir is the Git directory of this worktree alone, and commonDir the one that all
+// Checkout is a worktree of a Git repository. Its paths are real ones.
+type Checkout struct {
+	Root string
+	// GitDir is the Git directory of this worktree alone, and CommonDir the one that all
 	// worktrees share. They are the same in the primary checkout.
-	gitDir, commonDir string
-	isPrimary         bool
+	GitDir, CommonDir string
+	IsPrimary         bool
+	HasJJ             bool
+	// SharedBackend is the Git directory backing a shared jj workspace, or empty otherwise.
+	SharedBackend string
+}
+
+// Inspect checks Git registration, colocation and LFS compatibility. For shared
+// workspaces it also verifies the jj root and the backend repository.
+func Inspect(dir string) (Checkout, error) {
+	if info, err := os.Stat(dir); err != nil {
+		return Checkout{}, err
+	} else if !info.IsDir() {
+		return Checkout{}, fmt.Errorf("not a directory: %s", dir)
+	}
+
+	if err := checkColocated(dir); err != nil {
+		return Checkout{}, err
+	}
+	c, err := find(dir)
+	if err != nil {
+		return Checkout{}, err
+	}
+	if err := c.checkNoLFS(); err != nil {
+		return Checkout{}, err
+	}
+
+	info, err := os.Lstat(filepath.Join(c.Root, ".jj"))
+	if errors.Is(err, os.ErrNotExist) {
+		return c, nil
+	}
+	if err != nil {
+		return Checkout{}, fmt.Errorf("could not inspect pre-existing .jj: %w", err)
+	}
+	if !info.IsDir() {
+		return Checkout{}, errors.New("pre-existing .jj is not a compatible directory")
+	}
+
+	c.HasJJ = true
+	shared, err := isShared(c.Root)
+	if err != nil {
+		return Checkout{}, err
+	}
+	if shared {
+		c.SharedBackend, err = c.checkShared()
+
+		return c, err
+	}
+
+	return c, nil
 }
 
 // find returns the checkout that the folder dir is in. Git has to list it as a worktree
 // exactly once, and lead from there to the same Git directory.
-func find(dir string) (checkout, error) {
+func find(dir string) (Checkout, error) {
 	root, err := rootOf(dir)
 	if err != nil {
-		return checkout{}, err
+		return Checkout{}, err
 	}
 	gitDir, err := gitDirOf(root)
 	if err != nil {
-		return checkout{}, err
+		return Checkout{}, err
 	}
 	commonDir, err := existing(git.CommonDir(root))
 	if err != nil {
-		return checkout{}, err
+		return Checkout{}, err
 	}
 
 	worktrees, _, err := git.Worktrees(root)
 	if err != nil {
-		return checkout{}, err
+		return Checkout{}, err
 	}
 
 	var registered []string
@@ -52,22 +96,22 @@ func find(dir string) (checkout, error) {
 		}
 	}
 	if len(registered) != 1 {
-		return checkout{}, errors.New("the Git checkout is not uniquely registered as a worktree")
+		return Checkout{}, errors.New("the Git checkout is not uniquely registered as a worktree")
 	}
 
-	c := checkout{
-		root:      root,
-		gitDir:    gitDir,
-		commonDir: commonDir,
-		isPrimary: isSameFile(gitDir, commonDir),
+	c := Checkout{
+		Root:      root,
+		GitDir:    gitDir,
+		CommonDir: commonDir,
+		IsPrimary: isSameFile(gitDir, commonDir),
 	}
-	if !c.isPrimary {
+	if !c.IsPrimary {
 		registeredGitDir, err := gitDirOf(registered[0])
 		if err != nil {
-			return checkout{}, err
+			return Checkout{}, err
 		}
 		if !isSameFile(registeredGitDir, gitDir) {
-			return checkout{}, errors.New("registered worktree does not use the discovered private Git directory")
+			return Checkout{}, errors.New("registered worktree does not use the discovered private Git directory")
 		}
 	}
 
@@ -84,14 +128,14 @@ func gitDirOf(root string) (string, error) {
 	return existing(git.Path(root, "rev-parse", "--absolute-git-dir"))
 }
 
-// checkJJ fails unless jj has the root of c as that of a workspace, whose Git directory
+// CheckJJ fails unless jj has the root of c as that of a workspace, whose Git directory
 // is that of c.
-func (c checkout) checkJJ() error {
+func (c Checkout) CheckJJ() error {
 	backend, err := c.jjGitDir()
 	if err != nil {
 		return err
 	}
-	if !isSameFile(backend, c.gitDir) {
+	if !isSameFile(backend, c.GitDir) {
 		return errors.New("jj repository does not use this checkout's Git directory")
 	}
 
@@ -100,18 +144,18 @@ func (c checkout) checkJJ() error {
 
 // checkShared fails unless jj has the root of c as that of a workspace, whose Git
 // directory is one of the repository of c. It returns that directory.
-func (c checkout) checkShared() (string, error) {
+func (c Checkout) checkShared() (string, error) {
 	backend, err := c.jjGitDir()
 	if err != nil {
 		return "", err
 	}
 	// Git is told where this is. Some that it finds by itself it refuses, such as a bare
 	// repository when safe.bareRepository is explicit.
-	commonDir, err := existing(git.Path(c.root, "--git-dir="+backend, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+	commonDir, err := existing(git.Path(c.Root, "--git-dir="+backend, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 	if err != nil {
 		return "", err
 	}
-	if !isSameFile(commonDir, c.commonDir) {
+	if !isSameFile(commonDir, c.CommonDir) {
 		return "", errors.New("shared jj workspace does not use this repository's Git directory")
 	}
 
@@ -120,20 +164,20 @@ func (c checkout) checkShared() (string, error) {
 
 // jjGitDir returns the Git directory that jj uses at the root of c, which has to be that
 // of the workspace.
-func (c checkout) jjGitDir() (string, error) {
+func (c Checkout) jjGitDir() (string, error) {
 	root, err := c.jjPath("root")
 	if err != nil {
 		return "", err
 	}
-	if !isSameFile(root, c.root) {
+	if !isSameFile(root, c.Root) {
 		return "", errors.New("jj root does not match Git checkout")
 	}
 
 	return c.jjPath("git", "root")
 }
 
-func (c checkout) jjPath(args ...string) (string, error) {
-	return existing(jj.Path(c.root, append(args, "--ignore-working-copy")...))
+func (c Checkout) jjPath(args ...string) (string, error) {
+	return existing(jj.Path(c.Root, append(args, "--ignore-working-copy")...))
 }
 
 // existing returns the real path of what a command printed as path, unless it failed.
@@ -193,7 +237,7 @@ func checkColocated(dir string) error {
 			"and recreate it with 'worktrees add <name>'"
 	}
 
-	return fmt.Errorf("jj workspace at %s has no .git; jjx supports only colocated jj workspaces; %s", workspace, hint)
+	return fmt.Errorf("jj workspace at %s has no .git; only colocated jj workspaces are supported; %s", workspace, hint)
 }
 
 // workspaceRoot returns the nearest folder with a folder .jj, from dir up, or "".
@@ -220,4 +264,20 @@ func workspaceRoot(dir string) string {
 func isBelow(path, folder string) bool {
 	relative, err := filepath.Rel(folder, path)
 	return err == nil && relative != "." && filepath.IsLocal(relative)
+}
+
+// Recheck fails unless jj uses c, and Git still finds the same one.
+func (c Checkout) Recheck() error {
+	if err := c.CheckJJ(); err != nil {
+		return err
+	}
+	found, err := find(c.Root)
+	if err != nil {
+		return err
+	}
+	if !isSameFile(found.GitDir, c.GitDir) {
+		return errors.New("the Git directory of the checkout changed meanwhile")
+	}
+
+	return nil
 }

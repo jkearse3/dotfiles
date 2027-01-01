@@ -294,7 +294,7 @@ func TestWorkspaceWithoutGit(t *testing.T) {
 	added := filepath.Join(t.TempDir(), "added")
 	jjtest.At(plain).Run(t, "workspace", "add", added)
 
-	checkRefused(t, plain, "has no .git; jjx supports only colocated jj workspaces; convert it with 'jj git colocation enable'")
+	checkRefused(t, plain, "has no .git; only colocated jj workspaces are supported; convert it with 'jj git colocation enable'")
 	checkRefused(t, added, "remove it with 'jj workspace remove <name>'")
 
 	// A checkout of its own in there is another matter.

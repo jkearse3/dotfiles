@@ -1,12 +1,12 @@
 package checkout
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	jj "github.com/jkearse3/dotfiles/packages/go-jj"
+	jjcheckout "github.com/jkearse3/dotfiles/packages/go-jj-checkout"
 )
 
 // Ensure gives the Git checkout that the folder dir is in a jj workspace, unless it has a
@@ -24,7 +24,7 @@ func Ensure(dir string, warn func(error)) (string, error) {
 	isNew := false
 	switch s.need {
 	case nothingShared:
-		return s.root, nil // The checkout that has the repository gets the settings.
+		return s.Root, nil // The checkout that has the repository gets the settings.
 	case nothing:
 	case marker:
 		err = s.mark()
@@ -47,7 +47,7 @@ func Ensure(dir string, warn func(error)) (string, error) {
 		}
 	}
 
-	return s.root, nil
+	return s.Root, nil
 }
 
 // Describe returns what Ensure would do, in words. It changes nothing.
@@ -60,17 +60,17 @@ func Describe(dir string, warn func(error)) (string, error) {
 	var text string
 	switch s.need {
 	case nothingShared:
-		return fmt.Sprintf("no changes: jj workspace at %s shares the jj repository backed by %s", s.root, s.backend), nil
+		return fmt.Sprintf("no changes: jj workspace at %s shares the jj repository backed by %s", s.Root, s.SharedBackend), nil
 	case nothing:
-		text = "compatible jj workspace at " + s.root
+		text = "compatible jj workspace at " + s.Root
 	case marker:
 		text = "would create linked-worktree identity marker " + s.markerPath()
 	case repair:
-		text = fmt.Sprintf("would repair eligible stale jj target from %s to %s; post-write validation not run", s.stale, s.gitDir)
+		text = fmt.Sprintf("would repair eligible stale jj target from %s to %s; post-write validation not run", s.stale, s.GitDir)
 	case workspace:
-		text = "would initialize colocated jj workspace at " + s.root
-		if !s.isPrimary {
-			text = fmt.Sprintf("would initialize linked jj workspace at %s using %s", s.root, s.gitDir)
+		text = "would initialize colocated jj workspace at " + s.Root
+		if !s.IsPrimary {
+			text = fmt.Sprintf("would initialize linked jj workspace at %s using %s", s.Root, s.GitDir)
 		}
 	}
 
@@ -105,11 +105,13 @@ func AddedRoot(dir string) (string, error) {
 		return "", err
 	}
 	if s.need != nothingShared {
-		return "", fmt.Errorf("%s is not a workspace created by jj workspace add", s.root)
+		return "", fmt.Errorf("%s is not a workspace created by jj workspace add", s.Root)
 	}
 
-	return s.root, nil
+	return s.Root, nil
 }
+
+type checkout struct{ jjcheckout.Checkout }
 
 // need is what a checkout lacks to be compatible.
 type need int
@@ -128,62 +130,33 @@ type state struct {
 	need need
 	// stale is the old path when it needs repair.
 	stale string
-	// backend is the Git directory of the shared repository.
-	backend string
 }
 
 // inspect returns the state of the checkout that the folder dir is in. It fails when
 // Ensure would refuse to touch it.
 func inspect(dir string) (state, error) {
-	if info, err := os.Stat(dir); err != nil {
-		return state{}, err
-	} else if !info.IsDir() {
-		return state{}, fmt.Errorf("not a directory: %s", dir)
-	}
-
-	if err := checkColocated(dir); err != nil {
-		return state{}, err
-	}
-	c, err := find(dir)
+	found, err := jjcheckout.Inspect(dir)
 	if err != nil {
 		return state{}, err
 	}
-	if err := c.checkNoLFS(); err != nil {
-		return state{}, err
-	}
-
+	c := checkout{found}
 	s := state{checkout: c}
-	info, err := os.Lstat(c.jjDir())
-	if errors.Is(err, os.ErrNotExist) {
+	if !c.HasJJ {
 		s.need = workspace
 		return s, nil
 	}
-	if err != nil {
-		return state{}, fmt.Errorf("could not inspect pre-existing .jj: %w", err)
-	}
-	if !info.IsDir() {
-		return state{}, errors.New("pre-existing .jj is not a compatible directory")
-	}
-
-	shared, err := isShared(c.root)
-	if err != nil {
-		return state{}, err
-	}
-	if shared {
+	if c.SharedBackend != "" {
 		s.need = nothingShared
-		s.backend, err = c.checkShared()
-
-		return s, err
+		return s, nil
 	}
-
-	if c.checkJJ() != nil {
+	if c.CheckJJ() != nil {
 		s.need = repair
 		s.stale, err = c.staleTarget()
 
 		return s, err
 	}
 
-	if !c.isPrimary {
+	if !c.IsPrimary {
 		isMarked, err := c.isMarked()
 		if err != nil {
 			return state{}, err
@@ -196,20 +169,20 @@ func inspect(dir string) (state, error) {
 	return s, nil
 }
 
-func (c checkout) jjDir() string { return filepath.Join(c.root, ".jj") }
+func (c checkout) jjDir() string { return filepath.Join(c.Root, ".jj") }
 
 // initialize creates the workspace of c. When that fails, it leaves no .jj.
 func (c checkout) initialize() error {
 	repository := "--colocate"
-	if !c.isPrimary {
-		repository = "--git-repo=" + c.gitDir
+	if !c.IsPrimary {
+		repository = "--git-repo=" + c.GitDir
 	}
 
-	_, err := jj.Run(c.root, "git", "init", repository, ".")
+	_, err := jj.Run(c.Root, "git", "init", repository, ".")
 	if err == nil {
-		err = c.recheck()
+		err = c.Recheck()
 	}
-	if err == nil && !c.isPrimary {
+	if err == nil && !c.IsPrimary {
 		err = c.mark()
 	}
 	if err == nil {
@@ -222,20 +195,4 @@ func (c checkout) initialize() error {
 	}
 
 	return err
-}
-
-// recheck fails unless jj uses c, and Git still finds the same one.
-func (c checkout) recheck() error {
-	if err := c.checkJJ(); err != nil {
-		return err
-	}
-	found, err := find(c.root)
-	if err != nil {
-		return err
-	}
-	if !isSameFile(found.gitDir, c.gitDir) {
-		return errors.New("the Git directory of the checkout changed meanwhile")
-	}
-
-	return nil
 }

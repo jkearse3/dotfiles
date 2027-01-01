@@ -30,7 +30,7 @@ func (c checkout) defaultBookmark() (remoteBookmark, error) {
 }
 
 func (c checkout) recordedDefault() (remoteBookmark, error) {
-	remotes, err := git.Run(c.root, "remote")
+	remotes, err := git.Run(c.Root, "remote")
 	if err != nil {
 		return remoteBookmark{}, err
 	}
@@ -38,7 +38,7 @@ func (c checkout) recordedDefault() (remoteBookmark, error) {
 	var found []remoteBookmark
 	for remote := range strings.FieldsSeq(string(remotes)) {
 		folder := "refs/remotes/" + remote + "/"
-		ref, err := git.Path(c.root, "symbolic-ref", "--quiet", folder+"HEAD")
+		ref, err := git.Path(c.Root, "symbolic-ref", "--quiet", folder+"HEAD")
 		if exit, ok := errors.AsType[*git.ExitError](err); ok && exit.Code == 1 {
 			continue // Git has not recorded it.
 		}
@@ -73,7 +73,7 @@ func (c checkout) trackDefault() error {
 		return err
 	}
 
-	_, err = jj.Run(c.root, "bookmark", "track", "--ignore-working-copy",
+	_, err = jj.Run(c.Root, "bookmark", "track", "--ignore-working-copy",
 		revset.Exact(bookmark.name), "--remote", revset.Exact(bookmark.remote))
 	if err != nil {
 		return fmt.Errorf("could not track default remote bookmark %s: %w", bookmark, err)

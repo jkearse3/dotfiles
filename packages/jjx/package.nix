@@ -3,6 +3,7 @@
   go-fzf,
   go-git,
   go-jj,
+  go-jj-checkout,
   go-realpath,
   go-shell,
   mkGoCli,
@@ -14,6 +15,7 @@ mkGoCli {
     go-fzf
     go-git
     go-jj
+    go-jj-checkout
     go-realpath
     go-shell
   ];

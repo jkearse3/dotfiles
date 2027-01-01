@@ -41,6 +41,9 @@ let
       go-cli = final.callPackage ../packages/go-cli/package.nix { inherit mkGoLibrary; };
       go-fzf = final.callPackage ../packages/go-fzf/package.nix { inherit mkGoLibrary; };
       go-git = final.callPackage ../packages/go-git/package.nix { inherit mkGoLibrary; };
+      go-jj-checkout = final.callPackage ../packages/go-jj-checkout/package.nix {
+        inherit go-git go-jj mkGoLibrary;
+      };
       go-jj = final.callPackage ../packages/go-jj/package.nix {
         inherit go-git go-realpath mkGoLibrary;
       };
@@ -56,6 +59,7 @@ let
           go-fzf
           go-git
           go-jj
+          go-jj-checkout
           go-realpath
           go-shell
           mkGoCli

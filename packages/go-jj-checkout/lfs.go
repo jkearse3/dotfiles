@@ -1,4 +1,4 @@
-package checkout
+package jjcheckout
 
 import (
 	"errors"
@@ -14,12 +14,12 @@ import (
 
 // checkNoLFS fails when a file with Git attributes that apply to c has files go through
 // Git LFS, which jj does not support.
-func (c checkout) checkNoLFS() error {
+func (c Checkout) checkNoLFS() error {
 	files := append(c.attributeFiles(),
-		filepath.Join(c.gitDir, "info", "attributes"),
-		filepath.Join(c.commonDir, "info", "attributes"))
+		filepath.Join(c.GitDir, "info", "attributes"),
+		filepath.Join(c.CommonDir, "info", "attributes"))
 	for _, name := range []string{"GIT_ATTR_GLOBAL", "GIT_ATTR_SYSTEM"} {
-		file, err := git.Path(c.root, "var", name)
+		file, err := git.Path(c.Root, "var", name)
 		if exit, ok := errors.AsType[*git.ExitError](err); ok && exit.Code == 1 {
 			continue // Git reads none.
 		}
@@ -31,7 +31,7 @@ func (c checkout) checkNoLFS() error {
 		}
 
 		if !filepath.IsAbs(file) {
-			file = filepath.Join(c.root, file)
+			file = filepath.Join(c.Root, file)
 		}
 		files = append(files, file)
 	}
@@ -55,15 +55,15 @@ func (c checkout) checkNoLFS() error {
 
 // attributeFiles returns the .gitattributes files in c, without those of repositories
 // nested in it. Folders that it cannot read are left out.
-func (c checkout) attributeFiles() []string {
+func (c Checkout) attributeFiles() []string {
 	var files []string
-	_ = filepath.WalkDir(c.root, func(path string, entry fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(c.Root, func(path string, entry fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return fs.SkipDir
 		case entry.Name() == ".gitattributes":
 			files = append(files, path)
-		case !entry.IsDir() || path == c.root:
+		case !entry.IsDir() || path == c.Root:
 		case entry.Name() == ".git" || entry.Name() == ".jj":
 			return fs.SkipDir
 		default:
