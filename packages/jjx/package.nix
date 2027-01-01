@@ -35,10 +35,13 @@ mkGoCli {
     cd repo
     jj describe -m $'subject\n\ntwo\nlines'
     jj bookmark create fixture -r @
+    jj new "root()" -m destination
+    jj bookmark create base -r @
     export PATH="$NIX_BUILD_TOP/$sourceRoot/other:$PATH"
 
     test "$(jjx ensure)" = "$PWD"
-    test "$(FZF_DEFAULT_OPTS=--filter=fixture jjx bookmark select)" = fixture
-    test "$(jjx description format)" = "reformatted description of @"
+    test "$(jjx description format -r fixture)" = "reformatted description of fixture"
+    FZF_DEFAULT_OPTS=--filter=fixture jjx bookmark rebase base
+    test "$(jjx bookmark nearest fixture-)" = base
   '';
 }

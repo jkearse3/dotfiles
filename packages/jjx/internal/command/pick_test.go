@@ -18,7 +18,6 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 		{"bookmark", "push"},
 		{"bookmark", "rebase"},
 		{"bookmark", "rebase", "main"},
-		{"bookmark", "select"},
 	} {
 		d.fail(t, 1, "no terminal\n", args...)
 	}
@@ -27,7 +26,7 @@ func TestAFailureOfFzfIsNoEmptyPick(t *testing.T) {
 	d.fail(t, 1, "no terminal\n", "bookmark", "rebase") // It fails for the second pick.
 
 	d.pickError = exec.Command("sh", "-c", "exit 2").Run()
-	d.fail(t, 2, "exit status 2\n", "bookmark", "select")
+	d.fail(t, 2, "exit status 2\n", "bookmark", "rebase", "main")
 }
 
 func (d *desk) checkOffers(t *testing.T, want ...string) {
@@ -136,31 +135,4 @@ func TestRebase(t *testing.T) {
 
 	d.picks = []string{"one\n"}
 	d.fail(t, 1, "jj rebase failed: exit status 1\n", "bookmark", "rebase", "nope")
-}
-
-func TestSelectBookmarks(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	d.addStack(t, "one")
-	d.repo.Run(t, "bookmark", "create", `"täb	"`, "-r", "main")
-	commit := func(name string) string { return d.repo.CommitID(t, name)[:8] }
-	change := func(name string) string {
-		return d.repo.Run(t, "log", "--no-graph", "-r", name, "-T", "change_id.short(8)")
-	}
-	lines := []string{
-		"0\tmain  " + change("main") + "  " + commit("main") + "  initial\n",
-		"1\tone   " + change("one") + "  " + commit("one") + "  one\n",
-		"2\ttäb	  " + change("main") + "  " + commit("main") + "  initial\n",
-	}
-
-	d.picks = []string{lines[2] + lines[0]}
-	d.print(t, "täb	\nmain\n", "bookmark", "select")
-	d.checkOffers(t, strings.Join(lines, ""))
-
-	d.print(t, "", "bookmark", "select") // Nothing is picked.
-	for _, pick := range []string{"3\tx\n", "-1\tx\n", "main\n"} {
-		d.picks = []string{pick}
-		d.fail(t, 1, "fzf printed ", "bookmark", "select")
-	}
 }

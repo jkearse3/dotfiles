@@ -140,42 +140,6 @@ func list(dir, condition string, options ...string) ([]string, error) {
 	return jj.Decode[string](output)
 }
 
-// Details is a local bookmark with what helps the user to tell it from others.
-type Details struct {
-	Name string
-	// ChangeID and CommitID are short, and Summary is the first line of the description.
-	// They say so when the bookmark is conflicted or deleted.
-	ChangeID, CommitID, Summary string
-}
-
-// ListDetails returns the bookmarks of LocalOrDeleted with their details.
-func ListDetails(dir string) ([]Details, error) {
-	output, err := jj.Run(dir, "bookmark", "list", "-T", `if(!remote, "[" ++ json(name) ++ "," ++ if(!present,
-		'"deleted","deleted","deleted bookmark"',
-		if(conflict, '"conflicted","conflicted","conflicted bookmark"',
-			json(normal_target.change_id().short(8)) ++ "," ++ json(normal_target.commit_id().short(8)) ++ "," ++
-			json(normal_target.description().first_line()))) ++ "]\n")`)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := jj.Decode[[4]string](output)
-	if err != nil {
-		return nil, err
-	}
-
-	bookmarks := make([]Details, len(rows))
-	for i, row := range rows {
-		bookmarks[i] = Details{
-			Name:     row[0],
-			ChangeID: row[1],
-			CommitID: row[2],
-			Summary:  row[3],
-		}
-	}
-
-	return bookmarks, nil
-}
-
 func severalError(what string, names []string) error {
 	return fmt.Errorf("multiple %s found:\n%s", what, strings.Join(names, "\n"))
 }

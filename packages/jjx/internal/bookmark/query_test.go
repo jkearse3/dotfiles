@@ -187,12 +187,6 @@ func TestListsToPickFromHaveNewGitBranches(t *testing.T) {
 	if !slices.Contains(names, "one") || err != nil {
 		t.Errorf("LocalOrDeleted: got %q, %v", names, err)
 	}
-
-	gittest.Run(t, repo.Path, "branch", "two")
-	details, err := bookmark.ListDetails(repo.Path)
-	if !slices.ContainsFunc(details, func(d bookmark.Details) bool { return d.Name == "two" }) || err != nil {
-		t.Errorf("ListDetails: got %+v, %v", details, err)
-	}
 }
 
 // tear creates the bookmark name, and moves it to two places at once.
@@ -204,43 +198,4 @@ func tear(t *testing.T, repo jjtest.Checkout, name string) {
 	repo.Run(t, "bookmark", "create", name, "-r", "main")
 	repo.Run(t, "bookmark", "move", name, "--to", "description(substring:here) ~ @")
 	repo.Run(t, "bookmark", "move", name, "--to", "@", "--at-operation", "@-")
-}
-
-func TestListDetails(t *testing.T) {
-	t.Parallel()
-
-	repo := stack(t, "fine")
-	repo.Run(t, "describe", "fine", "-m", "say \"it\"\n\nbody")
-	tear(t, repo, "torn")
-	repo.Run(t, "bookmark", "track", "main", "--remote", "origin")
-	repo.Run(t, "bookmark", "delete", "main")
-
-	got, err := bookmark.ListDetails(repo.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := []bookmark.Details{
-		{
-			Name:     "fine",
-			ChangeID: repo.Run(t, "log", "--no-graph", "-r", "fine", "-T", "change_id.short(8)"),
-			CommitID: repo.CommitID(t, "fine")[:8],
-			Summary:  `say "it"`,
-		},
-		{
-			Name:     "main",
-			ChangeID: "deleted",
-			CommitID: "deleted",
-			Summary:  "deleted bookmark",
-		},
-		{
-			Name:     "torn",
-			ChangeID: "conflicted",
-			CommitID: "conflicted",
-			Summary:  "conflicted bookmark",
-		},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("got %+v; want %+v", got, want)
-	}
 }

@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 
@@ -154,55 +152,4 @@ first pick the bookmark to rebase them onto.`,
 			return passStatus(streams(cmd).Run(dir, rebase...))
 		},
 	}
-}
-
-func newSelectBookmarks(env Env) *cobra.Command {
-	return &cobra.Command{
-		Use:   "select",
-		Short: "print the bookmarks you pick",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			dir, err := env.Dir()
-			if err != nil {
-				return err
-			}
-			bookmarks, err := bookmark.ListDetails(dir)
-			if err != nil {
-				return err
-			}
-
-			// Each line starts with the index of the bookmark, which fzf does not show.
-			picked, err := env.pickLines(cmd, detailLines(bookmarks),
-				"--multi", "--delimiter=\\t", "--with-nth=2", "--prompt=Bookmark / revision> ")
-			if err != nil {
-				return err
-			}
-
-			for _, line := range picked {
-				index, _, _ := strings.Cut(line, "\t")
-				i, err := strconv.Atoi(index)
-				if err != nil || i < 0 || i >= len(bookmarks) {
-					return fmt.Errorf("fzf printed %q, which is no bookmark", line)
-				}
-				if err := printLines(cmd, bookmarks[i].Name); err != nil {
-					return err
-				}
-			}
-
-			return nil
-		},
-	}
-}
-
-func detailLines(bookmarks []bookmark.Details) []string {
-	width := 0
-	for _, b := range bookmarks {
-		width = max(width, utf8.RuneCountInString(b.Name))
-	}
-
-	lines := make([]string, len(bookmarks))
-	for i, b := range bookmarks {
-		lines[i] = fmt.Sprintf("%d\t%-*s  %s  %s  %s", i, width, b.Name, b.ChangeID, b.CommitID, b.Summary)
-	}
-
-	return lines
 }
