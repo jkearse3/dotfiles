@@ -43,7 +43,7 @@ func (f *tokenFlag) String() string         { return "" }
 func (f *tokenFlag) Type() string           { return "string" }
 
 // target returns the worktree that args has, which is one or none. Without one it is the
-// current worktree, unless the command is open, or else the one that the user picks. ok
+// current worktree, unless the command is open or path, or else the one that the user picks. ok
 // is false when they pick none.
 func (r *run) target(args []string) (w worktree.Worktree, ok bool, err error) {
 	if err := r.checkRequest(args); err != nil {
@@ -55,7 +55,7 @@ func (r *run) target(args []string) (w worktree.Worktree, ok bool, err error) {
 	case len(args) > 0:
 		w, err = worktree.Find(args[0], r.dir, worktrees, r.repositories)
 		ok = err == nil
-	case r.Result.Command != "open":
+	case r.Result.Command != "open" && r.Result.Command != "path":
 		if w, ok = currentWorktree(r.dir, worktrees); ok {
 			break
 		}

@@ -106,7 +106,7 @@ func TestPickNone(t *testing.T) {
 	path, _ := pathToPick(t, "no such worktree") // grep exits 1 as fzf does.
 	t.Setenv("PATH", path)
 
-	for _, args := range []string{"open --app rex", "rename new", "reset", "close", "remove --close"} {
+	for _, args := range []string{"open --app rex", "path", "rename new", "reset", "close", "remove --close"} {
 		if got := d.succeed(t, strings.Fields(args)...); got.Stdout != "" || got.Stderr != "" {
 			t.Errorf("%s: got %+v", args, got)
 		}

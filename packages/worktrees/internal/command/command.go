@@ -47,6 +47,7 @@ $XDG_CONFIG_HOME/worktrees/repositories.json (~/.config when unset), such as
 	root.AddCommand(
 		newNew(env),
 		newOpen(env),
+		newPath(env),
 		newRename(env),
 		newList(env),
 		newReset(env),

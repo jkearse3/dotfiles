@@ -21,6 +21,18 @@ Interactive `open` defaults to the calling app. Outside Rex, use
 other commands on existing worktrees use the current worktree and fall back to
 the picker.
 
+## Find a path
+
+`worktrees path auth` prints the existing checkout’s absolute path without
+reading status or opening Rex. From another repository use
+`worktrees path REPO/auth`. A missing name fails without printing a path. Bare
+`worktrees path` opens the same picker as `open`, which can snapshot edits.
+Cancellation prints nothing.
+
+```sh
+dir="$(worktrees path)" && test -n "$dir" && cd "$dir"
+```
+
 ## Scripting
 
 `worktrees list --current --json` returns an array for the registered repository

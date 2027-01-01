@@ -314,6 +314,7 @@ func TestCompletion(t *testing.T) {
 		want      []string
 	}{
 		{d.repo.Path, "open ", inRepo},
+		{d.repo.Path, "path ", inRepo},
 		{d.repo.Path, "rename ", inRepo},
 		{d.repo.Path, "reset ", inRepo},
 		{d.repo.Path, "close --app rex ", inRepo},
@@ -339,7 +340,7 @@ func TestCompletion(t *testing.T) {
 	for i := range commands {
 		commands[i], _, _ = strings.Cut(commands[i], "\t")
 	}
-	if want := []string{"close", "list", "new", "open", "remove", "rename", "repo", "reset"}; !slices.Equal(commands, want) {
+	if want := []string{"close", "list", "new", "open", "path", "remove", "rename", "repo", "reset"}; !slices.Equal(commands, want) {
 		t.Errorf("got the commands %q; want %q", commands, want)
 	}
 

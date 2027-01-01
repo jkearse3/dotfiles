@@ -2,10 +2,10 @@
 name: worktrees
 description: >-
   Manages reusable and one-off jj worktrees and their Rex sessions. Use when the
-  user asks which worktrees are available or wants to stage, open, rename,
-  reuse, reset, close or remove a worktree. Not for implementation or parallel
-  work without a worktree request, or for launching or monitoring programs in
-  Rex (use agent-terminals).
+  user asks which worktrees are available or wants to locate, stage, open,
+  rename, reuse, reset, close or remove a worktree. Not for implementation or
+  parallel work without a worktree request, or for launching or monitoring
+  programs in Rex (use agent-terminals).
 ---
 
 # Worktrees
@@ -15,7 +15,8 @@ outside any session or folder the operation will close or remove.
 
 ## Choose the checkout
 
-- Address named targets directly with `worktrees` and `--json`. Use the returned
+- Locate a checkout with `worktrees path NAME` or `worktrees path REPO/NAME`.
+- For lifecycle commands, name the target and use `--json`. Use the returned
   path even after a rename. Consult `--help` for syntax. Report a missing CLI.
 - For names alone, use `worktrees list --current --names`. For availability, use
   `worktrees list --current --json` in the intended repository. Full status can
