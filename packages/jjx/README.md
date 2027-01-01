@@ -3,23 +3,6 @@
 `jjx` adds commands for [Jujutsu](https://jj-vcs.github.io/) workflows in these
 dotfiles.
 
-## Commands
-
-| Command    | Purpose                                                |
-| ---------- | ------------------------------------------------------ |
-| `bookmark` | Land bookmarks.                                        |
-| `pull`     | Fetch, then rebase unpushed work onto what it sits on. |
-
-Explore the command tree:
-
-```console
-$ jjx --help
-$ jjx bookmark land --help
-```
-
-Home Manager configures `jj x` as an alias for `jjx`, so commands also work as
-`jj x bookmark land`.
-
 Use `commit-message format` and `commit-message validate` on text before running
 `jj describe`.
 
@@ -81,8 +64,8 @@ repository. Removal deletes ignored files and refuses unsaved work.
 
 `jjx` is a Go CLI; see "Go CLIs" in the repository's `AGENTS.md`. `main.go` runs
 the command tree in `internal/command`, which calls one package for each thing
-that jjx works on, such as `internal/bookmark`. Its tests use real repositories,
-and the build runs them too:
+that jjx works on, such as `internal/pull`. Its tests use real repositories, and
+the build runs them too:
 
 ```console
 $ go test ./packages/jjx/...

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
+	"github.com/jkearse3/dotfiles/packages/jj-land/internal/bookmark"
 )
 
 // stack returns a repository with a change on main for each of changes, each on the one
@@ -49,15 +49,8 @@ func TestLists(t *testing.T) {
 	repo.Run(t, "bookmark", "track", "main", "--remote", "origin")
 	repo.Run(t, "bookmark", "delete", "main")
 
-	for name, test := range map[string]struct {
-		list func(dir string) ([]string, error)
-		want []string
-	}{
-		"Local": {bookmark.Local, []string{"both", "sp ace"}},
-	} {
-		got, err := test.list(repo.Path)
-		if err != nil || !slices.Equal(got, test.want) {
-			t.Errorf("%s: got %q, %v; want %q", name, got, err, test.want)
-		}
+	got, err := bookmark.Local(repo.Path)
+	if err != nil || !slices.Equal(got, []string{"both", "sp ace"}) {
+		t.Errorf("Local: got %q, %v", got, err)
 	}
 }

@@ -3,7 +3,6 @@ package command
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -27,21 +26,10 @@ func New(env Env) *cobra.Command {
 	}
 
 	root.AddCommand(
-		newGroup("bookmark", "land a bookmark", newLand(env)),
 		newPull(env),
 	)
 
 	return root
-}
-
-func newGroup(name, short string, commands ...*cobra.Command) *cobra.Command {
-	group := &cobra.Command{
-		Use:   name,
-		Short: short,
-	}
-	group.AddCommand(commands...)
-
-	return group
 }
 
 // streams returns those of cmd, for a program that does its work.
@@ -60,14 +48,4 @@ func passStatus(err error) error {
 	}
 
 	return err
-}
-
-func printLines(cmd *cobra.Command, lines ...string) error {
-	for _, line := range lines {
-		if _, err := fmt.Fprintln(cmd.OutOrStdout(), line); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }

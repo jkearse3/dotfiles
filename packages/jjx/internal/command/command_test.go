@@ -1,7 +1,6 @@
 package command_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -42,15 +41,6 @@ func (d *desk) run(args ...string) clitest.Result {
 	return clitest.Run(command.New(d.env()), args...)
 }
 
-// print runs a command that has to succeed, and checks what it prints.
-func (d *desk) print(t *testing.T, want string, args ...string) {
-	t.Helper()
-
-	if got := d.run(args...); got.Status != 0 || got.Stdout != want {
-		t.Errorf("%q: got %+v; want %q", args, got, want)
-	}
-}
-
 // fail runs a command that has to fail with the status and an error with problem.
 func (d *desk) fail(t *testing.T, status int, problem string, args ...string) {
 	t.Helper()
@@ -58,61 +48,5 @@ func (d *desk) fail(t *testing.T, status int, problem string, args ...string) {
 	got := d.run(args...)
 	if got.Status != status || got.Stdout != "" || !strings.Contains(got.Stderr, "jjx: "+problem) {
 		t.Errorf("%q: got %+v; want %d, %q", args, got, status, problem)
-	}
-}
-
-// addStack adds a change for each of names, each on the one before and with a bookmark of
-// that name, and a new change on top.
-func (d *desk) addStack(t *testing.T, names ...string) {
-	t.Helper()
-
-	d.repo.Run(t, "new", "main")
-	for _, name := range names {
-		d.repo.Run(t, "describe", "-m", name)
-		d.repo.Run(t, "bookmark", "create", name)
-		d.repo.Run(t, "new")
-	}
-}
-
-func TestUnusableCommandLines(t *testing.T) {
-	t.Parallel()
-
-	d := &desk{}
-	for _, test := range []struct{ args, problem string }{
-		{"", ""},
-		{"bookmark", ""},
-		{"nope", "unknown command"},
-		{"bookmark nope", "unknown command"},
-		{"bookmark land one two", "accepts at most 1 arg(s), received 2"},
-	} {
-		got := d.run(strings.Fields(test.args)...)
-		if got.Status != 2 || got.Stdout != "" || !strings.Contains(got.Stderr, test.problem) {
-			t.Errorf("%q: got %+v; want %q", test.args, got, test.problem)
-		}
-	}
-}
-
-func TestCompletions(t *testing.T) {
-	t.Parallel()
-
-	d := newDesk(t)
-	d.repo.Run(t, "bookmark", "create", "gone", `"sp ace"`, "-r", "main")
-	d.repo.Run(t, "git", "push", "--bookmark", "gone")
-	d.repo.Run(t, "bookmark", "delete", "gone")
-
-	revisions := []string{"@\tCurrent revision", "@-\tParent revision", "main", `"sp ace"`}
-	local := []string{"main", "sp ace"}
-
-	for _, test := range []struct {
-		args string
-		want []string
-	}{
-		{"bookmark land", revisions},
-		{"bookmark land --onto", local},
-	} {
-		got, _ := clitest.Complete(t, command.New(d.env()), append(strings.Fields(test.args), "")...)
-		if !slices.Equal(got, test.want) {
-			t.Errorf("%s: got %q; want %q", test.args, got, test.want)
-		}
 	}
 }

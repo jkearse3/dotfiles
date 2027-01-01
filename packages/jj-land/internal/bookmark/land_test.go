@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jkearse3/dotfiles/packages/go-jj/jjtest"
-	"github.com/jkearse3/dotfiles/packages/jjx/internal/bookmark"
+	"github.com/jkearse3/dotfiles/packages/jj-land/internal/bookmark"
 )
 
 // land plans and does a landing, and returns the bookmarks that it passes.
