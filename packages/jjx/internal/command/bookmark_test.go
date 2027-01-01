@@ -17,10 +17,7 @@ func TestQueries(t *testing.T) {
 	d.print(t, "two\n", "bookmark", "current")
 	d.print(t, "main\n", "bookmark", "default")
 	d.print(t, "two\nalso,one\nmain\n", "bookmark", "stacked")
-	d.print(t, "also\none\n", "bookmark", "nearest", "one")
-	d.print(t, "", "bookmark", "nearest", "@")
 	d.fail(t, 1, "multiple bookmarks found:\nalso\none\n", "bookmark", "previous")
-	d.fail(t, 1, "jj log failed: Error: Revision `nope` doesn't exist", "bookmark", "nearest", "nope")
 
 	d.repo = jjtest.At(t.TempDir())
 	d.fail(t, 1, "jj log failed: Error: There is no jj repo", "bookmark", "current")

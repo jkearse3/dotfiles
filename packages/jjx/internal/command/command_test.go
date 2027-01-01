@@ -85,7 +85,6 @@ func TestUnusableCommandLines(t *testing.T) {
 		{"bookmark", ""},
 		{"nope", "unknown command"},
 		{"bookmark nope", "unknown command"},
-		{"bookmark nearest", "accepts 1 arg(s), received 0"},
 		{"bookmark current main", "unknown command"},
 		{"bookmark land one two", "accepts at most 1 arg(s), received 2"},
 		{"description format --body-width 0", "invalid argument"},
@@ -117,8 +116,6 @@ func TestCompletions(t *testing.T) {
 		args string
 		want []string
 	}{
-		{"bookmark nearest", revisions},
-		{"bookmark nearest main", nil},
 		{"bookmark land", revisions},
 		{"bookmark land --onto", local},
 		{"bookmark backup", all},

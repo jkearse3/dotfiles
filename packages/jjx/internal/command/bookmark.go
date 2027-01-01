@@ -12,17 +12,7 @@ import (
 // newQueries returns the commands that print the names of bookmarks, and nothing when
 // they find none.
 func newQueries(env Env) []*cobra.Command {
-	nearest := &cobra.Command{
-		Use:               "nearest REVSET",
-		Short:             "print the bookmarks on the revisions in REVSET",
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: first(env.completeRevision),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return env.printNames(cmd, func(dir string) ([]string, error) { return bookmark.At(dir, args[0]) })
-		},
-	}
-
-	commands := []*cobra.Command{nearest}
+	var commands []*cobra.Command
 	for _, query := range []struct {
 		name, short string
 		find        func(dir string) ([]string, error)
